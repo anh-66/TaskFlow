@@ -1,0 +1,25 @@
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: taskflow-mysql
+    restart: unless-stopped
+
+    environment:
+      MYSQL_ROOT_PASSWORD: TaskFlow_Root_2026!
+
+    ports:
+      - "3307:3306"
+
+    volumes:
+      - taskflow_mysql_data:/var/lib/mysql
+      - ./infrastructure/mysql/init:/docker-entrypoint-initdb.d:ro
+
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-pTaskFlow_Root_2026!"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  taskflow_mysql_data:
