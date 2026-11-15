@@ -1,5 +1,6 @@
 package com.taskflow.auth.config;
 
+import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
@@ -54,9 +55,13 @@ public class JwtKeyConfiguration {
 
     @Bean
     JwtDecoder jwtDecoder(RSAKey rsaKey) {
-        return NimbusJwtDecoder.withPublicKey(rsaKey.toRSAPublicKey())
-                .signatureAlgorithm(SignatureAlgorithm.RS256)
-                .build();
+        try {
+            return NimbusJwtDecoder.withPublicKey(rsaKey.toRSAPublicKey())
+                    .signatureAlgorithm(SignatureAlgorithm.RS256)
+                    .build();
+        } catch (JOSEException ex) {
+            throw new IllegalStateException("JWT decoder configuration is invalid.", ex);
+        }
     }
 
     @Bean
