@@ -1,0 +1,44 @@
+# Auth Service
+
+## Local setup
+
+Auth Service listens on `http://localhost:8081` and uses the `auth_db` MySQL database. Start the repository's MySQL instance and initialize its service databases first.
+
+The service requires an RS256 key pair. In PowerShell, generate a development key pair outside the repository and set base64 DER environment values in the same terminal used to launch Maven:
+
+```powershell
+$keyDir = Join-Path $env:TEMP 'taskflow-auth-jwt'
+New-Item -ItemType Directory -Force $keyDir | Out-Null
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out (Join-Path $keyDir 'private.pem')
+openssl pkcs8 -topk8 -nocrypt -in (Join-Path $keyDir 'private.pem') -outform DER -out (Join-Path $keyDir 'private.pk8')
+openssl pkey -in (Join-Path $keyDir 'private.pem') -pubout -outform DER -out (Join-Path $keyDir 'public.der')
+$env:JWT_PRIVATE_KEY_BASE64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $keyDir 'private.pk8')))
+$env:JWT_PUBLIC_KEY_BASE64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $keyDir 'public.der')))
+mvn -pl services/auth-service spring-boot:run
+```
+
+Flyway applies V1 and V2 when the service starts. Production deployments must supply a durable RSA key pair through a secret manager; rotating the key invalidates existing access tokens unless old public keys remain published during the rotation window.
+
+## API
+
+| Method | Path | Result |
+|---|---|---|
+| POST | `/api/v1/auth/register` | Create account and issue access/refresh tokens |
+| POST | `/api/v1/auth/login` | Verify credentials and issue tokens |
+| POST | `/api/v1/auth/refresh` | Revoke old refresh token and rotate token pair |
+| POST | `/api/v1/auth/logout` | Revoke refresh token; returns 204 |
+| GET | `/api/v1/users/me` | Return current user's profile; requires Bearer access token |
+| PUT | `/api/v1/users/me` | Update current user's full name |
+| GET | `/api/v1/auth/.well-known/jwks.json` | Publish the public key used by other services |
+
+Passwords require at least 8 characters and are stored as BCrypt hashes. Refresh tokens are random opaque values; only their SHA-256 hashes are stored. Access JWTs use RS256 and contain `userId`, `email`, `iat`, and `exp`; no global role is included.
+
+## Postman
+
+Import [`postman/TaskFlow Auth Service.postman_collection.json`](postman/TaskFlow%20Auth%20Service.postman_collection.json), then run the requests in order. The collection checks duplicate email and wrong-password responses, captures access/refresh tokens, exercises `/users/me` and token rotation, and logs out. Set `baseUrl` if the service uses a different host or port.
+
+Run the Auth Service unit tests from the repository root with:
+
+```powershell
+mvn -pl services/auth-service test
+```

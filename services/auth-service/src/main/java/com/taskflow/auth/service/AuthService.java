@@ -1,0 +1,193 @@
+package com.taskflow.auth.service;
+
+import com.taskflow.auth.dto.AuthResponse;
+import com.taskflow.auth.dto.LoginRequest;
+import com.taskflow.auth.dto.RegisterRequest;
+import com.taskflow.auth.dto.UpdateProfileRequest;
+import com.taskflow.auth.dto.UserResponse;
+import com.taskflow.auth.entity.RefreshToken;
+import com.taskflow.auth.entity.User;
+import com.taskflow.auth.exception.AuthenticationException;
+import com.taskflow.auth.exception.ResourceConflictException;
+import com.taskflow.auth.exception.ResourceNotFoundException;
+import com.taskflow.auth.repository.RefreshTokenRepository;
+import com.taskflow.auth.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.UUID;
+
+@Service
+public class AuthService {
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+
+    private final UserRepository userRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtTokenService jwtTokenService;
+    private final Clock clock;
+    private final Duration refreshTokenTtl;
+
+    public AuthService(
+            UserRepository userRepository,
+            RefreshTokenRepository refreshTokenRepository,
+            PasswordEncoder passwordEncoder,
+            JwtTokenService jwtTokenService,
+            Clock clock,
+            @Value("${jwt.refresh-token-ttl}") Duration refreshTokenTtl) {
+        if (refreshTokenTtl.isNegative() || refreshTokenTtl.isZero()) {
+            throw new IllegalArgumentException("JWT refresh token TTL must be positive");
+        }
+        this.userRepository = userRepository;
+        this.refreshTokenRepository = refreshTokenRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtTokenService = jwtTokenService;
+        this.clock = clock;
+        this.refreshTokenTtl = refreshTokenTtl;
+    }
+
+    @Transactional
+    public AuthResponse register(RegisterRequest request) {
+        validateBcryptPasswordLength(request.password());
+        String email = normalizeEmail(request.email());
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new ResourceConflictException("An account with this email already exists");
+        }
+
+        Instant now = clock.instant();
+        User user = new User();
+        user.setId(UUID.randomUUID());
+        user.setEmail(email);
+        user.setPasswordHash(passwordEncoder.encode(request.password()));
+        user.setFullName(normalizeOptionalName(request.fullName()));
+        user.setActive(true);
+        user.setCreatedAt(LocalDateTime.ofInstant(now, ZoneOffset.UTC));
+        user.setUpdatedAt(LocalDateTime.ofInstant(now, ZoneOffset.UTC));
+        try {
+            userRepository.saveAndFlush(user);
+        } catch (DataIntegrityViolationException ex) {
+            throw new ResourceConflictException("An account with this email already exists");
+        }
+        return issueTokenPair(user);
+    }
+
+    @Transactional
+    public AuthResponse login(LoginRequest request) {
+        validateBcryptPasswordLength(request.password());
+        String email = normalizeEmail(request.email());
+        User user = userRepository.findByEmailIgnoreCase(email)
+                .orElseThrow(() -> new AuthenticationException("Email or password is incorrect"));
+        if (!user.isActive() || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            throw new AuthenticationException("Email or password is incorrect");
+        }
+        return issueTokenPair(user);
+    }
+
+    @Transactional
+    public AuthResponse refresh(String rawRefreshToken) {
+        RefreshToken oldToken = refreshTokenRepository.findByTokenHashForUpdate(hashToken(rawRefreshToken))
+                .orElseThrow(() -> new AuthenticationException("Refresh token is invalid or expired"));
+        LocalDateTime now = nowUtc();
+        if (oldToken.getRevokedAt() != null || !oldToken.getExpiresAt().isAfter(now)
+                || !oldToken.getUser().isActive()) {
+            throw new AuthenticationException("Refresh token is invalid or expired");
+        }
+
+        oldToken.setRevokedAt(now);
+        refreshTokenRepository.save(oldToken);
+        return issueTokenPair(oldToken.getUser());
+    }
+
+    @Transactional
+    public void logout(String rawRefreshToken) {
+        refreshTokenRepository.findByTokenHashForUpdate(hashToken(rawRefreshToken)).ifPresent(token -> {
+            if (token.getRevokedAt() == null) {
+                token.setRevokedAt(nowUtc());
+                refreshTokenRepository.save(token);
+            }
+        });
+    }
+
+    @Transactional(readOnly = true)
+    public UserResponse getProfile(UUID userId) {
+        return UserResponse.from(requireActiveUser(userId));
+    }
+
+    @Transactional
+    public UserResponse updateProfile(UUID userId, UpdateProfileRequest request) {
+        User user = requireActiveUser(userId);
+        user.setFullName(request.fullName().trim());
+        user.setUpdatedAt(nowUtc());
+        return UserResponse.from(userRepository.save(user));
+    }
+
+    private User requireActiveUser(UUID userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User account was not found"));
+        if (!user.isActive()) {
+            throw new AuthenticationException("User account is inactive");
+        }
+        return user;
+    }
+
+    private AuthResponse issueTokenPair(User user) {
+        JwtTokenService.IssuedAccessToken accessToken = jwtTokenService.issue(user);
+        String rawRefreshToken = generateRefreshToken();
+
+        RefreshToken refreshToken = new RefreshToken();
+        refreshToken.setId(UUID.randomUUID());
+        refreshToken.setUser(user);
+        refreshToken.setTokenHash(hashToken(rawRefreshToken));
+        refreshToken.setExpiresAt(LocalDateTime.ofInstant(clock.instant().plus(refreshTokenTtl), ZoneOffset.UTC));
+        refreshTokenRepository.save(refreshToken);
+
+        return new AuthResponse(accessToken.value(), rawRefreshToken, "Bearer",
+                accessToken.expiresInSeconds(), UserResponse.from(user));
+    }
+
+    private String generateRefreshToken() {
+        byte[] bytes = new byte[32];
+        SECURE_RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    static String hashToken(String token) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (java.security.NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 is unavailable", ex);
+        }
+    }
+
+    private static String normalizeEmail(String email) {
+        return email.trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private static void validateBcryptPasswordLength(String password) {
+        if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new IllegalArgumentException("Password must not exceed 72 UTF-8 bytes");
+        }
+    }
+
+    private static String normalizeOptionalName(String name) {
+        return name == null || name.isBlank() ? null : name.trim();
+    }
+
+    private LocalDateTime nowUtc() {
+        return LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+    }
+}

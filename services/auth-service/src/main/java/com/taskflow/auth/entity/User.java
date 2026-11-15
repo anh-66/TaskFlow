@@ -3,13 +3,13 @@ package com.taskflow.auth.entity;
 import java.util.UUID;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 @Entity
 @Table(name = "users")
 public class User {
 
     @Id
-    @GeneratedValue
     @Column(name = "id", updatable = false, nullable = false, columnDefinition = "BINARY(16)")
     private UUID id;
 
@@ -22,9 +22,6 @@ public class User {
     @Column(name = "full_name", length = 255)
     private String fullName;
 
-    @Column(name = "role", nullable = false, length = 50)
-    private String role;
-
     @Column(name = "is_active", nullable = false)
     private boolean active;
 
@@ -34,7 +31,18 @@ public class User {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
-    // Getters and setters
+    @PrePersist
+    void beforeInsert() {
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        if (createdAt == null) createdAt = now;
+        if (updatedAt == null) updatedAt = now;
+    }
+
+    @PreUpdate
+    void beforeUpdate() {
+        updatedAt = LocalDateTime.now(ZoneOffset.UTC);
+    }
+
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
 
@@ -46,9 +54,6 @@ public class User {
 
     public String getFullName() { return fullName; }
     public void setFullName(String fullName) { this.fullName = fullName; }
-
-    public String getRole() { return role; }
-    public void setRole(String role) { this.role = role; }
 
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
