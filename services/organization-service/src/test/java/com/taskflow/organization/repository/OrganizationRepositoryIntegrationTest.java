@@ -7,12 +7,22 @@ import com.taskflow.organization.entity.OrgRole;
 import com.taskflow.organization.entity.Organization;
 import com.taskflow.organization.entity.OrganizationMember;
 import com.taskflow.organization.entity.OrganizationStatus;
+import com.taskflow.organization.dto.CreateOrganizationRequest;
+import com.taskflow.organization.dto.CreateOrganizationResponse;
+import com.taskflow.organization.service.OrgAccessService;
+import com.taskflow.organization.service.OrganizationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.MySQLContainer;
@@ -21,16 +31,22 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.time.Clock;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Testcontainers
+@Import({OrganizationService.class, OrgAccessService.class,
+        OrganizationRepositoryIntegrationTest.ServiceTestConfiguration.class})
 class OrganizationRepositoryIntegrationTest {
 
     @Container
@@ -51,11 +67,64 @@ class OrganizationRepositoryIntegrationTest {
     @Autowired
     private OrganizationRepository organizationRepository;
 
-    @Autowired
+    @MockitoSpyBean
     private OrganizationMemberRepository memberRepository;
 
     @Autowired
+    private OrganizationService organizationService;
+
+    @Autowired
     private InvitationRepository invitationRepository;
+
+    @Test
+    void createsOrganizationAndAddsCreatorAsActiveOwner() {
+        UUID creatorId = UUID.randomUUID();
+
+        CreateOrganizationResponse response = organizationService.create(
+                new CreateOrganizationRequest("Công ty Đẹp", "A description"), creatorId);
+
+        Organization created = organizationRepository.findById(response.id()).orElseThrow();
+        OrganizationMember owner = memberRepository.findByOrganization_IdAndUserId(response.id(), creatorId)
+                .orElseThrow();
+        assertThat(created.getCreatedBy()).isEqualTo(creatorId);
+        assertThat(owner.getRole()).isEqualTo(OrgRole.ORGANIZATION_OWNER);
+        assertThat(owner.getStatus()).isEqualTo(MemberStatus.ACTIVE);
+        assertThat(response.name()).isEqualTo("Công ty Đẹp");
+        assertThat(response.slug()).isEqualTo("cong-ty-dep");
+        assertThat(response.description()).isEqualTo("A description");
+        assertThat(response.status()).isEqualTo("ACTIVE");
+        assertThat(response.myRole()).isEqualTo("ORGANIZATION_OWNER");
+    }
+
+    @Test
+    void appendsNumericSuffixWhenSlugAlreadyExists() {
+        UUID firstCreatorId = UUID.randomUUID();
+        UUID secondCreatorId = UUID.randomUUID();
+        CreateOrganizationRequest request = new CreateOrganizationRequest("Công ty Đẹp", null);
+
+        CreateOrganizationResponse first = organizationService.create(request, firstCreatorId);
+        CreateOrganizationResponse second = organizationService.create(request, secondCreatorId);
+
+        assertThat(first.slug()).isEqualTo("cong-ty-dep");
+        assertThat(second.slug()).isEqualTo("cong-ty-dep-1");
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void rollsBackOrganizationWhenOwnerMembershipCreationFails() {
+        long organizationCountBefore = organizationRepository.count();
+        long membershipCountBefore = memberRepository.count();
+        doThrow(new IllegalStateException("simulated membership persistence failure"))
+                .when(memberRepository).save(any(OrganizationMember.class));
+
+        assertThatThrownBy(() -> organizationService.create(
+                new CreateOrganizationRequest("Rollback Org", null), UUID.randomUUID()))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("simulated membership persistence failure");
+
+        assertThat(organizationRepository.count()).isEqualTo(organizationCountBefore);
+        assertThat(memberRepository.count()).isEqualTo(membershipCountBefore);
+    }
 
     @Test
     void findsMembershipByOrganizationAndUser() {
@@ -174,5 +243,13 @@ class OrganizationRepositoryIntegrationTest {
         invitation.setExpiresAt(expiresAt);
         invitation.setInvitedBy(UUID.randomUUID());
         return invitationRepository.saveAndFlush(invitation);
+    }
+
+    @TestConfiguration
+    static class ServiceTestConfiguration {
+        @Bean
+        Clock clock() {
+            return Clock.systemUTC();
+        }
     }
 }

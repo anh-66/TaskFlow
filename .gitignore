@@ -47,3 +47,7 @@ Desktop.ini
 *.orig
 coverage/
 .cache/
+
+# Bỏ qua các file key và môi trường
+*.pem
+.env

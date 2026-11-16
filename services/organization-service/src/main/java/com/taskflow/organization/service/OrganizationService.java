@@ -10,6 +10,7 @@ import com.taskflow.organization.repository.OrganizationRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.text.Normalizer;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -39,12 +40,11 @@ public class OrganizationService {
     // ── ORG-01: Create Organization ──────────────────────────────────────
 
     @Transactional
-    public OrganizationResponse create(CreateOrganizationRequest request, UUID userId) {
+    public CreateOrganizationResponse create(CreateOrganizationRequest request, UUID userId) {
         String slug = generateSlug(request.name());
         LocalDateTime now = nowUtc();
 
         Organization org = new Organization();
-        org.setId(UUID.randomUUID());
         org.setName(request.name().trim());
         org.setSlug(slug);
         org.setDescription(trimOrNull(request.description()));
@@ -54,9 +54,8 @@ public class OrganizationService {
         org.setUpdatedAt(now);
         organizationRepository.save(org);
 
-        // Automatically add creator as OWNER
+        // A creator immediately receives organization owner access in the same transaction.
         OrganizationMember owner = new OrganizationMember();
-        owner.setId(UUID.randomUUID());
         owner.setOrganization(org);
         owner.setUserId(userId);
         owner.setRole(OrgRole.ORGANIZATION_OWNER);
@@ -64,7 +63,7 @@ public class OrganizationService {
         owner.setJoinedAt(now);
         memberRepository.save(owner);
 
-        return OrganizationResponse.from(org);
+        return CreateOrganizationResponse.from(org, owner.getRole());
     }
 
     // ── ORG-02: View Organization ────────────────────────────────────────
@@ -173,10 +172,12 @@ public class OrganizationService {
     // ── Helper methods ───────────────────────────────────────────────────
 
     private String generateSlug(String name) {
-        String base = name.trim().toLowerCase(Locale.ROOT)
-                .replaceAll("[^a-z0-9\\s-]", "")
-                .replaceAll("[\\s]+", "-")
-                .replaceAll("-+", "-")
+        String unaccented = Normalizer.normalize(name.trim(), Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "")
+                .replace("đ", "d")
+                .replace("Đ", "D");
+        String base = unaccented.toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", "-")
                 .replaceAll("^-|-$", "");
         if (base.isEmpty()) base = "org";
         // Ensure uniqueness

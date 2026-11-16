@@ -2,6 +2,7 @@ package com.taskflow.organization.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.taskflow.organization.dto.CreateOrganizationRequest;
+import com.taskflow.organization.dto.CreateOrganizationResponse;
 import com.taskflow.organization.dto.MemberResponse;
 import com.taskflow.organization.dto.OrganizationResponse;
 import com.taskflow.organization.dto.UpdateMemberRoleRequest;
@@ -81,8 +82,8 @@ class OrganizationControllerTest {
     @Test
     void createOrganization_returnsCreated() throws Exception {
         CreateOrganizationRequest request = new CreateOrganizationRequest("My Org", "A description");
-        OrganizationResponse response = new OrganizationResponse(
-                ORG_ID, "My Org", "my-org", "A description", "ACTIVE", OWNER_ID, NOW, NOW);
+        CreateOrganizationResponse response = new CreateOrganizationResponse(
+                ORG_ID, "My Org", "my-org", "A description", "ACTIVE", "ORGANIZATION_OWNER");
 
         given(organizationService.create(any(CreateOrganizationRequest.class), eq(OWNER_ID)))
                 .willReturn(response);
@@ -96,7 +97,8 @@ class OrganizationControllerTest {
                 .andExpect(jsonPath("$.id").value(ORG_ID.toString()))
                 .andExpect(jsonPath("$.name").value("My Org"))
                 .andExpect(jsonPath("$.slug").value("my-org"))
-                .andExpect(jsonPath("$.status").value("ACTIVE"));
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.myRole").value("ORGANIZATION_OWNER"));
 
         verify(organizationService).create(any(CreateOrganizationRequest.class), eq(OWNER_ID));
     }

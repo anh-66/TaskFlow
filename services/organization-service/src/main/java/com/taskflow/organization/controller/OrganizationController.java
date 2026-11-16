@@ -1,7 +1,8 @@
 package com.taskflow.organization.controller;
 
-import com.taskflow.organization.dto.OrganizationResponse;
 import com.taskflow.organization.dto.CreateOrganizationRequest;
+import com.taskflow.organization.dto.CreateOrganizationResponse;
+import com.taskflow.organization.dto.OrganizationResponse;
 import com.taskflow.organization.dto.UpdateOrganizationRequest;
 import com.taskflow.organization.dto.MemberResponse;
 import com.taskflow.organization.dto.UpdateMemberRoleRequest;
@@ -34,11 +35,11 @@ public class OrganizationController extends BaseController {
 
     // ── ORG-01: Create Organization (creator is automatically added as OWNER) ──
     @PostMapping
-    public ResponseEntity<OrganizationResponse> create(
+    public ResponseEntity<CreateOrganizationResponse> create(
             @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody CreateOrganizationRequest request) {
         UUID userId = userIdFrom(jwt);
-        OrganizationResponse response = organizationService.create(request, userId);
+        CreateOrganizationResponse response = organizationService.create(request, userId);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
