@@ -1,1 +1,2 @@
 com.taskflow.common.security.JwtResourceServerConfig
+com.taskflow.common.exception.GlobalExceptionHandler

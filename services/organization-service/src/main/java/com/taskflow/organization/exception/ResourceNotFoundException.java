@@ -1,7 +1,10 @@
 package com.taskflow.organization.exception;
 
-public class ResourceNotFoundException extends RuntimeException {
+import com.taskflow.common.exception.TaskflowException;
+import org.springframework.http.HttpStatus;
+
+public class ResourceNotFoundException extends TaskflowException {
     public ResourceNotFoundException(String message) {
-        super(message);
+        super(HttpStatus.NOT_FOUND, message);
     }
 }

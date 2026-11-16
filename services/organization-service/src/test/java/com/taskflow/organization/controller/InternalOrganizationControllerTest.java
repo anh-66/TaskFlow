@@ -2,7 +2,7 @@ package com.taskflow.organization.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.taskflow.organization.dto.MemberResponse;
-import com.taskflow.organization.exception.GlobalExceptionHandler;
+import com.taskflow.common.exception.GlobalExceptionHandler;
 import com.taskflow.organization.exception.ResourceNotFoundException;
 import com.taskflow.organization.service.OrganizationService;
 import org.junit.jupiter.api.BeforeEach;

@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.taskflow.organization.dto.InviteMemberRequest;
 import com.taskflow.organization.dto.InvitationResponse;
 import com.taskflow.organization.dto.MemberResponse;
-import com.taskflow.organization.exception.GlobalExceptionHandler;
+import com.taskflow.common.exception.GlobalExceptionHandler;
 import com.taskflow.organization.service.InvitationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
