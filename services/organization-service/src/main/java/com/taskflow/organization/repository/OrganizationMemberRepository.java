@@ -26,6 +26,9 @@ public interface OrganizationMemberRepository extends JpaRepository<Organization
 
     List<OrganizationMember> findByOrganizationIdAndStatus(UUID organizationId, MemberStatus status);
 
+    Page<OrganizationMember> findByOrganizationIdAndStatus(
+            UUID organizationId, MemberStatus status, Pageable pageable);
+
     List<OrganizationMember> findByUserIdAndStatus(UUID userId, MemberStatus status);
 
     @Query("""

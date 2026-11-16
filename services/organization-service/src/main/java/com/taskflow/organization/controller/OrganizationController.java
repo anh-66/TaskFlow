@@ -4,6 +4,7 @@ import com.taskflow.organization.dto.CreateOrganizationRequest;
 import com.taskflow.organization.dto.CreateOrganizationResponse;
 import com.taskflow.organization.dto.OrganizationResponse;
 import com.taskflow.organization.dto.UpdateOrganizationRequest;
+import com.taskflow.organization.dto.MemberPageResponse;
 import com.taskflow.organization.dto.MemberResponse;
 import com.taskflow.organization.dto.OrganizationPageRequest;
 import com.taskflow.organization.dto.OrganizationPageResponse;
@@ -16,7 +17,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -69,11 +69,14 @@ public class OrganizationController extends BaseController {
         return organizationService.update(id, request, userIdFrom(jwt));
     }
 
-    // ── ORG-09: View Members ──
+    // ── ORG-09: View Members (any ACTIVE org member) ──
     @GetMapping("/{id}/members")
-    public List<MemberResponse> listMembers(@AuthenticationPrincipal Jwt jwt,
-                                            @PathVariable UUID id) {
-        return organizationService.listMembers(id, userIdFrom(jwt));
+    public MemberPageResponse listMembers(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id,
+            @Valid @ModelAttribute OrganizationPageRequest pageRequest) {
+        return organizationService.listMembers(
+                id, userIdFrom(jwt), pageRequest.getPage(), pageRequest.getSize());
     }
 
     // ── ORG-07: Remove Member ──

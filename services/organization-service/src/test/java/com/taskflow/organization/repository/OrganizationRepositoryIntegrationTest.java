@@ -9,10 +9,12 @@ import com.taskflow.organization.entity.OrganizationMember;
 import com.taskflow.organization.entity.OrganizationStatus;
 import com.taskflow.organization.dto.CreateOrganizationRequest;
 import com.taskflow.organization.dto.CreateOrganizationResponse;
+import com.taskflow.organization.dto.MemberPageResponse;
 import com.taskflow.organization.dto.OrganizationPageResponse;
 import com.taskflow.organization.dto.OrganizationResponse;
 import com.taskflow.organization.dto.UpdateOrganizationRequest;
 import com.taskflow.organization.exception.InsufficientOrgRoleException;
+import com.taskflow.organization.exception.NotOrgMemberException;
 import com.taskflow.organization.service.OrgAccessService;
 import com.taskflow.organization.service.OrganizationService;
 import org.junit.jupiter.api.Test;
@@ -197,6 +199,47 @@ class OrganizationRepositoryIntegrationTest {
     }
 
     @Test
+    void listsActiveMembersWithPaginationAndAllowsAnyActiveMemberToView() {
+        UUID ownerId = UUID.randomUUID();
+        UUID firstMemberId = UUID.randomUUID();
+        UUID secondMemberId = UUID.randomUUID();
+        UUID removedMemberId = UUID.randomUUID();
+        Organization organization = saveOrganization(OrganizationStatus.ACTIVE);
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+
+        saveMember(organization, ownerId, OrgRole.ORGANIZATION_OWNER, MemberStatus.ACTIVE, now);
+        saveMember(organization, firstMemberId, OrgRole.MEMBER, MemberStatus.ACTIVE, now.plusMinutes(1));
+        saveMember(organization, secondMemberId, OrgRole.MEMBER, MemberStatus.ACTIVE, now.plusMinutes(2));
+        saveMember(organization, removedMemberId, OrgRole.MEMBER, MemberStatus.REMOVED, now.plusMinutes(3));
+
+        MemberPageResponse firstPage = organizationService.listMembers(organization.getId(), firstMemberId, 0, 2);
+        MemberPageResponse secondPage = organizationService.listMembers(organization.getId(), firstMemberId, 1, 2);
+
+        assertThat(firstPage.page()).isZero();
+        assertThat(firstPage.size()).isEqualTo(2);
+        assertThat(firstPage.totalElements()).isEqualTo(3);
+        assertThat(firstPage.totalPages()).isEqualTo(2);
+        assertThat(firstPage.content()).extracting(MemberPageResponse.MemberSummary::userId)
+                .containsExactly(ownerId, firstMemberId);
+        assertThat(secondPage.content()).extracting(MemberPageResponse.MemberSummary::userId)
+                .containsExactly(secondMemberId);
+        assertThat(Stream.concat(firstPage.content().stream(), secondPage.content().stream())
+                .map(MemberPageResponse.MemberSummary::userId))
+                .doesNotContain(removedMemberId);
+    }
+
+    @Test
+    void outsiderCannotListOrganizationMembers() {
+        UUID ownerId = UUID.randomUUID();
+        CreateOrganizationResponse created = organizationService.create(
+                new CreateOrganizationRequest("Private Org", null), ownerId);
+
+        assertThatThrownBy(() -> organizationService.listMembers(
+                created.id(), UUID.randomUUID(), 0, 20))
+                .isInstanceOf(NotOrgMemberException.class);
+    }
+
+    @Test
     void findsMembershipByOrganizationAndUser() {
         Organization organization = saveOrganization(OrganizationStatus.ACTIVE);
         UUID userId = UUID.randomUUID();
@@ -290,11 +333,17 @@ class OrganizationRepositoryIntegrationTest {
 
     private OrganizationMember saveMember(
             Organization organization, UUID userId, OrgRole role, MemberStatus status) {
+        return saveMember(organization, userId, role, status, LocalDateTime.now(ZoneOffset.UTC));
+    }
+
+    private OrganizationMember saveMember(
+            Organization organization, UUID userId, OrgRole role, MemberStatus status, LocalDateTime joinedAt) {
         OrganizationMember member = new OrganizationMember();
         member.setOrganization(organization);
         member.setUserId(userId);
         member.setRole(role);
         member.setStatus(status);
+        member.setJoinedAt(joinedAt);
         return memberRepository.saveAndFlush(member);
     }
 

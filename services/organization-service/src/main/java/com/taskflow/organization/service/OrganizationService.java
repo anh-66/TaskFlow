@@ -10,13 +10,13 @@ import com.taskflow.organization.repository.OrganizationRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.text.Normalizer;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -107,12 +107,13 @@ public class OrganizationService {
     // ── ORG-09: View Members ─────────────────────────────────────────────
 
     @Transactional(readOnly = true)
-    public List<MemberResponse> listMembers(UUID orgId, UUID userId) {
+    public MemberPageResponse listMembers(UUID orgId, UUID userId, int page, int size) {
         orgAccessService.requireMember(orgId, userId);
-        return memberRepository.findByOrganizationIdAndStatus(orgId, MemberStatus.ACTIVE)
-                .stream()
-                .map(MemberResponse::from)
-                .toList();
+        Page<OrganizationMember> members = memberRepository.findByOrganizationIdAndStatus(
+                orgId,
+                MemberStatus.ACTIVE,
+                PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "joinedAt", "userId")));
+        return MemberPageResponse.from(members);
     }
 
     // ── ORG-07: Remove Member ────────────────────────────────────────────
