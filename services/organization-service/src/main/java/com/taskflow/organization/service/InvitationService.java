@@ -4,14 +4,16 @@ import com.taskflow.organization.dto.InvitationResponse;
 import com.taskflow.organization.dto.InviteMemberRequest;
 import com.taskflow.organization.dto.MemberResponse;
 import com.taskflow.organization.entity.*;
+import com.taskflow.organization.exception.AccessDeniedException;
 import com.taskflow.organization.exception.ResourceConflictException;
-import com.taskflow.organization.exception.ResourceNotFoundException;
 import com.taskflow.organization.exception.UnprocessableEntityException;
 import com.taskflow.organization.repository.InvitationRepository;
 import com.taskflow.organization.repository.OrganizationMemberRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,6 +40,9 @@ public class InvitationService {
     private final OrgAccessService orgAccessService;
     private final Clock clock;
     private final Duration tokenTtl;
+
+    @Value("${invitation.expiry-scan-cron:0 0 * * * *}")
+    private String expiryScanCron;
 
     public InvitationService(
             InvitationRepository invitationRepository,
@@ -91,49 +96,90 @@ public class InvitationService {
     }
 
     // ── ORG-05: Accept Invitation ────────────────────────────────────────
-
     @Transactional
-    public MemberResponse accept(String rawToken, UUID userId) {
+    public MemberResponse accept(String rawToken, UUID userId, String email) {
         Invitation invitation = findValidInvitation(rawToken);
         Organization org = invitation.getOrganization();
 
-        // Check if the user is already an active member
-        if (memberRepository.existsByOrganizationIdAndUserIdAndStatus(
-                org.getId(), userId, MemberStatus.ACTIVE)) {
-            throw new ResourceConflictException("You are already a member of this organization");
+        // Email trong JWT phải khớp email lời mời (không phân biệt hoa thường).
+        String invitedEmail = invitation.getEmail().trim().toLowerCase(Locale.ROOT);
+        String claimEmail = (email == null ? "" : email.trim().toLowerCase(Locale.ROOT));
+        if (!invitedEmail.equals(claimEmail)) {
+            throw new AccessDeniedException("This invitation was not sent to your email address");
         }
 
-        // Mark invitation as accepted
+        // Kiểm tra thành viên đã tồn tại trong tổ chức (bất kỳ trạng thái nào).
+        OrganizationMember existing = memberRepository.findByOrganization_IdAndUserId(org.getId(), userId)
+                .orElse(null);
+
+        OrganizationMember member;
+        if (existing != null) {
+            if (existing.getStatus() == MemberStatus.ACTIVE) {
+                throw new ResourceConflictException("You are already a member of this organization");
+            }
+            // Bản ghi REMOVED: kích hoạt lại thay vì tạo mới (tránh vi phạm unique constraint).
+            existing.setStatus(MemberStatus.ACTIVE);
+            existing.setRole(invitation.getRole());
+            existing.setJoinedAt(nowUtc());
+            member = memberRepository.save(existing);
+        } else {
+            // Tạo thành viên mới.
+            member = new OrganizationMember();
+            member.setOrganization(org);
+            member.setUserId(userId);
+            member.setRole(invitation.getRole());
+            member.setStatus(MemberStatus.ACTIVE);
+            member.setJoinedAt(nowUtc());
+            try {
+                member = memberRepository.save(member);
+            } catch (DataIntegrityViolationException ex) {
+                // Hai request đồng thời: unique constraint (organization_id, user_id) đã bị vi phạm
+                // bởi request kia. Xem như người dùng đã là thành viên.
+                throw new ResourceConflictException("You are already a member of this organization");
+            }
+        }
+
+        // Đánh dấu lời mời là ACCEPTED.
         invitation.setStatus(InvitationStatus.ACCEPTED);
         invitationRepository.save(invitation);
-
-        // Add user as member
-        OrganizationMember member = new OrganizationMember();
-        member.setId(UUID.randomUUID());
-        member.setOrganization(org);
-        member.setUserId(userId);
-        member.setRole(invitation.getRole());
-        member.setStatus(MemberStatus.ACTIVE);
-        member.setJoinedAt(nowUtc());
-        memberRepository.save(member);
 
         return MemberResponse.from(member);
     }
 
     // ── ORG-06: Reject Invitation ────────────────────────────────────────
-
     @Transactional
-    public void reject(String rawToken, UUID userId) {
+    public void reject(String rawToken, UUID userId, String email) {
         Invitation invitation = findValidInvitation(rawToken);
+
+        // Email trong JWT phải khớp email lời mời (không phân biệt hoa thường).
+        String invitedEmail = invitation.getEmail().trim().toLowerCase(Locale.ROOT);
+        String claimEmail = (email == null ? "" : email.trim().toLowerCase(Locale.ROOT));
+        if (!invitedEmail.equals(claimEmail)) {
+            throw new AccessDeniedException("This invitation was not sent to your email address");
+        }
+
         invitation.setStatus(InvitationStatus.REJECTED);
         invitationRepository.save(invitation);
+    }
+
+    /**
+     * Chạy định kỳ theo cron cấu hình để đánh dấu EXPIRED cho các lời mời PENDING đã quá hạn.
+     * Chu kỳ mặc định là mỗi giờ (0 0 * * * *), có thể override qua env INVITATION_EXPIRY_SCAN_CRON.
+     */
+    @Scheduled(cron = "${invitation.expiry-scan-cron:0 0 * * * *}")
+    @Transactional
+    public void markExpiredInvitations() {
+        int count = invitationRepository.markExpiredInvitations(nowUtc());
+        if (count > 0) {
+            logger.info("Marked {} invitations as expired", count);
+        }
     }
 
     // ── Helper methods ───────────────────────────────────────────────────
 
     private Invitation findValidInvitation(String rawToken) {
         Invitation invitation = invitationRepository.findByTokenHash(hashToken(rawToken))
-                .orElseThrow(() -> new ResourceNotFoundException("Invitation not found or invalid"));
+                .orElseThrow(() -> new UnprocessableEntityException("Invitation not found or invalid"));
 
         if (invitation.getStatus() != InvitationStatus.PENDING) {
             throw new UnprocessableEntityException(

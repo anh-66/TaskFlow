@@ -45,7 +45,8 @@ public class InvitationController extends BaseController {
     public MemberResponse accept(@AuthenticationPrincipal Jwt jwt,
                                  @PathVariable String token) {
         UUID userId = userIdFrom(jwt);
-        return invitationService.accept(token, userId);
+        String email = jwt.getClaimAsString("email");
+        return invitationService.accept(token, userId, email);
     }
 
     // ── ORG-06: Reject Invitation ──
@@ -54,6 +55,7 @@ public class InvitationController extends BaseController {
     public void reject(@AuthenticationPrincipal Jwt jwt,
                        @PathVariable String token) {
         UUID userId = userIdFrom(jwt);
-        invitationService.reject(token, userId);
+        String email = jwt.getClaimAsString("email");
+        invitationService.reject(token, userId, email);
     }
 }

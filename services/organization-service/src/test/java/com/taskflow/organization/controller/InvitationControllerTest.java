@@ -5,6 +5,7 @@ import com.taskflow.organization.dto.InviteMemberRequest;
 import com.taskflow.organization.dto.InvitationResponse;
 import com.taskflow.organization.dto.MemberResponse;
 import com.taskflow.common.exception.GlobalExceptionHandler;
+import com.taskflow.organization.exception.AccessDeniedException;
 import com.taskflow.organization.exception.InsufficientOrgRoleException;
 import com.taskflow.organization.exception.ResourceConflictException;
 import com.taskflow.organization.service.InvitationService;
@@ -33,6 +34,7 @@ import java.util.UUID;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -131,7 +133,8 @@ class InvitationControllerTest {
     void acceptInvitation_returnsOk() throws Exception {
         MemberResponse response = new MemberResponse(
                 UUID.randomUUID(), ORG_ID, USER_ID, "MEMBER", "ACTIVE", NOW);
-        given(invitationService.accept(eq("valid-token"), eq(USER_ID))).willReturn(response);
+        given(invitationService.accept(eq("valid-token"), eq(USER_ID), eq("test@example.com")))
+                .willReturn(response);
 
         mockMvc.perform(post("/api/v1/organizations/invitations/{token}/accept", "valid-token")
                         .with(principalAuthentication(USER_ID)))
@@ -139,7 +142,7 @@ class InvitationControllerTest {
                 .andExpect(jsonPath("$.userId").value(USER_ID.toString()))
                 .andExpect(jsonPath("$.role").value("MEMBER"));
 
-        verify(invitationService).accept("valid-token", USER_ID);
+        verify(invitationService).accept("valid-token", USER_ID, "test@example.com");
     }
 
     @Test
@@ -148,7 +151,21 @@ class InvitationControllerTest {
                         .with(principalAuthentication(USER_ID)))
                 .andExpect(status().isNoContent());
 
-        verify(invitationService).reject("valid-token", USER_ID);
+        verify(invitationService).reject("valid-token", USER_ID, "test@example.com");
+    }
+
+    @Test
+    void rejectInvitation_wrongEmailReturnsForbidden() throws Exception {
+        doThrow(new AccessDeniedException("This invitation was not sent to your email address"))
+                .when(invitationService).reject(eq("valid-token"), eq(USER_ID), eq("test@example.com"));
+
+        mockMvc.perform(post("/api/v1/organizations/invitations/{token}/reject", "valid-token")
+                        .with(principalAuthentication(USER_ID)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("Forbidden"));
+
+        verify(invitationService).reject("valid-token", USER_ID, "test@example.com");
     }
 
     private JwtAuthenticationToken auth(UUID userId) {
