@@ -35,7 +35,7 @@ public class InvitationService {
 
     private final InvitationRepository invitationRepository;
     private final OrganizationMemberRepository memberRepository;
-    private final OrganizationService organizationService;
+    private final OrgAccessService orgAccessService;
     private final Clock clock;
     private final Duration tokenTtl;
     private final String baseUrl;
@@ -43,13 +43,13 @@ public class InvitationService {
     public InvitationService(
             InvitationRepository invitationRepository,
             OrganizationMemberRepository memberRepository,
-            OrganizationService organizationService,
+            OrgAccessService orgAccessService,
             Clock clock,
             @Value("${invitation.token-ttl}") Duration tokenTtl,
             @Value("${invitation.base-url}") String baseUrl) {
         this.invitationRepository = invitationRepository;
         this.memberRepository = memberRepository;
-        this.organizationService = organizationService;
+        this.orgAccessService = orgAccessService;
         this.clock = clock;
         this.tokenTtl = tokenTtl;
         this.baseUrl = baseUrl;
@@ -59,8 +59,7 @@ public class InvitationService {
 
     @Transactional
     public InvitationResponse invite(UUID orgId, InviteMemberRequest request, UUID actorUserId) {
-        Organization org = organizationService.requireActiveOrg(orgId);
-        organizationService.requireOwner(orgId, actorUserId);
+        Organization org = orgAccessService.requireOwner(orgId, actorUserId).getOrganization();
 
         String email = request.email().trim().toLowerCase(Locale.ROOT);
 

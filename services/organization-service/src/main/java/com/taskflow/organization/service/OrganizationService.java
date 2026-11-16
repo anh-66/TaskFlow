@@ -2,7 +2,6 @@ package com.taskflow.organization.service;
 
 import com.taskflow.organization.dto.*;
 import com.taskflow.organization.entity.*;
-import com.taskflow.organization.exception.AccessDeniedException;
 import com.taskflow.organization.exception.ResourceConflictException;
 import com.taskflow.organization.exception.ResourceNotFoundException;
 import com.taskflow.organization.exception.UnprocessableEntityException;
@@ -23,14 +22,17 @@ public class OrganizationService {
 
     private final OrganizationRepository organizationRepository;
     private final OrganizationMemberRepository memberRepository;
+    private final OrgAccessService orgAccessService;
     private final Clock clock;
 
     public OrganizationService(
             OrganizationRepository organizationRepository,
             OrganizationMemberRepository memberRepository,
+            OrgAccessService orgAccessService,
             Clock clock) {
         this.organizationRepository = organizationRepository;
         this.memberRepository = memberRepository;
+        this.orgAccessService = orgAccessService;
         this.clock = clock;
     }
 
@@ -69,8 +71,7 @@ public class OrganizationService {
 
     @Transactional(readOnly = true)
     public OrganizationResponse getById(UUID orgId, UUID userId) {
-        Organization org = requireActiveOrg(orgId);
-        requireActiveMember(orgId, userId);
+        Organization org = orgAccessService.requireMember(orgId, userId).getOrganization();
         return OrganizationResponse.from(org);
     }
 
@@ -93,8 +94,7 @@ public class OrganizationService {
 
     @Transactional
     public OrganizationResponse update(UUID orgId, UpdateOrganizationRequest request, UUID userId) {
-        Organization org = requireActiveOrg(orgId);
-        requireOwner(orgId, userId);
+        Organization org = orgAccessService.requireOwner(orgId, userId).getOrganization();
 
         if (request.name() != null && !request.name().isBlank()) {
             org.setName(request.name().trim());
@@ -110,8 +110,7 @@ public class OrganizationService {
 
     @Transactional(readOnly = true)
     public List<MemberResponse> listMembers(UUID orgId, UUID userId) {
-        requireActiveOrg(orgId);
-        requireActiveMember(orgId, userId);
+        orgAccessService.requireMember(orgId, userId);
         return memberRepository.findByOrganizationIdAndStatus(orgId, MemberStatus.ACTIVE)
                 .stream()
                 .map(MemberResponse::from)
@@ -122,8 +121,7 @@ public class OrganizationService {
 
     @Transactional
     public void removeMember(UUID orgId, UUID targetUserId, UUID actorUserId) {
-        requireActiveOrg(orgId);
-        requireOwner(orgId, actorUserId);
+        orgAccessService.requireOwner(orgId, actorUserId);
 
         if (actorUserId.equals(targetUserId)) {
             throw new UnprocessableEntityException("Owner cannot remove themselves from the organization");
@@ -142,8 +140,7 @@ public class OrganizationService {
     @Transactional
     public MemberResponse updateMemberRole(UUID orgId, UUID targetUserId,
                                            UpdateMemberRoleRequest request, UUID actorUserId) {
-        requireActiveOrg(orgId);
-        requireOwner(orgId, actorUserId);
+        orgAccessService.requireOwner(orgId, actorUserId);
 
         OrgRole newRole;
         try {
@@ -169,34 +166,11 @@ public class OrganizationService {
 
     @Transactional(readOnly = true)
     public MemberResponse getInternalMember(UUID orgId, UUID userId) {
-        OrganizationMember member = memberRepository
-                .findByOrganizationIdAndUserIdAndStatus(orgId, userId, MemberStatus.ACTIVE)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "User is not an active member of this organization"));
+        OrganizationMember member = orgAccessService.requireMember(orgId, userId);
         return MemberResponse.from(member);
     }
 
     // ── Helper methods ───────────────────────────────────────────────────
-
-    Organization requireActiveOrg(UUID orgId) {
-        return organizationRepository.findByIdAndStatus(orgId, OrganizationStatus.ACTIVE)
-                .orElseThrow(() -> new ResourceNotFoundException("Organization not found"));
-    }
-
-    void requireActiveMember(UUID orgId, UUID userId) {
-        if (!memberRepository.existsByOrganizationIdAndUserIdAndStatus(orgId, userId, MemberStatus.ACTIVE)) {
-            throw new AccessDeniedException("You are not a member of this organization");
-        }
-    }
-
-    void requireOwner(UUID orgId, UUID userId) {
-        OrganizationMember member = memberRepository
-                .findByOrganizationIdAndUserIdAndStatus(orgId, userId, MemberStatus.ACTIVE)
-                .orElseThrow(() -> new AccessDeniedException("You are not a member of this organization"));
-        if (member.getRole() != OrgRole.ORGANIZATION_OWNER) {
-            throw new AccessDeniedException("Only organization owners can perform this action");
-        }
-    }
 
     private String generateSlug(String name) {
         String base = name.trim().toLowerCase(Locale.ROOT)
