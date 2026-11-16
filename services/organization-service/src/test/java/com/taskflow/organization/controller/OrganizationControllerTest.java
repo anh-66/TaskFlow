@@ -10,6 +10,7 @@ import com.taskflow.organization.dto.UpdateMemberRoleRequest;
 import com.taskflow.organization.dto.UpdateOrganizationRequest;
 import com.taskflow.common.exception.GlobalExceptionHandler;
 import com.taskflow.organization.exception.NotOrgMemberException;
+import com.taskflow.organization.exception.InsufficientOrgRoleException;
 import com.taskflow.organization.service.OrganizationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -169,9 +170,53 @@ class OrganizationControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("New Name"));
+                .andExpect(jsonPath("$.name").value("New Name"))
+                .andExpect(jsonPath("$.slug").value("my-org"));
 
         verify(organizationService).update(ORG_ID, request, OWNER_ID);
+    }
+
+    @Test
+    void updateOrganization_asMemberReturnsForbiddenWithoutOrganizationData() throws Exception {
+        given(organizationService.update(eq(ORG_ID), any(UpdateOrganizationRequest.class), eq(OTHER_USER_ID)))
+                .willThrow(new InsufficientOrgRoleException("Only organization owners can perform this action"));
+
+        mockMvc.perform(patch("/api/v1/organizations/{id}", ORG_ID)
+                        .with(principalAuthentication(OTHER_USER_ID))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Unauthorized update\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.id").doesNotExist())
+                .andExpect(jsonPath("$.name").doesNotExist());
+    }
+
+    @Test
+    void updateOrganization_withMissingBodyReturnsBadRequest() throws Exception {
+        mockMvc.perform(patch("/api/v1/organizations/{id}", ORG_ID)
+                        .with(principalAuthentication(OWNER_ID))
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.path").value("/api/v1/organizations/" + ORG_ID));
+    }
+
+    @Test
+    void updateOrganization_withEmptyOrInvalidFieldsReturnsBadRequest() throws Exception {
+        mockMvc.perform(patch("/api/v1/organizations/{id}", ORG_ID)
+                        .with(principalAuthentication(OWNER_ID))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        mockMvc.perform(patch("/api/v1/organizations/{id}", ORG_ID)
+                        .with(principalAuthentication(OWNER_ID))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"   \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
     }
 
     @Test

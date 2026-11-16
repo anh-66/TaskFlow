@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -35,9 +36,17 @@ public class GlobalExceptionHandler {
         exception.getBindingResult().getAllErrors().forEach(error -> {
             if (error instanceof FieldError fieldError) {
                 fieldErrors.put(fieldError.getField(), error.getDefaultMessage());
+            } else {
+                fieldErrors.put("request", error.getDefaultMessage());
             }
         });
         return error(HttpStatus.BAD_REQUEST, "Validation failed: " + fieldErrors, request);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleUnreadableRequestBody(
+            HttpMessageNotReadableException exception, HttpServletRequest request) {
+        return error(HttpStatus.BAD_REQUEST, "Request body is missing or malformed", request);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

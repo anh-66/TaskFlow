@@ -10,6 +10,9 @@ import com.taskflow.organization.entity.OrganizationStatus;
 import com.taskflow.organization.dto.CreateOrganizationRequest;
 import com.taskflow.organization.dto.CreateOrganizationResponse;
 import com.taskflow.organization.dto.OrganizationPageResponse;
+import com.taskflow.organization.dto.OrganizationResponse;
+import com.taskflow.organization.dto.UpdateOrganizationRequest;
+import com.taskflow.organization.exception.InsufficientOrgRoleException;
 import com.taskflow.organization.service.OrgAccessService;
 import com.taskflow.organization.service.OrganizationService;
 import org.junit.jupiter.api.Test;
@@ -143,6 +146,37 @@ class OrganizationRepositoryIntegrationTest {
         assertThat(listedRoles).containsOnlyKeys(ownedOrganization.getId(), memberOrganization.getId());
         assertThat(listedRoles).containsEntry(ownedOrganization.getId(), "ORGANIZATION_OWNER");
         assertThat(listedRoles).containsEntry(memberOrganization.getId(), "MEMBER");
+    }
+
+    @Test
+    void ownerCanPartiallyUpdateOrganizationWithoutChangingSlug() {
+        UUID ownerId = UUID.randomUUID();
+        CreateOrganizationResponse created = organizationService.create(
+                new CreateOrganizationRequest("Original Org", "Original description"), ownerId);
+
+        OrganizationResponse updated = organizationService.update(
+                created.id(), new UpdateOrganizationRequest(null, "Updated description"), ownerId);
+
+        assertThat(updated.name()).isEqualTo("Original Org");
+        assertThat(updated.description()).isEqualTo("Updated description");
+        assertThat(updated.slug()).isEqualTo(created.slug());
+    }
+
+    @Test
+    void regularMemberCannotUpdateOrganization() {
+        UUID ownerId = UUID.randomUUID();
+        UUID memberId = UUID.randomUUID();
+        CreateOrganizationResponse created = organizationService.create(
+                new CreateOrganizationRequest("Protected Org", null), ownerId);
+        Organization organization = organizationRepository.findById(created.id()).orElseThrow();
+        saveMember(organization, memberId, OrgRole.MEMBER, MemberStatus.ACTIVE);
+
+        assertThatThrownBy(() -> organizationService.update(
+                created.id(), new UpdateOrganizationRequest("Unauthorized", null), memberId))
+                .isInstanceOf(InsufficientOrgRoleException.class);
+
+        assertThat(organizationRepository.findById(created.id()).orElseThrow().getName())
+                .isEqualTo("Protected Org");
     }
 
     @Test
