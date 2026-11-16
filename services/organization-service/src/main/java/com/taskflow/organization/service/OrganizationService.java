@@ -8,6 +8,8 @@ import com.taskflow.organization.exception.UnprocessableEntityException;
 import com.taskflow.organization.repository.OrganizationMemberRepository;
 import com.taskflow.organization.repository.OrganizationRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.text.Normalizer;
@@ -77,16 +79,13 @@ public class OrganizationService {
     // ── List Organizations for current user ──────────────────────────────
 
     @Transactional(readOnly = true)
-    public List<OrganizationResponse> listForUser(UUID userId) {
-        List<UUID> orgIds = memberRepository.findByUserIdAndStatus(userId, MemberStatus.ACTIVE)
-                .stream()
-                .map(m -> m.getOrganization().getId())
-                .toList();
-        if (orgIds.isEmpty()) return List.of();
-        return organizationRepository.findByIdInAndStatus(orgIds, OrganizationStatus.ACTIVE)
-                .stream()
-                .map(OrganizationResponse::from)
-                .toList();
+    public OrganizationPageResponse listForUser(UUID userId, int page, int size) {
+        Page<OrganizationMember> memberships = memberRepository.findActiveMembershipsForUser(
+                userId,
+                MemberStatus.ACTIVE,
+                OrganizationStatus.ACTIVE,
+                PageRequest.of(page, size));
+        return OrganizationPageResponse.from(memberships);
     }
 
     // ── ORG-03: Update Organization ──────────────────────────────────────

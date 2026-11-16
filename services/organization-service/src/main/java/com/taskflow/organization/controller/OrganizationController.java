@@ -5,6 +5,8 @@ import com.taskflow.organization.dto.CreateOrganizationResponse;
 import com.taskflow.organization.dto.OrganizationResponse;
 import com.taskflow.organization.dto.UpdateOrganizationRequest;
 import com.taskflow.organization.dto.MemberResponse;
+import com.taskflow.organization.dto.OrganizationPageRequest;
+import com.taskflow.organization.dto.OrganizationPageResponse;
 import com.taskflow.organization.dto.UpdateMemberRoleRequest;
 import com.taskflow.organization.service.OrganizationService;
 import jakarta.validation.Valid;
@@ -45,8 +47,10 @@ public class OrganizationController extends BaseController {
 
     // ── List Organizations for the current user ──
     @GetMapping
-    public List<OrganizationResponse> list(@AuthenticationPrincipal Jwt jwt) {
-        return organizationService.listForUser(userIdFrom(jwt));
+    public OrganizationPageResponse list(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @ModelAttribute OrganizationPageRequest pageRequest) {
+        return organizationService.listForUser(userIdFrom(jwt), pageRequest.getPage(), pageRequest.getSize());
     }
 
     // ── ORG-02: View Organization ──

@@ -5,9 +5,11 @@ import com.taskflow.organization.dto.CreateOrganizationRequest;
 import com.taskflow.organization.dto.CreateOrganizationResponse;
 import com.taskflow.organization.dto.MemberResponse;
 import com.taskflow.organization.dto.OrganizationResponse;
+import com.taskflow.organization.dto.OrganizationPageResponse;
 import com.taskflow.organization.dto.UpdateMemberRoleRequest;
 import com.taskflow.organization.dto.UpdateOrganizationRequest;
 import com.taskflow.common.exception.GlobalExceptionHandler;
+import com.taskflow.organization.exception.NotOrgMemberException;
 import com.taskflow.organization.service.OrganizationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -115,6 +117,43 @@ class OrganizationControllerTest {
                 .andExpect(jsonPath("$.id").value(ORG_ID.toString()));
 
         verify(organizationService).getById(ORG_ID, OWNER_ID);
+    }
+
+    @Test
+    void getOrganization_forNonMemberReturnsForbiddenWithoutOrganizationData() throws Exception {
+        given(organizationService.getById(eq(ORG_ID), eq(OTHER_USER_ID)))
+                .willThrow(new NotOrgMemberException("You are not an active member of this organization"));
+
+        mockMvc.perform(get("/api/v1/organizations/{id}", ORG_ID)
+                        .with(principalAuthentication(OTHER_USER_ID)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("Forbidden"))
+                .andExpect(jsonPath("$.path").value("/api/v1/organizations/" + ORG_ID))
+                .andExpect(jsonPath("$.id").doesNotExist())
+                .andExpect(jsonPath("$.name").doesNotExist());
+    }
+
+    @Test
+    void listOrganizationsReturnsPageAndMembershipRole() throws Exception {
+        OrganizationPageResponse page = new OrganizationPageResponse(
+                List.of(new OrganizationPageResponse.OrganizationSummary(
+                        ORG_ID, "My Org", "my-org", "A description", "ACTIVE",
+                        OWNER_ID, NOW, NOW, "ORGANIZATION_OWNER")),
+                1, 5, 6, 2);
+        given(organizationService.listForUser(OWNER_ID, 1, 5)).willReturn(page);
+
+        mockMvc.perform(get("/api/v1/organizations?page=1&size=5")
+                        .with(principalAuthentication(OWNER_ID)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.size").value(5))
+                .andExpect(jsonPath("$.totalElements").value(6))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.content[0].id").value(ORG_ID.toString()))
+                .andExpect(jsonPath("$.content[0].myRole").value("ORGANIZATION_OWNER"));
+
+        verify(organizationService).listForUser(OWNER_ID, 1, 5);
     }
 
     @Test

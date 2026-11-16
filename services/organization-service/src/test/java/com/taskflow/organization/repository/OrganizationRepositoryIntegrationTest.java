@@ -9,6 +9,7 @@ import com.taskflow.organization.entity.OrganizationMember;
 import com.taskflow.organization.entity.OrganizationStatus;
 import com.taskflow.organization.dto.CreateOrganizationRequest;
 import com.taskflow.organization.dto.CreateOrganizationResponse;
+import com.taskflow.organization.dto.OrganizationPageResponse;
 import com.taskflow.organization.service.OrgAccessService;
 import com.taskflow.organization.service.OrganizationService;
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.Clock;
 import java.util.Set;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -107,6 +109,40 @@ class OrganizationRepositoryIntegrationTest {
 
         assertThat(first.slug()).isEqualTo("cong-ty-dep");
         assertThat(second.slug()).isEqualTo("cong-ty-dep-1");
+    }
+
+    @Test
+    void listsOnlyCurrentUsersActiveOrganizationsWithTheirRolesAndPageMetadata() {
+        UUID currentUserId = UUID.randomUUID();
+        Organization ownedOrganization = saveOrganization(OrganizationStatus.ACTIVE);
+        Organization memberOrganization = saveOrganization(OrganizationStatus.ACTIVE);
+        Organization otherUsersOrganization = saveOrganization(OrganizationStatus.ACTIVE);
+        Organization removedMembershipOrganization = saveOrganization(OrganizationStatus.ACTIVE);
+        Organization inactiveOrganization = saveOrganization(OrganizationStatus.INACTIVE);
+
+        saveMember(ownedOrganization, currentUserId, OrgRole.ORGANIZATION_OWNER, MemberStatus.ACTIVE);
+        saveMember(memberOrganization, currentUserId, OrgRole.MEMBER, MemberStatus.ACTIVE);
+        saveMember(otherUsersOrganization, UUID.randomUUID(), OrgRole.ORGANIZATION_OWNER, MemberStatus.ACTIVE);
+        saveMember(removedMembershipOrganization, currentUserId, OrgRole.MEMBER, MemberStatus.REMOVED);
+        saveMember(inactiveOrganization, currentUserId, OrgRole.MEMBER, MemberStatus.ACTIVE);
+
+        OrganizationPageResponse firstPage = organizationService.listForUser(currentUserId, 0, 1);
+        OrganizationPageResponse secondPage = organizationService.listForUser(currentUserId, 1, 1);
+
+        assertThat(firstPage.page()).isZero();
+        assertThat(firstPage.size()).isEqualTo(1);
+        assertThat(firstPage.totalElements()).isEqualTo(2);
+        assertThat(secondPage.page()).isEqualTo(1);
+        assertThat(secondPage.totalPages()).isEqualTo(2);
+
+        Map<UUID, String> listedRoles = Stream
+                .concat(firstPage.content().stream(), secondPage.content().stream())
+                .collect(Collectors.toMap(
+                        OrganizationPageResponse.OrganizationSummary::id,
+                        OrganizationPageResponse.OrganizationSummary::myRole));
+        assertThat(listedRoles).containsOnlyKeys(ownedOrganization.getId(), memberOrganization.getId());
+        assertThat(listedRoles).containsEntry(ownedOrganization.getId(), "ORGANIZATION_OWNER");
+        assertThat(listedRoles).containsEntry(memberOrganization.getId(), "MEMBER");
     }
 
     @Test
