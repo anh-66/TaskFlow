@@ -1,0 +1,196 @@
+package com.taskflow.organization.controller;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.taskflow.organization.dto.CreateOrganizationRequest;
+import com.taskflow.organization.dto.MemberResponse;
+import com.taskflow.organization.dto.OrganizationResponse;
+import com.taskflow.organization.dto.UpdateMemberRoleRequest;
+import com.taskflow.organization.dto.UpdateOrganizationRequest;
+import com.taskflow.organization.exception.GlobalExceptionHandler;
+import com.taskflow.organization.service.OrganizationService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.MethodParameter;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.bind.support.WebDataBinderFactory;
+import org.springframework.web.context.request.NativeWebRequest;
+import org.springframework.web.method.support.HandlerMethodArgumentResolver;
+import org.springframework.web.method.support.ModelAndViewContainer;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@ExtendWith(MockitoExtension.class)
+class OrganizationControllerTest {
+
+    @Mock
+    private OrganizationService organizationService;
+
+    @InjectMocks
+    private OrganizationController controller;
+
+    private MockMvc mockMvc;
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    @BeforeEach
+    void setUp() {
+        mockMvc = MockMvcBuilders.standaloneSetup(controller)
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .setCustomArgumentResolvers(new LoggingPrincipalResolver())
+                .build();
+    }
+
+    static class LoggingPrincipalResolver implements HandlerMethodArgumentResolver {
+        @Override
+        public boolean supportsParameter(MethodParameter parameter) {
+            return parameter.hasParameterAnnotation(AuthenticationPrincipal.class);
+        }
+
+        @Override
+        public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer mavContainer,
+                                      NativeWebRequest webRequest, WebDataBinderFactory binderFactory) {
+            Authentication auth = (Authentication) webRequest.getUserPrincipal();
+            return auth == null ? null : auth.getPrincipal();
+        }
+    }
+
+    private static final UUID OWNER_ID = UUID.fromString("a1b2c3d4-e1f2-1111-1111-111111111111");
+    private static final UUID ORG_ID = UUID.fromString("f4e5d6c7-b8a9-2222-2222-222222222222");
+    private static final UUID OTHER_USER_ID = UUID.fromString("11111111-2222-3333-4444-555555555555");
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 13, 10, 0, 0);
+
+    @Test
+    void createOrganization_returnsCreated() throws Exception {
+        CreateOrganizationRequest request = new CreateOrganizationRequest("My Org", "A description");
+        OrganizationResponse response = new OrganizationResponse(
+                ORG_ID, "My Org", "my-org", "A description", "ACTIVE", OWNER_ID, NOW, NOW);
+
+        given(organizationService.create(any(CreateOrganizationRequest.class), eq(OWNER_ID)))
+                .willReturn(response);
+
+        mockMvc.perform(post("/api/v1/organizations")
+                        .with(principalAuthentication(OWNER_ID))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andDo(org.springframework.test.web.servlet.result.MockMvcResultHandlers.print())
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(ORG_ID.toString()))
+                .andExpect(jsonPath("$.name").value("My Org"))
+                .andExpect(jsonPath("$.slug").value("my-org"))
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        verify(organizationService).create(any(CreateOrganizationRequest.class), eq(OWNER_ID));
+    }
+
+    @Test
+    void getOrganization_returnsOk() throws Exception {
+        OrganizationResponse response = new OrganizationResponse(
+                ORG_ID, "My Org", "my-org", null, "ACTIVE", OWNER_ID, NOW, NOW);
+        given(organizationService.getById(eq(ORG_ID), eq(OWNER_ID))).willReturn(response);
+
+        mockMvc.perform(get("/api/v1/organizations/{id}", ORG_ID)
+                        .with(principalAuthentication(OWNER_ID)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(ORG_ID.toString()));
+
+        verify(organizationService).getById(ORG_ID, OWNER_ID);
+    }
+
+    @Test
+    void updateOrganization_returnsOk() throws Exception {
+        UpdateOrganizationRequest request = new UpdateOrganizationRequest("New Name", null);
+        OrganizationResponse response = new OrganizationResponse(
+                ORG_ID, "New Name", "my-org", null, "ACTIVE", OWNER_ID, NOW, NOW);
+        given(organizationService.update(eq(ORG_ID), any(UpdateOrganizationRequest.class), eq(OWNER_ID)))
+                .willReturn(response);
+
+        mockMvc.perform(patch("/api/v1/organizations/{id}", ORG_ID)
+                        .with(principalAuthentication(OWNER_ID))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("New Name"));
+
+        verify(organizationService).update(ORG_ID, request, OWNER_ID);
+    }
+
+    @Test
+    void listMembers_returnsOk() throws Exception {
+        MemberResponse member = new MemberResponse(
+                UUID.randomUUID(), ORG_ID, OWNER_ID, "OWNER", "ACTIVE", NOW);
+        given(organizationService.listMembers(eq(ORG_ID), eq(OWNER_ID)))
+                .willReturn(List.of(member));
+
+        mockMvc.perform(get("/api/v1/organizations/{id}/members", ORG_ID)
+                        .with(principalAuthentication(OWNER_ID)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].userId").value(OWNER_ID.toString()))
+                .andExpect(jsonPath("$[0].role").value("OWNER"));
+
+        verify(organizationService).listMembers(ORG_ID, OWNER_ID);
+    }
+
+    @Test
+    void removeMember_returnsNoContent() throws Exception {
+        mockMvc.perform(delete("/api/v1/organizations/{id}/members/{userId}", ORG_ID, OTHER_USER_ID)
+                        .with(principalAuthentication(OWNER_ID)))
+                .andExpect(status().isNoContent());
+
+        verify(organizationService).removeMember(ORG_ID, OTHER_USER_ID, OWNER_ID);
+    }
+
+    @Test
+    void updateMemberRole_returnsOk() throws Exception {
+        UpdateMemberRoleRequest request = new UpdateMemberRoleRequest("MEMBER");
+        MemberResponse response = new MemberResponse(
+                UUID.randomUUID(), ORG_ID, OTHER_USER_ID, "MEMBER", "ACTIVE", NOW);
+        given(organizationService.updateMemberRole(eq(ORG_ID), eq(OTHER_USER_ID),
+                any(UpdateMemberRoleRequest.class), eq(OWNER_ID))).willReturn(response);
+
+        mockMvc.perform(patch("/api/v1/organizations/{id}/members/{userId}/role", ORG_ID, OTHER_USER_ID)
+                        .with(principalAuthentication(OWNER_ID))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userId").value(OTHER_USER_ID.toString()))
+                .andExpect(jsonPath("$.role").value("MEMBER"));
+
+        verify(organizationService).updateMemberRole(ORG_ID, OTHER_USER_ID, request, OWNER_ID);
+    }
+
+    private JwtAuthenticationToken auth(UUID userId) {
+        Jwt jwt = Jwt.withTokenValue("test-token")
+                .subject(userId.toString())
+                .claim("email", "test@example.com")
+                .header("alg", "none")
+                .build();
+        return new JwtAuthenticationToken(jwt);
+    }
+
+    private RequestPostProcessor principalAuthentication(UUID userId) {
+        return request -> {
+            request.setUserPrincipal(auth(userId));
+            return request;
+        };
+    }
+
+}

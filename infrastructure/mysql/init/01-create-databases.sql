@@ -16,8 +16,8 @@ CREATE USER IF NOT EXISTS 'auth_user'@'%' IDENTIFIED BY 'auth_pass_2026';
 GRANT ALL PRIVILEGES ON auth_db.* TO 'auth_user'@'%';
 
 -- Organization Service -> organization_db
-CREATE USER IF NOT EXISTS 'org_user'@'%' IDENTIFIED BY 'org_pass_2026';
-GRANT ALL PRIVILEGES ON organization_db.* TO 'org_user'@'%';
+CREATE USER IF NOT EXISTS 'organization_user'@'%' IDENTIFIED BY 'org_pass_2026';
+GRANT ALL PRIVILEGES ON organization_db.* TO 'organization_user'@'%';
 
 -- Project Service -> project_db
 CREATE USER IF NOT EXISTS 'proj_user'@'%' IDENTIFIED BY 'proj_pass_2026';

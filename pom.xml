@@ -13,6 +13,7 @@
     <description>Parent POM for TaskFlow microservices</description>
 
     <modules>
+        <module>services/taskflow-common</module>
         <module>services/auth-service</module>
         <module>services/organization-service</module>
         <module>services/project-service</module>
@@ -22,9 +23,9 @@
     </modules>
 
     <properties>
-        <java.version>21</java.version>
-        <spring-boot.version>3.3.0</spring-boot.version>
-        <maven-compiler-plugin.version>3.11.0</maven-compiler-plugin.version>
+        <java.version>25</java.version>
+        <spring-boot.version>3.5.16</spring-boot.version>
+        <maven-compiler-plugin.version>3.14.1</maven-compiler-plugin.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
     </properties>
@@ -84,8 +85,8 @@
                     <artifactId>maven-compiler-plugin</artifactId>
                     <version>${maven-compiler-plugin.version}</version>
                     <configuration>
-                        <source>${java.version}</source>
-                        <target>${java.version}</target>
+                        <release>${java.version}</release>
+                        <parameters>true</parameters>
                     </configuration>
                 </plugin>
                 <plugin>

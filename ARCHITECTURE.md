@@ -929,7 +929,7 @@ If Notification Service is temporarily unavailable, the task assignment should r
 
 | Layer | Technology |
 |---|---|
-| Programming Language | Java 21 |
+| Programming Language | Java 25 (LTS) |
 | Backend Framework | Spring Boot 3.x |
 | API Gateway | Spring Cloud Gateway |
 | Security | Spring Security |
@@ -1071,7 +1071,7 @@ Each addition must have a clear technical purpose.
 | Architecture | Microservices |
 | Application Model | SaaS |
 | Tenant Isolation | Shared platform with logical isolation |
-| Backend Language | Java 21 |
+| Backend Language | Java 25 (LTS) |
 | Backend Framework | Spring Boot 3.x |
 | API Design | RESTful API |
 | Entry Point | Spring Cloud Gateway |

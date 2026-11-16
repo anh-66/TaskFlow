@@ -10,7 +10,7 @@ TaskFlow uses a microservices architecture. Each backend service is an independe
 
 ## Technology Stack
 
-- **Backend:** Java 21, Spring Boot 3, Maven
+- **Backend:** Java 25 (LTS), Spring Boot 3.5, Maven
 - **Frontend:** React, TypeScript, Tailwind CSS
 - **Database:** MySQL
 - **Message broker:** RabbitMQ

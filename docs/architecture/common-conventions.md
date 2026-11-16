@@ -66,7 +66,7 @@ của các service khác. Khi cần dữ liệu từ service khác, sử dụng 
 | Service | Database | MySQL User |
 |---------|----------|------------|
 | auth-service | auth_db | auth_user |
-| organization-service | organization_db | org_user |
+| organization-service | organization_db | organization_user |
 | project-service | project_db | proj_user |
 | task-service | task_db | task_user |
 | collaboration-service | collaboration_db | collab_user |

@@ -1,0 +1,969 @@
+[Heading 1] TASKFLOW
+[Normal (Web)] TÀI LIỆU PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG
+[Normal (Web)] Project Management Platform – Microservices Architecture
+[Normal (Web)] Phiên bản 1.0 | Ngày 13/11/2026
+[Heading 1] TÀI LIỆU PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG TASKFLOW
+[Heading 2] Thông tin tài liệu
+[Heading 1] CHƯƠNG 1. TỔNG QUAN DỰ ÁN
+[Heading 2] 1.1. Giới thiệu hệ thống
+[Normal (Web)] TaskFlow là nền tảng quản lý dự án trực tuyến, cho phép cá nhân và các tổ chức quản lý dự án, phân công công việc, theo dõi tiến độ và phối hợp làm việc thông qua một hệ thống tập trung.
+[Normal (Web)] Hệ thống hướng đến mô hình SaaS (Software as a Service), cho phép nhiều tổ chức cùng sử dụng một nền tảng nhưng dữ liệu giữa các tổ chức được phân tách và bảo vệ.
+[Normal (Web)] Người dùng có thể tạo tổ chức, mời thành viên tham gia, tạo các dự án, phân công nhiệm vụ và theo dõi tình trạng thực hiện công việc thông qua giao diện trực quan.
+[Normal (Web)] TaskFlow được định hướng phát triển theo kiến trúc Microservices, trong đó các chức năng nghiệp vụ được phân chia thành các dịch vụ độc lập, có trách nhiệm và dữ liệu riêng biệt.
+[Heading 2] 1.2. Bài toán thực tế
+[Normal (Web)] Trong quá trình làm việc nhóm, quản lý dự án hoặc phát triển phần mềm, các nhóm thường gặp một số vấn đề:
+[Normal (Web)] Thông tin dự án và công việc được lưu trữ phân tán ở nhiều nơi.
+[Normal (Web)] Khó xác định người chịu trách nhiệm cho từng nhiệm vụ.
+[Normal (Web)] Không dễ theo dõi tiến độ và thời hạn hoàn thành.
+[Normal (Web)] Thiếu công cụ quản lý tập trung giữa người quản lý và thành viên.
+[Normal (Web)] Khó kiểm soát quyền truy cập đối với những dự án có nhiều thành viên.
+[Normal (Web)] Các thay đổi trong dự án không được ghi nhận đầy đủ, gây khó khăn khi cần kiểm tra lịch sử.
+[Normal (Web)] Do đó, cần xây dựng một hệ thống có khả năng quản lý tập trung, phân quyền rõ ràng và hỗ trợ cộng tác giữa các thành viên.
+[Heading 2] 1.3. Mục tiêu dự án
+[Normal (Web)] TaskFlow được xây dựng với các mục tiêu:
+[Normal (Web)] Cung cấp nền tảng quản lý dự án và công việc tập trung.
+[Normal (Web)] Hỗ trợ tạo tổ chức, quản lý thành viên và phân quyền.
+[Normal (Web)] Cho phép tạo dự án, phân công nhiệm vụ và theo dõi tiến độ.
+[Normal (Web)] Hỗ trợ quản lý công việc theo mô hình Kanban.
+[Normal (Web)] Đảm bảo dữ liệu giữa các tổ chức được cách ly.
+[Normal (Web)] Xây dựng hệ thống có khả năng mở rộng thông qua kiến trúc Microservices.
+[Normal (Web)] Tạo điều kiện tích hợp thêm các tính năng như thông báo thời gian thực, báo cáo và lưu trữ tài liệu.
+[Heading 2] 1.4. Đối tượng sử dụng
+[Heading 2] 1.5. Mô hình hoạt động
+[Normal (Web)] TaskFlow sử dụng mô hình nhiều tổ chức (Multi-Tenant).
+[Normal (Web)] Ví dụ:
+[Normal (Web)] Organization A: Công ty phần mềm ABC.
+[Normal (Web)] Organization B: Nhóm sinh viên UTH.
+[Normal (Web)] Organization C: Công ty XYZ.
+[Normal (Web)] Mỗi Organization có thành viên, dự án và dữ liệu riêng.
+[Normal (Web)] Một người dùng có thể tham gia nhiều Organization và có vai trò khác nhau ở từng tổ chức.
+[Normal (Web)] Ví dụ: Người dùng Nguyễn Văn A là Owner của Organization A nhưng chỉ là Member của Organization B.
+[Heading 1] CHƯƠNG 2. PHẠM VI HỆ THỐNG
+[Heading 2] 2.1. Các chức năng chính
+[Normal (Web)] Hệ thống dự kiến gồm các nhóm chức năng sau:
+[Heading 2] 2.2. Phạm vi phiên bản MVP
+[Normal (Web)] Để tránh phát triển quá nhiều chức năng cùng lúc, phiên bản đầu tiên tập trung vào:
+[Normal (Web)] Đăng ký, đăng nhập và xác thực người dùng.
+[Normal (Web)] Tạo và quản lý Organization.
+[Normal (Web)] Mời và quản lý thành viên.
+[Normal (Web)] Tạo và quản lý Project.
+[Normal (Web)] Tạo và quản lý Task.
+[Normal (Web)] Phân công công việc.
+[Normal (Web)] Quản lý trạng thái công việc.
+[Normal (Web)] Kiểm soát quyền truy cập.
+[Normal (Web)] Xây dựng API Gateway và giao tiếp giữa các service.
+[Normal (Web)] Các chức năng như Notification nâng cao, WebSocket, Dashboard chuyên sâu, Calendar và báo cáo sẽ được triển khai sau khi MVP hoạt động ổn định.
+[Heading 2] 2.3. Phạm vi ngoài hệ thống
+[Normal (Web)] Trong giai đoạn đầu, TaskFlow chưa tập trung vào:
+[Normal (Web)] Quản lý tài chính doanh nghiệp.
+[Normal (Web)] Quản lý bảng lương và nhân sự chuyên sâu.
+[Normal (Web)] Thanh toán trực tuyến và đăng ký gói SaaS.
+[Normal (Web)] Tích hợp các nền tảng quản lý bên ngoài.
+[Heading 1] CHƯƠNG 3. STAKEHOLDER, ACTOR VÀ PHÂN QUYỀN
+[Heading 2] 3.1. Xác định Actor
+[Normal (Web)] Actor là các đối tượng tương tác trực tiếp với hệ thống.
+[Normal (Web)] Lưu ý: Một người dùng có thể đảm nhận nhiều vai trò khác nhau trong các Organization hoặc Project khác nhau.
+[Heading 2] 3.2. Phân quyền hệ thống
+[Heading 3] 3.2.1. SYSTEM_ADMIN
+[Normal (Web)] Quản lý hoạt động nền tảng.
+[Normal (Web)] Quản lý tài khoản khi cần hỗ trợ.
+[Normal (Web)] Khóa hoặc mở khóa tài khoản theo chính sách.
+[Normal (Web)] Theo dõi tình trạng hoạt động hệ thống.
+[Normal (Web)] Quyền quản trị nền tảng không mặc nhiên đồng nghĩa với quyền đọc mọi nội dung nghiệp vụ riêng tư của tổ chức.
+[Heading 3] 3.2.2. ORGANIZATION_OWNER
+[Normal (Web)] Tạo và cập nhật thông tin Organization.
+[Normal (Web)] Mời thành viên.
+[Normal (Web)] Xóa thành viên.
+[Normal (Web)] Quản lý vai trò thành viên.
+[Normal (Web)] Theo dõi danh sách Project thuộc Organization.
+[Heading 3] 3.2.3. PROJECT_MANAGER
+[Normal (Web)] Tạo và cập nhật Project.
+[Normal (Web)] Thêm hoặc xóa thành viên Project.
+[Normal (Web)] Tạo Task.
+[Normal (Web)] Phân công Task.
+[Normal (Web)] Thay đổi trạng thái Task.
+[Normal (Web)] Theo dõi tiến độ Project.
+[Heading 3] 3.2.4. MEMBER
+[Normal (Web)] Xem các Project được tham gia.
+[Normal (Web)] Xem Task có quyền truy cập.
+[Normal (Web)] Cập nhật trạng thái Task theo quyền.
+[Normal (Web)] Bình luận và trao đổi.
+[Normal (Web)] Theo dõi thông báo.
+[Heading 2] 3.3. Nguyên tắc phân quyền
+[Normal (Web)] Phân quyền phải được kiểm tra ở Backend.
+[Normal (Web)] Ví dụ:
+[Normal (Web)] Một người dùng thuộc Organization A không được truy cập Project của Organization B chỉ bằng cách thay đổi projectId trên URL.
+[Normal (Web)] Backend phải kiểm tra:
+[Normal (Web)] Người dùng đã xác thực chưa?
+[Normal (Web)] Project có tồn tại không?
+[Normal (Web)] Project thuộc Organization nào?
+[Normal (Web)] Người dùng có phải thành viên hợp lệ của Organization đó không?
+[Normal (Web)] Người dùng có quyền thực hiện thao tác đang yêu cầu không?
+[Normal (Web)] Đây là nguyên tắc quan trọng để phòng tránh IDOR (Insecure Direct Object Reference).
+[Heading 1] CHƯƠNG 4. PHÂN TÍCH YÊU CẦU CHỨC NĂNG
+[Heading 2] 4.1. Authentication & User Management
+[Normal (Web)] Mục tiêu: Quản lý tài khoản và xác thực người dùng.
+[Heading 2] 4.2. Organization Management
+[Normal (Web)] Mục tiêu: Cho phép người dùng tạo và quản lý tổ chức.
+[Normal (Web)] Quy tắc nghiệp vụ:
+[Normal (Web)] Người tạo Organization mặc định trở thành Owner.
+[Normal (Web)] Một User có thể thuộc nhiều Organization.
+[Normal (Web)] Một User không thể được thêm trùng vào cùng Organization.
+[Normal (Web)] Lời mời phải có thời hạn.
+[Normal (Web)] Chỉ người có quyền mới được mời hoặc xóa thành viên.
+[Heading 2] 4.3. Project Management
+[Normal (Web)] Mục tiêu: Quản lý dự án thuộc Organization.
+[Normal (Web)] Thông tin Project dự kiến gồm:
+[Normal (Web)] Project Name.
+[Normal (Web)] Description.
+[Normal (Web)] Start Date.
+[Normal (Web)] End Date.
+[Normal (Web)] Priority.
+[Normal (Web)] Status.
+[Normal (Web)] Created By.
+[Normal (Web)] Organization ID.
+[Heading 2] 4.4. Task Management
+[Normal (Web)] Mục tiêu: Quản lý công việc trong từng Project.
+[Normal (Web)] Thông tin Task dự kiến:
+[Normal (Web)] Task ID.
+[Normal (Web)] Project ID.
+[Normal (Web)] Title.
+[Normal (Web)] Description.
+[Normal (Web)] Assignee.
+[Normal (Web)] Priority.
+[Normal (Web)] Status.
+[Normal (Web)] Start Date.
+[Normal (Web)] Due Date.
+[Normal (Web)] Created By.
+[Normal (Web)] Created At.
+[Normal (Web)] Updated At.
+[Normal (Web)] Một Task có thể có một hoặc nhiều người được giao tùy quy tắc nghiệp vụ. Trong MVP, có thể chọn một người được giao để đơn giản hóa việc triển khai trước.
+[Heading 2] 4.5. Workflow & Kanban Board
+[Normal (Web)] Mục tiêu: Theo dõi tiến độ công việc trực quan.
+[Normal (Web)] Các trạng thái mặc định:
+[Normal (Web)] Các chức năng:
+[Normal (Web)] Hiển thị Task theo từng cột.
+[Normal (Web)] Di chuyển Task giữa các cột.
+[Normal (Web)] Thay đổi thứ tự Task.
+[Normal (Web)] Thiết lập trạng thái.
+[Normal (Web)] Theo dõi tiến độ.
+[Heading 2] 4.6. Collaboration Management
+[Normal (Web)] Tạo bình luận cho Task.
+[Normal (Web)] Xem danh sách bình luận.
+[Normal (Web)] Chỉnh sửa hoặc xóa bình luận của bản thân theo chính sách
+[Normal (Web)] Trả lời bình luận.
+[Normal (Web)] Upload file đính kèm.
+[Normal (Web)] Theo dõi lịch sử hoạt động.
+[Heading 2] 4.7. Notification Management
+[Normal (Web)] Các sự kiện có thể tạo thông báo:
+[Normal (Web)] Người dùng được mời vào Organization.
+[Normal (Web)] Người dùng được thêm vào Project.
+[Normal (Web)] Người dùng được giao Task.
+[Normal (Web)] Task được thay đổi trạng thái.
+[Normal (Web)] Người dùng được nhắc đến trong bình luận.
+[Normal (Web)] Task sắp đến hạn.
+[Normal (Web)] Thông báo có thể được hiển thị trên giao diện và cập nhật gần thời gian thực.
+[Heading 2] 4.8. Dashboard & Reporting
+[Normal (Web)] Các thông tin thống kê:
+[Normal (Web)] Tổng số Project.
+[Normal (Web)] Tổng số Task.
+[Normal (Web)] Số Task đã hoàn thành.
+[Normal (Web)] Số Task đang thực hiện.
+[Normal (Web)] Số Task quá hạn.
+[Normal (Web)] Tiến độ từng Project.
+[Normal (Web)] Số lượng Task theo từng thành viên.
+[Heading 1] CHƯƠNG 5. PHÂN TÍCH YÊU CẦU PHI CHỨC NĂNG
+[Heading 3] 5.1. Bảo mật
+[Normal (Web)] Sử dụng HTTPS khi triển khai.
+[Normal (Web)] Mật khẩu phải được hash.
+[Normal (Web)] Sử dụng JWT cho xác thực.
+[Normal (Web)] Phân quyền theo Role và phạm vi tài nguyên.
+[Normal (Web)] Không để lộ thông tin nhạy cảm trong response.
+[Normal (Web)] Kiểm soát quyền truy cập file.
+[Heading 3] 5.2. Hiệu năng
+[Normal (Web)] Sử dụng pagination cho danh sách lớn.
+[Normal (Web)] Tối ưu truy vấn SQL.
+[Normal (Web)] Sử dụng Index phù hợp.
+[Normal (Web)] Hạn chế N+1 Query.
+[Normal (Web)] Sử dụng Redis Cache khi có nhu cầu thực tế.
+[Heading 3] 5.3. Khả năng mở rộng
+[Normal (Web)] Với kiến trúc Microservices, từng service có thể được triển khai và mở rộng độc lập.
+[Normal (Web)] Ví dụ: Khi Task Service có lượng request lớn, có thể tăng số lượng instance của Task Service mà không nhất thiết tăng số lượng instance của Auth Service.
+[Heading 1] CHƯƠNG 6. PHÂN TÍCH QUY TRÌNH NGHIỆP VỤ
+[Heading 2] 6.1. Quy trình đăng ký và đăng nhập
+[Normal] Authentication Flow
+[Normal (Web)] Người dùng truy cập hệ thống.
+[Normal (Web)] Người dùng nhập email và mật khẩu.
+[Normal (Web)] Frontend gửi request đến API Gateway.
+[Normal (Web)] API Gateway chuyển request đến Auth Service.
+[Normal (Web)] Auth Service kiểm tra thông tin.
+[Normal (Web)] Nếu hợp lệ, hệ thống cấp Access Token và Refresh Token.
+[Normal (Web)] Frontend nhận token và sử dụng Access Token trong các request tiếp theo.
+[Normal (Web)] Luồng tổng quát:
+[HTML Preformatted] User
+[HTML Preformatted]   |
+[HTML Preformatted]   v
+[HTML Preformatted] React Frontend
+[HTML Preformatted]   |
+[HTML Preformatted]   v
+[HTML Preformatted] API Gateway
+[HTML Preformatted]   |
+[HTML Preformatted]   v
+[HTML Preformatted] Auth Service
+[HTML Preformatted]   |
+[HTML Preformatted]   v
+[HTML Preformatted] Auth Database
+[HTML Preformatted]   |
+[HTML Preformatted]   v
+[HTML Preformatted] Return JWT Tokens
+[HTML Preformatted]   |
+[HTML Preformatted]   v
+[HTML Preformatted] React Frontend
+[Heading 2] 6.2. Quy trình tạo Organization
+[Normal (Web)] Người dùng đăng nhập.
+[Normal (Web)] Chọn chức năng tạo Organization.
+[Normal (Web)] Nhập tên và mô tả.
+[Normal (Web)] Frontend gửi request.
+[Normal (Web)] Organization Service kiểm tra dữ liệu.
+[Normal (Web)] Hệ thống tạo Organization.
+[Normal (Web)] Hệ thống tự động thêm người tạo vào danh sách thành viên với vai trò ORGANIZATION_OWNER.
+[Normal (Web)] Trả về kết quả cho người dùng.
+[Heading 2] 6.3. Quy trình mời thành viên
+[Normal (Web)] Owner truy cập Organization.
+[Normal (Web)] Chọn chức năng mời thành viên.
+[Normal (Web)] Nhập email và vai trò.
+[Normal (Web)] Organization Service kiểm tra quyền.
+[Normal (Web)] Hệ thống tạo Invitation.
+[Normal (Web)] Email mời được gửi đến người nhận.
+[Normal (Web)] Người nhận chấp nhận lời mời.
+[Normal (Web)] Hệ thống thêm người dùng vào Organization.
+[Heading 2] 6.4. Quy trình tạo Project
+[Normal (Web)] Người dùng chọn Organization.
+[Normal (Web)] Chọn tạo Project.
+[Normal (Web)] Nhập thông tin dự án.
+[Normal (Web)] Frontend gửi request đến API Gateway.
+[Normal (Web)] Project Service kiểm tra quyền tạo dự án.
+[Normal (Web)] Project Service lưu dữ liệu.
+[Normal (Web)] Trả về thông tin Project.
+[Heading 2] 6.5. Quy trình tạo và giao Task
+[Normal (Web)] Project Manager truy cập Project.
+[Normal (Web)] Chọn tạo Task.
+[Normal (Web)] Nhập tên, mô tả, deadline và priority.
+[Normal (Web)] Chọn người được giao.
+[Normal (Web)] Task Service xác minh Project và quyền của người thao tác.
+[Normal (Web)] Kiểm tra người được giao có đủ điều kiện tham gia Project.
+[Normal (Web)] Lưu Task và thông tin phân công.
+[Normal (Web)] Phát sinh sự kiện TaskAssigned nếu có người được giao.
+[Heading 2] 6.6. Quy trình gửi thông báo
+[Normal (Web)] Task Service cập nhật thông tin Task.
+[Normal (Web)] Task Service phát sinh event TaskAssigned.
+[Normal (Web)] Event được gửi đến RabbitMQ.
+[Normal (Web)] Notification Service nhận event.
+[Normal (Web)] Notification Service tạo thông báo.
+[Normal (Web)] Người dùng nhận thông báo thông qua REST API hoặc WebSocket.
+[Heading 1] CHƯƠNG 7. PHÂN TÍCH VÀ THIẾT KẾ KIẾN TRÚC HỆ THỐNG
+[Heading 2] 7.1. Lựa chọn kiến trúc Microservices
+[Normal (Web)] TaskFlow lựa chọn Microservices vì hệ thống có nhiều nhóm nghiệp vụ khác nhau như tài khoản, tổ chức, dự án, công việc và thông báo.
+[Normal (Web)] Việc tách các nhóm nghiệp vụ thành những service độc lập giúp:
+[Normal (Web)] Tách biệt trách nhiệm xử lý.
+[Normal (Web)] Dễ bảo trì từng nhóm chức năng.
+[Normal (Web)] Có thể triển khai từng service độc lập.
+[Normal (Web)] Mở rộng từng service theo nhu cầu.
+[Normal (Web)] Hỗ trợ phát triển và kiểm thử theo từng module.
+[Normal (Web)] Tuy nhiên, Microservices làm tăng độ phức tạp về giao tiếp mạng, quản lý dữ liệu phân tán, bảo mật và vận hành. Vì vậy, cần thiết kế ranh giới service hợp lý.
+[Heading 2] 7.2. Kiến trúc tổng thể
+[Normal] Free Software Architecture Diagram Generator | Create System Diagrams Online - Figviz
+[Normal] figviz.com
+[Normal (Web)] Các thành phần chính:
+[Heading 2] 7.3. Phân chia các Microservices
+[Heading 3] 7.3.1. Auth Service
+[Normal (Web)] Chịu trách nhiệm:
+[Normal (Web)] Đăng ký tài khoản.
+[Normal (Web)] Đăng nhập.
+[Normal (Web)] Xác thực mật khẩu.
+[Normal (Web)] Phát hành JWT.
+[Normal (Web)] Làm mới token.
+[Normal (Web)] Thu hồi phiên đăng nhập.
+[Normal (Web)] Quản lý thông tin xác thực.
+[Heading 3] 7.3.2. Organization Service
+[Normal (Web)] Chịu trách nhiệm:
+[Normal (Web)] Tạo Organization.
+[Normal (Web)] Cập nhật Organization.
+[Normal (Web)] Quản lý thành viên.
+[Normal (Web)] Quản lý lời mời.
+[Normal (Web)] Kiểm soát vai trò trong Organization.
+[Heading 3] 7.3.3. Project Service
+[Normal (Web)] Chịu trách nhiệm:
+[Normal (Web)] Tạo Project.
+[Normal (Web)] Cập nhật Project.
+[Normal (Web)] Archive Project.
+[Normal (Web)] Quản lý thành viên.
+[Normal (Web)] Quản lý thông tin và trạng thái Project.
+[Heading 3] 7.3.4. Task Service
+[Normal (Web)] Chịu trách nhiệm:
+[Normal (Web)] Tạo Task.
+[Normal (Web)] Cập nhật Task.
+[Normal (Web)] Xóa hoặc lưu trữ Task.
+[Normal (Web)] Phân công người thực hiện.
+[Normal (Web)] Quản lý trạng thái.
+[Normal (Web)] Quản lý Kanban Board.
+[Heading 3] 7.3.5. Collaboration Service
+[Normal (Web)] Chịu trách nhiệm:
+[Normal (Web)] Bình luận.
+[Normal (Web)] Trả lời bình luận.
+[Normal (Web)] Upload file.
+[Normal (Web)] Lưu metadata file.
+[Normal (Web)] Ghi nhận hoạt động.
+[Normal (Web)] File thực tế được lưu trên MinIO hoặc S3, còn MySQL lưu thông tin như tên file, dung lượng, loại file và storage key.
+[Heading 3] 7.3.6. Notification Service
+[Normal (Web)] Chịu trách nhiệm:
+[Normal (Web)] Tiếp nhận sự kiện.
+[Normal (Web)] Tạo thông báo.
+[Normal (Web)] Đánh dấu đã đọc.
+[Normal (Web)] Quản lý tùy chọn thông báo.
+[Normal (Web)] Hỗ trợ WebSocket khi cần.
+[Heading 2] 7.4. Nguyên tắc Database per Service
+[Normal (Web)] Mỗi service sở hữu database riêng.
+[Normal (Web)] Ví dụ:
+[HTML Preformatted] MySQL Server
+[HTML Preformatted] |
+[HTML Preformatted] |-- auth_db
+[HTML Preformatted] |-- organization_db
+[HTML Preformatted] |-- project_db
+[HTML Preformatted] |-- task_db
+[HTML Preformatted] |-- collaboration_db
+[HTML Preformatted] |-- notification_db
+[Normal (Web)] Trong môi trường phát triển, các database có thể nằm trên cùng một MySQL Server.
+[Normal (Web)] Tuy nhiên:
+[Normal (Web)] Auth Service chỉ thao tác dữ liệu trong auth_db.
+[Normal (Web)] Project Service chỉ thao tác dữ liệu trong project_db.
+[Normal (Web)] Task Service chỉ thao tác dữ liệu trong task_db.
+[Normal (Web)] Không thực hiện JOIN trực tiếp giữa các database thuộc những service khác nhau.
+[Normal (Web)] Khi cần dữ liệu từ service khác, sử dụng API hoặc event phù hợp.
+[Heading 2] 7.5. Cấu trúc thư mục dự án
+[HTML Preformatted] taskflow/
+[HTML Preformatted] │
+[HTML Preformatted] ├── frontend/
+[HTML Preformatted] │
+[HTML Preformatted] ├── infrastructure/
+[HTML Preformatted] │   ├── docker-compose.yml
+[HTML Preformatted] │   ├── gateway/
+[HTML Preformatted] │   ├── rabbitmq/
+[HTML Preformatted] │   ├── redis/
+[HTML Preformatted] │   └── minio/
+[HTML Preformatted] │
+[HTML Preformatted] ├── services/
+[HTML Preformatted] │   ├── auth-service/
+[HTML Preformatted] │   ├── organization-service/
+[HTML Preformatted] │   ├── project-service/
+[HTML Preformatted] │   ├── task-service/
+[HTML Preformatted] │   ├── collaboration-service/
+[HTML Preformatted] │   └── notification-service/
+[HTML Preformatted] │
+[HTML Preformatted] ├── docs/
+[HTML Preformatted] │   ├── requirements/
+[HTML Preformatted] │   ├── architecture/
+[HTML Preformatted] │   ├── database/
+[HTML Preformatted] │   └── api/
+[HTML Preformatted] │
+[HTML Preformatted] └── README.md
+[Normal (Web)] Mỗi service có thể có cấu trúc:
+[HTML Preformatted] src/main/java/com/taskflow/auth/
+[HTML Preformatted] │
+[HTML Preformatted] ├── config/
+[HTML Preformatted] ├── controller/
+[HTML Preformatted] ├── service/
+[HTML Preformatted] ├── repository/
+[HTML Preformatted] ├── entity/
+[HTML Preformatted] ├── dto/
+[HTML Preformatted] ├── mapper/
+[HTML Preformatted] ├── security/
+[HTML Preformatted] └── exception/
+[Heading 1] CHƯƠNG 8. PHÂN TÍCH VÀ THIẾT KẾ CƠ SỞ DỮ LIỆU
+[Normal (Web)] Lưu ý: Phần dưới đây là thiết kế dữ liệu mức khái niệm. Khi triển khai, chúng ta sẽ tiếp tục xác định kiểu dữ liệu, Primary Key, Foreign Key nội bộ, Unique Constraint, Index và ERD riêng cho từng service.
+[Heading 2] 8.1. Auth Database
+[Normal (Web)] Database: auth_db
+[Heading 3] Bảng users
+[Heading 3] Bảng refresh_tokens
+[Heading 2] 8.2. Organization Database
+[Normal (Web)] Database: organization_db
+[Heading 3] Bảng organizations
+[Heading 3] Bảng organization_members
+[Heading 3] Bảng invitations
+[Heading 2] 8.3. Project Database
+[Normal (Web)] Database: project_db
+[Heading 3] Bảng projects
+[Heading 3] Bảng project_members
+[Heading 2] 8.4. Task Database
+[Normal (Web)] Database: task_db
+[Heading 3] Bảng tasks
+[Heading 3] Bảng task_assignees
+[Heading 3] Bảng task_watchers
+[Heading 3] Bảng workflow_columns
+[Heading 2] 8.5. Collaboration Database
+[Normal (Web)] Database: collaboration_db
+[Heading 3] Bảng comments
+[Heading 3] Bảng attachments
+[Heading 3] Bảng activity_logs
+[Heading 2] 8.6. Notification Database
+[Normal (Web)] Database: notification_db
+[Heading 3] Bảng notifications
+[Heading 3] Bảng notification_preferences
+[Heading 2] 8.7. Quan hệ dữ liệu giữa các service
+[Normal (Web)] Các quan hệ khái niệm:
+[HTML Preformatted] Auth Service
+[HTML Preformatted]     |
+[HTML Preformatted]     | user_id (reference)
+[HTML Preformatted]     v
+[HTML Preformatted] Organization Service
+[HTML Preformatted]     |
+[HTML Preformatted]     | organization_id (reference)
+[HTML Preformatted]     v
+[HTML Preformatted] Project Service
+[HTML Preformatted]     |
+[HTML Preformatted]     | project_id (reference)
+[HTML Preformatted]     v
+[HTML Preformatted] Task Service
+[HTML Preformatted]     |
+[HTML Preformatted]     | task_id (reference)
+[HTML Preformatted]     v
+[HTML Preformatted] Collaboration Service
+[Normal (Web)] Đây là các tham chiếu định danh, không phải Foreign Key xuyên database.
+[Normal (Web)] Ví dụ:
+[Normal (Web)] Organization Service lưu user_id để xác định thành viên.
+[Normal (Web)] Project Service lưu organization_id để xác định Project thuộc tổ chức nào.
+[Normal (Web)] Task Service lưu project_id để xác định Task thuộc dự án nào.
+[Normal (Web)] Collaboration Service lưu task_id để xác định Comment thuộc Task nào.
+[Normal (Web)] Mỗi service phải tự kiểm tra tính hợp lệ của tham chiếu thông qua API hoặc dữ liệu đã được đồng bộ phù hợp.
+[Heading 1] CHƯƠNG 9. PHÂN TÍCH VÀ THIẾT KẾ REST API
+[Heading 2] 9.1. Khái niệm
+[Normal (Web)] REST (Representational State Transfer) là phong cách kiến trúc dùng để thiết kế giao tiếp giữa các hệ thống thông qua HTTP.
+[Normal (Web)] RESTful API là API được thiết kế theo các nguyên tắc của REST.
+[Normal (Web)] TaskFlow sử dụng REST API để giao tiếp giữa React Frontend, API Gateway và các Microservices.
+[Normal (Web)] Dữ liệu trao đổi chủ yếu ở định dạng JSON.
+[Heading 2] 9.2. Quy ước thiết kế API
+[Normal (Web)] Ví dụ:
+[Heading 2] 9.3. HTTP Status Code
+[Heading 2] 9.4. API của Auth Service
+[Heading 2] 9.5. API của Organization Service
+[Heading 2] 9.6. API của Project Service
+[Heading 2] 9.7. API của Task Service
+[Heading 2] 9.8. Ví dụ API tạo Task
+[Normal (Web)] Request:
+[HTML Preformatted] POST /api/v1/projects/{projectId}/tasks
+[HTML Preformatted] Authorization: Bearer <access_token>
+[HTML Preformatted] Content-Type: application/json
+[Normal (Web)] Body:
+[HTML Preformatted] {
+[HTML Preformatted]   "title": "Implement Login API",
+[HTML Preformatted]   "description": "Build login endpoint and validation",
+[HTML Preformatted]   "priority": "HIGH",
+[HTML Preformatted]   "dueDate": "2026-12-01",
+[HTML Preformatted]   "assigneeIds": [
+[HTML Preformatted]     "user-uuid-1"
+[HTML Preformatted]   ]
+[HTML Preformatted] }
+[Normal (Web)] Response:
+[HTML Preformatted] HTTP/1.1 201 Created
+[HTML Preformatted] {
+[HTML Preformatted]   "id": "task-uuid-1",
+[HTML Preformatted]   "projectId": "project-uuid-1",
+[HTML Preformatted]   "title": "Implement Login API",
+[HTML Preformatted]   "status": "TODO",
+[HTML Preformatted]   "priority": "HIGH",
+[HTML Preformatted]   "dueDate": "2026-12-01"
+[HTML Preformatted] }
+[Heading 1] CHƯƠNG 10. PHÂN TÍCH BẢO MẬT HỆ THỐNG
+[Heading 2] 10.1. Xác thực bằng JWT
+[Normal (Web)] TaskFlow sử dụng JWT để xác thực người dùng.
+[Normal (Web)] Một JWT thường gồm ba thành phần:
+[Normal (Web)] Header.
+[Normal (Web)] Payload.
+[Normal (Web)] Signature.
+[Normal (Web)] Quy trình:
+[Normal (Web)] Người dùng đăng nhập.
+[Normal (Web)] Auth Service kiểm tra thông tin.
+[Normal (Web)] Auth Service phát hành Access Token.
+[Normal (Web)] Client gửi token trong Header của request.
+[Normal (Web)] Gateway và các service kiểm tra tính hợp lệ theo thiết kế bảo mật.
+[Normal (Web)] Service thực hiện kiểm tra quyền nghiệp vụ.
+[Normal (Web)] Access Token nên có thời hạn ngắn. Refresh Token cần có cơ chế quản lý, lưu trữ an toàn và thu hồi.
+[Heading 2] 10.2. Spring Security
+[Normal (Web)] Spring Security chịu trách nhiệm:
+[Normal (Web)] Xác thực request.
+[Normal (Web)] Kiểm tra JWT.
+[Normal (Web)] Kiểm soát quyền truy cập.
+[Normal (Web)] Bảo vệ các API.
+[Normal (Web)] Cấu hình Security Filter Chain.
+[Normal (Web)] Cần lưu ý rằng việc xác thực JWT tại Gateway không thay thế kiểm tra quyền nghiệp vụ trong từng service.
+[Heading 2] 10.3. Phân quyền RBAC
+[Normal (Web)] RBAC (Role-Based Access Control) là mô hình phân quyền dựa trên vai trò.
+[Normal (Web)] Ví dụ:
+[Normal (Web)] ORGANIZATION_OWNER có quyền mời thành viên.
+[Normal (Web)] PROJECT_MANAGER có quyền tạo và phân công Task.
+[Normal (Web)] MEMBER có quyền cập nhật Task theo chính sách.
+[Normal (Web)] Role phải được gắn với đúng phạm vi Organization hoặc Project.
+[Heading 2] 10.4. Các vấn đề bảo mật cần xử lý
+[Heading 1] CHƯƠNG 11. PHÂN TÍCH GIAO TIẾP GIỮA CÁC MICROSERVICES
+[Heading 2] 11.1. Giao tiếp đồng bộ
+[Normal (Web)] Sử dụng HTTP/REST khi service cần nhận phản hồi ngay.
+[Normal (Web)] Ví dụ:
+[Normal (Web)] Task Service cần xác minh Project có tồn tại và người dùng có quyền thao tác hay không.
+[Normal (Web)] Luồng:
+[HTML Preformatted] Task Service
+[HTML Preformatted]      |
+[HTML Preformatted]      | HTTP Request
+[HTML Preformatted]      v
+[HTML Preformatted] Project Service
+[HTML Preformatted]      |
+[HTML Preformatted]      | Validate Project / Access
+[HTML Preformatted]      v
+[HTML Preformatted] HTTP Response
+[HTML Preformatted]      |
+[HTML Preformatted]      v
+[HTML Preformatted] Task Service
+[Normal (Web)] Công nghệ có thể sử dụng:
+[Normal (Web)] OpenFeign.
+[Normal (Web)] WebClient.
+[Normal (Web)] Spring Cloud Gateway.
+[Normal (Web)] Cần thiết lập timeout và xử lý lỗi mạng; không retry vô hạn.
+[Heading 2] 11.2. Giao tiếp bất đồng bộ
+[Normal (Web)] Sử dụng RabbitMQ để truyền thông điệp giữa các service.
+[Normal (Web)] Ví dụ: Khi một người được giao Task, Task Service phát sinh event TaskAssigned.
+[HTML Preformatted] Task Service
+[HTML Preformatted]      |
+[HTML Preformatted]      | Publish Event
+[HTML Preformatted]      v
+[HTML Preformatted] RabbitMQ
+[HTML Preformatted]      |
+[HTML Preformatted]      | Consume Event
+[HTML Preformatted]      v
+[HTML Preformatted] Notification Service
+[HTML Preformatted]      |
+[HTML Preformatted]      v
+[HTML Preformatted] Notification Database
+[Normal (Web)] Ưu điểm:
+[Normal (Web)] Không bắt buộc service gửi phải chờ service nhận hoàn thành.
+[Normal (Web)] Giảm phụ thuộc trực tiếp.
+[Normal (Web)] Hỗ trợ xử lý tác vụ nền.
+[Normal (Web)] Có thể mở rộng consumer.
+[Heading 2] 11.3. Các vấn đề cần xử lý
+[Heading 1] CHƯƠNG 12. CÔNG NGHỆ SỬ DỤNG
+[Normal (Web)] Lưu ý: Không cần triển khai toàn bộ công nghệ ngay từ đầu. Ví dụ, có thể dùng Docker Compose DNS để giao tiếp service ở môi trường học tập trước khi bổ sung Eureka. RabbitMQ, Redis và MinIO sẽ được tích hợp khi nghiệp vụ cần đến.
+[Heading 1] CHƯƠNG 13. CHIẾN LƯỢC KIỂM THỬ
+[Heading 2] 13.1. Unit Testing
+[Normal (Web)] Kiểm thử các phương thức nghiệp vụ riêng lẻ.
+[Normal (Web)] Ví dụ:
+[Normal (Web)] Kiểm tra tạo Task.
+[Normal (Web)] Kiểm tra chuyển trạng thái Task.
+[Normal (Web)] Kiểm tra phân quyền.
+[Normal (Web)] Kiểm tra xác thực dữ liệu.
+[Normal (Web)] Công nghệ: JUnit 5 và Mockito.
+[Heading 2] 13.2. Integration Testing
+[Normal (Web)] Kiểm thử sự phối hợp giữa các thành phần.
+[Normal (Web)] Ví dụ:
+[Normal (Web)] Controller gọi Service.
+[Normal (Web)] Service gọi Repository.
+[Normal (Web)] Hibernate lưu dữ liệu xuống MySQL.
+[Normal (Web)] Spring Security bảo vệ API.
+[Heading 2] 13.3. API Testing
+[Normal (Web)] Sử dụng Postman để kiểm thử:
+[Normal (Web)] Request.
+[Normal (Web)] Response.
+[Normal (Web)] Status Code.
+[Normal (Web)] Validation
+[Normal (Web)] Authentication.
+[Normal (Web)] Authorization.
+[Heading 2] 13.4. Microservices Integration Testing
+[Normal (Web)] Kiểm tra giao tiếp giữa các service:
+[Normal (Web)] Auth Service và API Gateway.
+[Normal (Web)] Organization Service và Project Service.
+[Normal (Web)] Project Service và Task Service.
+[Normal (Web)] Task Service và Notification Service.
+[Heading 2] 13.5. Các kịch bản quan trọng
+[Normal (Web)] Đăng ký bằng email đã tồn tại.
+[Normal (Web)] Đăng nhập sai mật khẩu.
+[Normal (Web)] Gửi request bằng token hết hạn.
+[Normal (Web)] User truy cập Project của Organization khác.
+[Normal (Web)] Member cố gắng xóa Project.
+[Normal (Web)] Giao Task cho người không thuộc phạm vi được phép.
+[Normal (Web)] Project Service không phản hồi.
+[Normal (Web)] RabbitMQ ngừng hoạt động.
+[Normal (Web)] Consumer nhận message trùng.
+[Normal (Web)] Hai người đồng thời cập nhật cùng một Task.
+[Heading 1] CHƯƠNG 16. KẾT LUẬN VÀ ĐỊNH HƯỚNG PHÁT TRIỂN
+[Normal (Web)] TaskFlow là hệ thống quản lý dự án trực tuyến được định hướng xây dựng theo kiến trúc Microservices, nhằm đáp ứng nhu cầu quản lý tổ chức, dự án, công việc và cộng tác giữa các thành viên.
+[Normal (Web)] Thông qua dự án, hệ thống sẽ áp dụng các công nghệ và kiến thức quan trọng trong phát triển Backend hiện đại, bao gồm Java, Spring Boot, Spring Data JPA, Hibernate, Spring Security, RESTful API, JWT, MySQL, Docker và các công nghệ thuộc hệ sinh thái Spring Cloud.
+[Normal (Web)] Bên cạnh đó, dự án tập trung vào các vấn đề thực tế của kiến trúc phân tán như giao tiếp giữa các service, quản lý dữ liệu độc lập, xử lý lỗi, đồng bộ dữ liệu, bảo mật và khả năng mở rộng.
+[Normal (Web)] Trong tương lai, TaskFlow có thể tiếp tục phát triển với các chức năng:
+[Normal (Web)] Gantt Chart và quản lý Timeline.
+[Normal (Web)] Báo cáo tiến độ nâng cao.
+[Normal (Web)] Tích hợp Email.
+[Normal (Web)] Notification thời gian thực.
+[Normal (Web)] Tích hợp AI hỗ trợ phân công và đề xuất công việc.
+[Normal (Web)] Tích hợp các công cụ bên ngoài.
+[Normal (Web)] Mở rộng thành nền tảng SaaS có nhiều gói dịch vụ.
+[Normal (Web)] Mục tiêu cuối cùng là xây dựng một hệ thống có tính ứng dụng thực tế, có khả năng triển khai và đủ chiều sâu kỹ thuật để thể hiện năng lực phát triển Java Backend.
+=== TABLES ===
+--- Table 0 ---
+Đối tượng | Nhu cầu
+Doanh nghiệp | Quản lý nhiều dự án và nhân sự
+Nhóm phát triển phần mềm | Theo dõi nhiệm vụ và tiến độ phát triển
+Nhóm sinh viên | Phân công công việc và quản lý đồ án
+Project Manager | Quản lý dự án, giao việc và theo dõi thành viên
+Thành viên | Xem và cập nhật các công việc được giao
+--- Table 1 ---
+STT | Nhóm chức năng | Mô tả
+1 | Authentication | Đăng ký, đăng nhập, đăng xuất và xác thực
+2 | User Management | Quản lý hồ sơ người dùng
+3 | Organization Management | Quản lý tổ chức và thành viên
+4 | Project Management | Quản lý dự án
+5 | Task Management | Quản lý công việc và phân công
+6 | Workflow Management | Quản lý trạng thái và Kanban Board
+7 | Collaboration | Bình luận và chia sẻ tài liệu
+8 | Notification | Quản lý thông báo
+9 | Dashboard | Thống kê và theo dõi tiến độ
+10 | Activity Log | Ghi nhận lịch sử hoạt động
+--- Table 2 ---
+Actor | Mô tả
+Guest | Người chưa đăng nhập
+User | Người dùng đã có tài khoản
+Organization Owner | Người sở hữu tổ chức
+Project Manager | Người quản lý dự án
+Member | Thành viên tham gia dự án
+System Admin | Người quản trị toàn nền tảng
+--- Table 3 ---
+Role | Phạm vi | Quyền hạn
+SYSTEM_ADMIN | Toàn hệ thống | Quản lý hoạt động nền tảng
+ORGANIZATION_OWNER | Organization | Quản lý tổ chức, thành viên và thiết lập
+PROJECT_MANAGER | Project | Quản lý dự án, phân công và theo dõi công việc
+MEMBER | Project | Xem và cập nhật công việc theo quyền được cấp
+--- Table 4 ---
+Mã | Chức năng | Mô tả
+AUTH-01 | Register | Đăng ký tài khoản
+AUTH-02 | Login | Đăng nhập
+AUTH-03 | Logout | Đăng xuất
+AUTH-04 | Refresh Token | Làm mới Access Token
+AUTH-05 | Forgot Password | Yêu cầu đặt lại mật khẩu
+AUTH-06 | Reset Password | Đặt lại mật khẩu
+AUTH-07 | View Profile | Xem thông tin cá nhân
+AUTH-08 | Update Profile | Cập nhật thông tin cá nhân
+AUTH-09 | Change Password | Đổi mật khẩu
+--- Table 5 ---
+Mã | Chức năng | Mô tả
+ORG-01 | Create Organization | Tạo tổ chức
+ORG-02 | View Organization | Xem thông tin tổ chức
+ORG-03 | Update Organization | Cập nhật tổ chức
+ORG-04 | Invite Member | Mời thành viên
+ORG-05 | Accept Invitation | Chấp nhận lời mời
+ORG-06 | Reject Invitation | Từ chối lời mời
+ORG-07 | Remove Member | Xóa thành viên
+ORG-08 | Manage Role | Quản lý vai trò
+ORG-09 | View Members | Xem danh sách thành viên
+--- Table 6 ---
+Mã | Chức năng | Mô tả
+PROJ-01 | Create Project | Tạo dự án
+PROJ-02 | View Projects | Xem danh sách dự án
+PROJ-03 | View Project Detail | Xem chi tiết
+PROJ-04 | Update Project | Cập nhật thông tin
+PROJ-05 | Archive Project | Lưu trữ dự án
+PROJ-06 | Add Member | Thêm thành viên
+PROJ-07 | Remove Member | Xóa thành viên
+PROJ-08 | View Progress | Xem tiến độ
+--- Table 7 ---
+Mã | Chức năng | Mô tả
+TASK-01 | Create Task | Tạo công việc
+TASK-02 | View Task | Xem chi tiết
+TASK-03 | Update Task | Cập nhật công việc
+TASK-04 | Delete Task | Xóa công việc
+TASK-05 | Assign Task | Phân công
+TASK-06 | Update Status | Cập nhật trạng thái
+TASK-07 | Set Deadline | Thiết lập hạn hoàn thành
+TASK-08 | Set Priority | Thiết lập mức độ ưu tiên
+TASK-09 | Add Watcher | Thêm người theo dõi
+TASK-10 | View Task History | Xem lịch sử
+--- Table 8 ---
+Trạng thái | Ý nghĩa
+TODO | Chưa thực hiện
+IN_PROGRESS | Đang thực hiện
+REVIEW | Đang chờ kiểm tra
+DONE | Hoàn thành
+--- Table 9 ---
+Mã | Yêu cầu | Mô tả
+NFR-01 | Security | Bảo vệ API, xác thực và phân quyền
+NFR-02 | Scalability | Có khả năng mở rộng từng service
+NFR-03 | Performance | Tối ưu truy vấn và thời gian phản hồi
+NFR-04 | Reliability | Hạn chế ảnh hưởng khi một service gặp lỗi
+NFR-05 | Maintainability | Dễ bảo trì và mở rộng
+NFR-06 | Data Isolation | Cách ly dữ liệu giữa các tổ chức
+NFR-07 | Availability | Đảm bảo hệ thống có khả năng hoạt động liên tục
+NFR-08 | Testability | Có khả năng kiểm thử độc lập
+NFR-09 | Observability | Theo dõi log, lỗi và request xuyên service
+--- Table 10 ---
+Thành phần | Chức năng
+React Frontend | Giao diện người dùng
+API Gateway | Tiếp nhận và định tuyến request
+Auth Service | Xác thực người dùng
+Organization Service | Quản lý tổ chức
+Project Service | Quản lý dự án
+Task Service | Quản lý công việc
+Collaboration Service | Bình luận, file, activity
+Notification Service | Quản lý thông báo
+RabbitMQ | Truyền message/event
+Redis | Cache
+MySQL | Lưu trữ dữ liệu
+MinIO | Lưu trữ file
+--- Table 11 ---
+Service | Trách nhiệm | Database
+API Gateway | Điều phối request | Không cần DB nghiệp vụ
+Auth Service | Đăng ký, đăng nhập, token | auth_db
+Organization Service | Tổ chức, thành viên, lời mời | organization_db
+Project Service | Dự án, thành viên dự án | project_db
+Task Service | Task, assignee, workflow | task_db
+Collaboration Service | Comment, attachment, activity | collaboration_db
+Notification Service | Thông báo | notification_db
+--- Table 12 ---
+Thuộc tính | Ý nghĩa
+id | ID người dùng
+email | Email đăng nhập
+password_hash | Mật khẩu đã hash
+display_name | Tên hiển thị
+status | Trạng thái tài khoản
+created_at | Ngày tạo
+updated_at | Ngày cập nhật
+--- Table 13 ---
+Thuộc tính | Ý nghĩa
+id | ID token
+user_id | ID người dùng
+token_hash | Token đã hash
+expires_at | Thời gian hết hạn
+revoked_at | Thời gian thu hồi
+created_at | Ngày tạo
+--- Table 14 ---
+Thuộc tính | Ý nghĩa
+id | ID Organization
+name | Tên tổ chức
+slug | Định danh thân thiện
+description | Mô tả
+status | Trạng thái
+created_by | Người tạo
+created_at | Ngày tạo
+--- Table 15 ---
+Thuộc tính | Ý nghĩa
+id | ID
+organization_id | ID Organization
+user_id | ID User
+role | Vai trò
+status | Trạng thái thành viên
+joined_at | Ngày tham gia
+--- Table 16 ---
+Thuộc tính | Ý nghĩa
+id | ID lời mời
+organization_id | ID Organization
+email | Email người được mời
+role | Vai trò được mời
+token_hash | Token lời mời đã hash
+expires_at | Ngày hết hạn
+status | Trạng thái lời mời
+invited_by | Người gửi lời mời
+--- Table 17 ---
+Thuộc tính | Ý nghĩa
+id | ID Project
+organization_id | ID Organization tham chiếu
+name | Tên Project
+description | Mô tả
+status | Trạng thái
+priority | Mức độ ưu tiên
+start_date | Ngày bắt đầu
+end_date | Ngày kết thúc
+created_by | Người tạo
+--- Table 18 ---
+Thuộc tính | Ý nghĩa
+id | ID
+project_id | ID Project
+user_id | ID User
+role | Vai trò trong Project
+status | Trạng thái thành viên
+--- Table 19 ---
+Thuộc tính | Ý nghĩa
+id | ID Task
+project_id | ID Project tham chiếu
+title | Tiêu đề
+description | Mô tả
+status | Trạng thái
+priority | Mức ưu tiên
+due_date | Deadline
+position | Thứ tự trên Kanban
+created_by | Người tạo
+version | Phiên bản dữ liệu phục vụ optimistic locking
+--- Table 20 ---
+Thuộc tính | Ý nghĩa
+id | ID
+task_id | ID Task
+user_id | ID người được giao
+assigned_at | Thời gian phân công
+--- Table 21 ---
+Thuộc tính | Ý nghĩa
+id | ID
+task_id | ID Task
+user_id | ID người theo dõi
+created_at | Ngày tạo
+--- Table 22 ---
+Thuộc tính | Ý nghĩa
+id | ID cột
+project_id | ID Project
+name | Tên cột
+position | Vị trí
+is_done | Đánh dấu cột hoàn thành
+--- Table 23 ---
+Thuộc tính | Ý nghĩa
+id | ID bình luận
+task_id | ID Task tham chiếu
+author_user_id | Người bình luận
+content | Nội dung
+parent_comment_id | Bình luận cha nếu là phản hồi
+created_at | Ngày tạo
+updated_at | Ngày cập nhật
+--- Table 24 ---
+Thuộc tính | Ý nghĩa
+id | ID file
+task_id | ID Task
+uploaded_by | Người tải lên
+file_name | Tên file
+storage_key | Đường dẫn lưu trữ
+content_type | Loại file
+size | Dung lượng
+created_at | Ngày tải lên
+--- Table 25 ---
+Thuộc tính | Ý nghĩa
+id | ID hoạt động
+resource_type | Loại tài nguyên
+resource_id | ID tài nguyên
+actor_user_id | Người thực hiện
+action | Hành động
+payload | Dữ liệu thay đổi
+created_at | Thời gian
+--- Table 26 ---
+Thuộc tính | Ý nghĩa
+id | ID thông báo
+recipient_user_id | Người nhận
+type | Loại thông báo
+title | Tiêu đề
+body | Nội dung
+resource_type | Loại tài nguyên
+resource_id | ID tài nguyên
+read_at | Thời gian đọc
+created_at | Ngày tạo
+--- Table 27 ---
+Thuộc tính | Ý nghĩa
+id | ID
+user_id | Người dùng
+channel | Kênh nhận
+event_type | Loại sự kiện
+enabled | Bật/tắt
+--- Table 28 ---
+HTTP Method | Ý nghĩa
+GET | Lấy dữ liệu
+POST | Tạo tài nguyên hoặc thực hiện thao tác phù hợp
+PUT | Thay thế toàn bộ biểu diễn tài nguyên
+PATCH | Cập nhật một phần
+DELETE | Yêu cầu xóa tài nguyên
+--- Table 29 ---
+Method | Endpoint | Chức năng
+GET | /api/v1/projects | Lấy danh sách Project
+GET | /api/v1/projects/10 | Xem chi tiết
+POST | /api/v1/projects | Tạo Project
+PUT | /api/v1/projects/10 | Thay thế thông tin Project
+PATCH | /api/v1/projects/10 | Cập nhật một phần
+DELETE | /api/v1/projects/10 | Xóa Project
+--- Table 30 ---
+Status Code | Ý nghĩa
+200 OK | Request thành công
+201 Created | Tạo tài nguyên thành công
+204 No Content | Thành công, không có response body
+400 Bad Request | Dữ liệu request không hợp lệ
+401 Unauthorized | Chưa xác thực hoặc token không hợp lệ
+403 Forbidden | Không có quyền truy cập
+404 Not Found | Không tìm thấy tài nguyên
+409 Conflict | Xung đột dữ liệu
+422 Unprocessable Content | Dữ liệu hợp lệ về cú pháp nhưng không đáp ứng quy tắc nghiệp vụ
+500 Internal Server Error | Lỗi máy chủ
+--- Table 31 ---
+Method | Endpoint | Chức năng
+POST | /api/v1/auth/register | Đăng ký
+POST | /api/v1/auth/login | Đăng nhập
+POST | /api/v1/auth/refresh | Refresh Token
+POST | /api/v1/auth/logout | Đăng xuất
+POST | /api/v1/auth/password/forgot | Quên mật khẩu
+POST | /api/v1/auth/password/reset | Đặt lại mật khẩu
+GET | /api/v1/users/me | Xem hồ sơ
+PATCH | /api/v1/users/me | Cập nhật hồ sơ
+--- Table 32 ---
+Method | Endpoint | Chức năng
+POST | /api/v1/organizations | Tạo Organization
+GET | /api/v1/organizations | Danh sách Organization
+GET | /api/v1/organizations/{id} | Chi tiết Organization
+PATCH | /api/v1/organizations/{id} | Cập nhật
+GET | /api/v1/organizations/{id}/members | Danh sách thành viên
+POST | /api/v1/organizations/{id}/invitations | Mời thành viên
+POST | /api/v1/invitations/{token}/accept | Chấp nhận lời mời
+--- Table 33 ---
+Method | Endpoint | Chức năng
+POST | /api/v1/organizations/{id}/projects | Tạo Project
+GET | /api/v1/organizations/{id}/projects | Danh sách Project
+GET | /api/v1/projects/{id} | Chi tiết Project
+PATCH | /api/v1/projects/{id} | Cập nhật Project
+POST | /api/v1/projects/{id}/archive | Archive Project
+GET | /api/v1/projects/{id}/members | Danh sách thành viên
+--- Table 34 ---
+Method | Endpoint | Chức năng
+POST | /api/v1/projects/{id}/tasks | Tạo Task
+GET | /api/v1/projects/{id}/tasks | Danh sách Task
+GET | /api/v1/tasks/{id} | Chi tiết Task
+PATCH | /api/v1/tasks/{id} | Cập nhật Task
+DELETE | /api/v1/tasks/{id} | Xóa Task
+PUT | /api/v1/tasks/{id}/assignees | Thay thế danh sách người được giao
+PATCH | /api/v1/tasks/{id}/status | Cập nhật trạng thái
+--- Table 35 ---
+Rủi ro | Giải pháp
+Truy cập dữ liệu trái phép | Kiểm tra quyền trên từng tài nguyên
+Đánh cắp token | Thời hạn token, thu hồi và bảo vệ token
+SQL Injection | Sử dụng parameterized query/JPA đúng cách
+XSS | Validate và encode dữ liệu phù hợp
+CSRF | Cấu hình theo cơ chế xác thực và cách lưu token
+Brute Force | Rate limiting và chính sách khóa tạm
+Upload file độc hại | Kiểm tra định dạng, dung lượng và quyền truy cập
+Lộ thông tin | Không trả dữ liệu nhạy cảm hoặc ghi secret vào log
+--- Table 36 ---
+Vấn đề | Hướng giải quyết
+Message bị gửi trùng | Idempotent Consumer
+Message bị lỗi | Retry và Dead Letter Queue
+Event bị mất sau khi DB commit | Transactional Outbox
+Dữ liệu cập nhật không đồng thời | Eventual Consistency
+Service không phản hồi | Timeout, Circuit Breaker
+Nghiệp vụ qua nhiều service | Saga Pattern khi thực sự cần
+--- Table 37 ---
+Thành phần | Công nghệ | Mục đích
+Language | Java 21 | Ngôn ngữ Backend
+Backend | Spring Boot 3.x | Xây dựng Microservices
+API | Spring MVC | REST API
+ORM | Spring Data JPA, Hibernate | Truy cập database
+Security | Spring Security | Bảo mật
+Authentication | JWT | Xác thực
+Gateway | Spring Cloud Gateway | Định tuyến
+Service Discovery | Eureka hoặc Consul | Tìm kiếm service
+HTTP Client | OpenFeign / WebClient | Giao tiếp đồng bộ
+Database | MySQL 8 | Lưu trữ dữ liệu
+Migration | Flyway | Quản lý thay đổi schema
+Cache | Redis | Cache
+Message Broker | RabbitMQ | Giao tiếp bất đồng bộ
+File Storage | MinIO | Lưu file
+Frontend | React + TypeScript | Giao diện
+UI | Tailwind CSS | Thiết kế giao diện
+Testing | JUnit 5, Mockito | Kiểm thử
+Integration Test | Testcontainers | Kiểm thử tích hợp
+Container | Docker | Đóng gói
+Orchestration local | Docker Compose | Chạy nhiều service
+API Documentation | Swagger / OpenAPI | Tài liệu API
+CI/CD | GitHub Actions | Tự động build/test
+Monitoring | OpenTelemetry | Theo dõi hệ thống
