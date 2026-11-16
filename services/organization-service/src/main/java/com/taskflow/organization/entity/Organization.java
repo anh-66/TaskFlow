@@ -1,6 +1,9 @@
 package com.taskflow.organization.entity;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.UUID;
@@ -10,23 +13,26 @@ import java.util.UUID;
 public class Organization {
 
     @Id
-    @Column(name = "id", updatable = false, nullable = false, columnDefinition = "BINARY(16)")
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(name = "id", updatable = false, nullable = false, columnDefinition = "CHAR(36)")
     private UUID id;
 
-    @Column(name = "name", nullable = false, length = 100)
+    @Column(name = "name", nullable = false, length = 150)
     private String name;
 
-    @Column(name = "slug", nullable = false, unique = true, length = 120)
+    @Column(name = "slug", nullable = false, unique = true, length = 160)
     private String slug;
 
-    @Column(name = "description", length = 500)
+    @Column(name = "description", columnDefinition = "TEXT")
     private String description;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
-    private OrganizationStatus status;
+    private OrganizationStatus status = OrganizationStatus.ACTIVE;
 
-    @Column(name = "created_by", nullable = false, columnDefinition = "BINARY(16)")
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(name = "created_by", nullable = false, columnDefinition = "CHAR(36)")
     private UUID createdBy;
 
     @Column(name = "created_at", nullable = false)
@@ -38,6 +44,7 @@ public class Organization {
     @PrePersist
     void beforeInsert() {
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        if (status == null) status = OrganizationStatus.ACTIVE;
         if (createdAt == null) createdAt = now;
         if (updatedAt == null) updatedAt = now;
     }

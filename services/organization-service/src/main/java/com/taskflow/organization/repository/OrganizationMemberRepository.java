@@ -1,15 +1,23 @@
 package com.taskflow.organization.repository;
 
-import com.taskflow.organization.entity.MemberRole;
 import com.taskflow.organization.entity.MemberStatus;
+import com.taskflow.organization.entity.OrgRole;
+import com.taskflow.organization.entity.Organization;
 import com.taskflow.organization.entity.OrganizationMember;
+import com.taskflow.organization.entity.OrganizationStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface OrganizationMemberRepository extends JpaRepository<OrganizationMember, UUID> {
+
+    Optional<OrganizationMember> findByOrganization_IdAndUserId(UUID organizationId, UUID userId);
 
     boolean existsByOrganizationIdAndUserIdAndStatus(UUID organizationId, UUID userId, MemberStatus status);
 
@@ -20,5 +28,18 @@ public interface OrganizationMemberRepository extends JpaRepository<Organization
 
     List<OrganizationMember> findByUserIdAndStatus(UUID userId, MemberStatus status);
 
-    long countByOrganizationIdAndRoleAndStatus(UUID organizationId, MemberRole role, MemberStatus status);
+    @Query("""
+            SELECT m.organization
+            FROM OrganizationMember m
+            WHERE m.userId = :userId
+              AND m.status = :memberStatus
+              AND m.organization.status = :organizationStatus
+            """)
+    Page<Organization> findOrganizationsForUser(
+            @Param("userId") UUID userId,
+            @Param("memberStatus") MemberStatus memberStatus,
+            @Param("organizationStatus") OrganizationStatus organizationStatus,
+            Pageable pageable);
+
+    long countByOrganizationIdAndRoleAndStatus(UUID organizationId, OrgRole role, MemberStatus status);
 }

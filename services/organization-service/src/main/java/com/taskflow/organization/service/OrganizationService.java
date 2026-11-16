@@ -57,7 +57,7 @@ public class OrganizationService {
         owner.setId(UUID.randomUUID());
         owner.setOrganization(org);
         owner.setUserId(userId);
-        owner.setRole(MemberRole.OWNER);
+        owner.setRole(OrgRole.ORGANIZATION_OWNER);
         owner.setStatus(MemberStatus.ACTIVE);
         owner.setJoinedAt(now);
         memberRepository.save(owner);
@@ -145,12 +145,12 @@ public class OrganizationService {
         requireActiveOrg(orgId);
         requireOwner(orgId, actorUserId);
 
-        MemberRole newRole;
+        OrgRole newRole;
         try {
-            newRole = MemberRole.valueOf(request.role().toUpperCase(Locale.ROOT));
+            newRole = OrgRole.valueOf(request.role().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             throw new UnprocessableEntityException("Invalid role: " + request.role()
-                    + ". Allowed values: OWNER, MEMBER");
+                    + ". Allowed values: ORGANIZATION_OWNER, MEMBER");
         }
 
         if (actorUserId.equals(targetUserId)) {
@@ -193,7 +193,7 @@ public class OrganizationService {
         OrganizationMember member = memberRepository
                 .findByOrganizationIdAndUserIdAndStatus(orgId, userId, MemberStatus.ACTIVE)
                 .orElseThrow(() -> new AccessDeniedException("You are not a member of this organization"));
-        if (member.getRole() != MemberRole.OWNER) {
+        if (member.getRole() != OrgRole.ORGANIZATION_OWNER) {
             throw new AccessDeniedException("Only organization owners can perform this action");
         }
     }

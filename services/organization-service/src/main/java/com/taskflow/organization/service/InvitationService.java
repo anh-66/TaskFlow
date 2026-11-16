@@ -64,13 +64,13 @@ public class InvitationService {
 
         String email = request.email().trim().toLowerCase(Locale.ROOT);
 
-        MemberRole role = MemberRole.MEMBER;
+        OrgRole role = OrgRole.MEMBER;
         if (request.role() != null && !request.role().isBlank()) {
             try {
-                role = MemberRole.valueOf(request.role().toUpperCase(Locale.ROOT));
+                role = OrgRole.valueOf(request.role().toUpperCase(Locale.ROOT));
             } catch (IllegalArgumentException e) {
                 throw new UnprocessableEntityException("Invalid role: " + request.role()
-                        + ". Allowed values: OWNER, MEMBER");
+                        + ". Allowed values: ORGANIZATION_OWNER, MEMBER");
             }
         }
 
