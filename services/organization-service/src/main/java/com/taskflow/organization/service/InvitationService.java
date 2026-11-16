@@ -38,21 +38,18 @@ public class InvitationService {
     private final OrgAccessService orgAccessService;
     private final Clock clock;
     private final Duration tokenTtl;
-    private final String baseUrl;
 
     public InvitationService(
             InvitationRepository invitationRepository,
             OrganizationMemberRepository memberRepository,
             OrgAccessService orgAccessService,
             Clock clock,
-            @Value("${invitation.token-ttl}") Duration tokenTtl,
-            @Value("${invitation.base-url}") String baseUrl) {
+            @Value("${invitation.token-ttl}") Duration tokenTtl) {
         this.invitationRepository = invitationRepository;
         this.memberRepository = memberRepository;
         this.orgAccessService = orgAccessService;
         this.clock = clock;
         this.tokenTtl = tokenTtl;
-        this.baseUrl = baseUrl;
     }
 
     // ── ORG-04: Invite Member ────────────────────────────────────────────
@@ -62,29 +59,21 @@ public class InvitationService {
         Organization org = orgAccessService.requireOwner(orgId, actorUserId).getOrganization();
 
         String email = request.email().trim().toLowerCase(Locale.ROOT);
-
-        OrgRole role = OrgRole.MEMBER;
-        if (request.role() != null && !request.role().isBlank()) {
-            try {
-                role = OrgRole.valueOf(request.role().toUpperCase(Locale.ROOT));
-            } catch (IllegalArgumentException e) {
-                throw new UnprocessableEntityException("Invalid role: " + request.role()
-                        + ". Allowed values: ORGANIZATION_OWNER, MEMBER");
-            }
-        }
-
-        // Check if user is already an active member (by email match in members is not possible
-        // since we only store userId, so we check pending invitations instead)
-        if (invitationRepository.existsByOrganizationIdAndEmailAndStatus(orgId, email, InvitationStatus.PENDING)) {
-            throw new ResourceConflictException(
-                    "A pending invitation already exists for " + email + " in this organization");
-        }
-
-        String rawToken = generateToken();
+        OrgRole role = parseInvitableRole(request.role());
         LocalDateTime now = nowUtc();
 
+        if (invitationRepository.existsByOrganizationIdAndEmailAndStatusAndExpiresAtAfter(
+                orgId, email, InvitationStatus.PENDING, now)) {
+            throw new ResourceConflictException(
+                    "A pending invitation already exists for this email in this organization");
+        }
+
+        // TODO: when Auth Service exposes an internal email lookup, reject 409 if that user
+        // is already an ACTIVE member of this organization. Org Service only stores userId.
+
+        String rawToken = generateToken();
+
         Invitation invitation = new Invitation();
-        invitation.setId(UUID.randomUUID());
         invitation.setOrganization(org);
         invitation.setEmail(email);
         invitation.setRole(role);
@@ -95,15 +84,8 @@ public class InvitationService {
         invitation.setCreatedAt(now);
         invitationRepository.save(invitation);
 
-        // MVP: log the invitation link instead of sending email
-        String invitationLink = baseUrl + "/" + rawToken;
-        logger.info("══════════════════════════════════════════════════════════════");
-        logger.info("  INVITATION for {} to join organization '{}'", email, org.getName());
-        logger.info("  Role: {}", role);
-        logger.info("  Token: {}", rawToken);
-        logger.info("  Link: {}", invitationLink);
-        logger.info("  Expires at: {}", invitation.getExpiresAt());
-        logger.info("══════════════════════════════════════════════════════════════");
+        // TODO: replace DEBUG token logging with email delivery.
+        logger.debug("Invitation created for {} in org {}; token={}", email, org.getId(), rawToken);
 
         return InvitationResponse.from(invitation, rawToken);
     }
@@ -165,6 +147,20 @@ public class InvitationService {
         }
 
         return invitation;
+    }
+
+    private static OrgRole parseInvitableRole(String rawRole) {
+        OrgRole role;
+        try {
+            role = OrgRole.valueOf(rawRole.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            throw new UnprocessableEntityException(
+                    "Invalid role: " + rawRole + ". MVP allows only MEMBER");
+        }
+        if (role != OrgRole.MEMBER) {
+            throw new UnprocessableEntityException("MVP does not allow inviting additional organization owners");
+        }
+        return role;
     }
 
     private String generateToken() {

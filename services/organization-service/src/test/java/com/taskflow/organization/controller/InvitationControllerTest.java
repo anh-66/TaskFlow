@@ -5,6 +5,8 @@ import com.taskflow.organization.dto.InviteMemberRequest;
 import com.taskflow.organization.dto.InvitationResponse;
 import com.taskflow.organization.dto.MemberResponse;
 import com.taskflow.common.exception.GlobalExceptionHandler;
+import com.taskflow.organization.exception.InsufficientOrgRoleException;
+import com.taskflow.organization.exception.ResourceConflictException;
 import com.taskflow.organization.service.InvitationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -75,10 +77,10 @@ class InvitationControllerTest {
 
     @Test
     void invite_returnsCreatedWithToken() throws Exception {
+        UUID invitationId = UUID.randomUUID();
         InviteMemberRequest request = new InviteMemberRequest("user@example.com", "MEMBER");
         InvitationResponse response = new InvitationResponse(
-                UUID.randomUUID(), ORG_ID, "user@example.com", "MEMBER", "PENDING",
-                NOW.plusDays(7), ACTOR_ID, NOW, "raw-invitation-token");
+                invitationId, "user@example.com", "MEMBER", NOW.plusDays(7), "raw-invitation-token");
 
         given(invitationService.invite(eq(ORG_ID), any(InviteMemberRequest.class), eq(ACTOR_ID)))
                 .willReturn(response);
@@ -88,10 +90,41 @@ class InvitationControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.invitationId").value(invitationId.toString()))
                 .andExpect(jsonPath("$.email").value("user@example.com"))
-                .andExpect(jsonPath("$.invitationToken").value("raw-invitation-token"));
+                .andExpect(jsonPath("$.role").value("MEMBER"))
+                .andExpect(jsonPath("$.token").value("raw-invitation-token"));
 
         verify(invitationService).invite(eq(ORG_ID), any(InviteMemberRequest.class), eq(ACTOR_ID));
+    }
+
+    @Test
+    void invite_duplicatePendingReturnsConflict() throws Exception {
+        given(invitationService.invite(eq(ORG_ID), any(InviteMemberRequest.class), eq(ACTOR_ID)))
+                .willThrow(new ResourceConflictException(
+                        "A pending invitation already exists for this email in this organization"));
+
+        mockMvc.perform(post("/api/v1/organizations/{id}/invitations", ORG_ID)
+                        .with(principalAuthentication(ACTOR_ID))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"user@example.com\",\"role\":\"MEMBER\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.error").value("Conflict"));
+    }
+
+    @Test
+    void invite_asMemberReturnsForbidden() throws Exception {
+        given(invitationService.invite(eq(ORG_ID), any(InviteMemberRequest.class), eq(USER_ID)))
+                .willThrow(new InsufficientOrgRoleException("Only organization owners can perform this action"));
+
+        mockMvc.perform(post("/api/v1/organizations/{id}/invitations", ORG_ID)
+                        .with(principalAuthentication(USER_ID))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"user@example.com\",\"role\":\"MEMBER\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("Forbidden"));
     }
 
     @Test

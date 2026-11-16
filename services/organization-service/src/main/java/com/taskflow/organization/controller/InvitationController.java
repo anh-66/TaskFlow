@@ -16,8 +16,8 @@ import java.util.UUID;
 /**
  * Invitation endpoints (ORG-04, ORG-05, ORG-06).
  *
- * <p>MVP: no real email is sent. The invitation token is logged and returned in
- * the response so it can be copied for testing. Email integration can be added later.
+ * <p>MVP: no real email is sent. The raw invitation token is returned in the 201
+ * response and logged at DEBUG. Email integration can be added later.
  */
 @RestController
 @RequestMapping("/api/v1/organizations")

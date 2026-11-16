@@ -6,30 +6,18 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 public record InvitationResponse(
-        UUID id,
-        UUID organizationId,
+        UUID invitationId,
         String email,
         String role,
-        String status,
         LocalDateTime expiresAt,
-        UUID invitedBy,
-        LocalDateTime createdAt,
-        String invitationToken) {
+        String token) {
 
-    public static InvitationResponse from(Invitation inv, String rawToken) {
+    public static InvitationResponse from(Invitation invitation, String rawToken) {
         return new InvitationResponse(
-                inv.getId(),
-                inv.getOrganization().getId(),
-                inv.getEmail(),
-                inv.getRole().name(),
-                inv.getStatus().name(),
-                inv.getExpiresAt(),
-                inv.getInvitedBy(),
-                inv.getCreatedAt(),
+                invitation.getId(),
+                invitation.getEmail(),
+                invitation.getRole().name(),
+                invitation.getExpiresAt(),
                 rawToken);
-    }
-
-    public static InvitationResponse from(Invitation inv) {
-        return from(inv, null);
     }
 }

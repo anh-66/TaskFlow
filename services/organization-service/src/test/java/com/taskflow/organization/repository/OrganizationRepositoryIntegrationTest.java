@@ -9,12 +9,16 @@ import com.taskflow.organization.entity.OrganizationMember;
 import com.taskflow.organization.entity.OrganizationStatus;
 import com.taskflow.organization.dto.CreateOrganizationRequest;
 import com.taskflow.organization.dto.CreateOrganizationResponse;
+import com.taskflow.organization.dto.InvitationResponse;
+import com.taskflow.organization.dto.InviteMemberRequest;
 import com.taskflow.organization.dto.MemberPageResponse;
 import com.taskflow.organization.dto.OrganizationPageResponse;
 import com.taskflow.organization.dto.OrganizationResponse;
 import com.taskflow.organization.dto.UpdateOrganizationRequest;
 import com.taskflow.organization.exception.InsufficientOrgRoleException;
 import com.taskflow.organization.exception.NotOrgMemberException;
+import com.taskflow.organization.exception.ResourceConflictException;
+import com.taskflow.organization.service.InvitationService;
 import com.taskflow.organization.service.OrgAccessService;
 import com.taskflow.organization.service.OrganizationService;
 import org.junit.jupiter.api.Test;
@@ -35,9 +39,10 @@ import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.time.Clock;
 import java.util.Set;
 import java.util.Map;
 import java.util.UUID;
@@ -52,7 +57,7 @@ import static org.mockito.Mockito.doThrow;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Testcontainers
-@Import({OrganizationService.class, OrgAccessService.class,
+@Import({OrganizationService.class, OrgAccessService.class, InvitationService.class,
         OrganizationRepositoryIntegrationTest.ServiceTestConfiguration.class})
 class OrganizationRepositoryIntegrationTest {
 
@@ -69,6 +74,7 @@ class OrganizationRepositoryIntegrationTest {
         registry.add("spring.datasource.password", MYSQL::getPassword);
         registry.add("spring.flyway.enabled", () -> true);
         registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
+        registry.add("invitation.token-ttl", () -> "7d");
     }
 
     @Autowired
@@ -82,6 +88,9 @@ class OrganizationRepositoryIntegrationTest {
 
     @Autowired
     private InvitationRepository invitationRepository;
+
+    @Autowired
+    private InvitationService invitationService;
 
     @Test
     void createsOrganizationAndAddsCreatorAsActiveOwner() {
@@ -288,6 +297,61 @@ class OrganizationRepositoryIntegrationTest {
     }
 
     @Test
+    void ownerCanInviteMemberAndOnlyTokenHashIsPersisted() {
+        UUID ownerId = UUID.randomUUID();
+        CreateOrganizationResponse created = organizationService.create(
+                new CreateOrganizationRequest("Invite Org", null), ownerId);
+
+        InvitationResponse response = invitationService.invite(
+                created.id(), new InviteMemberRequest("User@Example.COM", "MEMBER"), ownerId);
+
+        Invitation stored = invitationRepository.findById(response.invitationId()).orElseThrow();
+        assertThat(response.email()).isEqualTo("user@example.com");
+        assertThat(response.role()).isEqualTo("MEMBER");
+        assertThat(response.token()).isNotBlank();
+        assertThat(response.expiresAt()).isEqualTo(stored.getExpiresAt());
+        assertThat(stored.getEmail()).isEqualTo("user@example.com");
+        assertThat(stored.getTokenHash()).isEqualTo(sha256Hex(response.token()));
+        assertThat(stored.getTokenHash()).isNotEqualTo(response.token());
+        assertThat(invitationRepository.findByTokenHash(response.token())).isEmpty();
+        assertThat(Duration.between(stored.getCreatedAt(), stored.getExpiresAt())).isEqualTo(Duration.ofDays(7));
+    }
+
+    @Test
+    void duplicateUnexpiredPendingInvitationReturnsConflict() {
+        UUID ownerId = UUID.randomUUID();
+        CreateOrganizationResponse created = organizationService.create(
+                new CreateOrganizationRequest("Duplicate Invite Org", null), ownerId);
+        invitationService.invite(
+                created.id(), new InviteMemberRequest("same@example.com", "MEMBER"), ownerId);
+
+        assertThatThrownBy(() -> invitationService.invite(
+                created.id(), new InviteMemberRequest("Same@Example.com", "MEMBER"), ownerId))
+                .isInstanceOf(ResourceConflictException.class);
+        assertThat(invitationRepository.findByOrganizationIdAndEmailAndStatus(
+                created.id(), "same@example.com", InvitationStatus.PENDING))
+                .hasValueSatisfying(invitation -> assertThat(invitation.getStatus())
+                        .isEqualTo(InvitationStatus.PENDING));
+    }
+
+    @Test
+    void regularMemberCannotInvite() {
+        UUID ownerId = UUID.randomUUID();
+        UUID memberId = UUID.randomUUID();
+        CreateOrganizationResponse created = organizationService.create(
+                new CreateOrganizationRequest("Member Invite Org", null), ownerId);
+        saveMember(organizationRepository.findById(created.id()).orElseThrow(),
+                memberId, OrgRole.MEMBER, MemberStatus.ACTIVE);
+
+        assertThatThrownBy(() -> invitationService.invite(
+                created.id(), new InviteMemberRequest("new@example.com", "MEMBER"), memberId))
+                .isInstanceOf(InsufficientOrgRoleException.class);
+        assertThat(invitationRepository.findByOrganizationIdAndEmailAndStatus(
+                created.id(), "new@example.com", InvitationStatus.PENDING))
+                .isEmpty();
+    }
+
+    @Test
     void findsInvitationByTokenHashAndPendingOrganizationEmail() {
         Organization organization = saveOrganization(OrganizationStatus.ACTIVE);
         Invitation pending = saveInvitation(
@@ -362,6 +426,16 @@ class OrganizationRepositoryIntegrationTest {
         invitation.setExpiresAt(expiresAt);
         invitation.setInvitedBy(UUID.randomUUID());
         return invitationRepository.saveAndFlush(invitation);
+    }
+
+    private static String sha256Hex(String value) {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(digest);
+        } catch (java.security.NoSuchAlgorithmException ex) {
+            throw new IllegalStateException(ex);
+        }
     }
 
     @TestConfiguration
