@@ -1,7 +1,7 @@
 package com.taskflow.organization.config;
 
+import com.taskflow.common.security.InternalApiTokenFilter;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.taskflow.organization.security.InternalApiTokenFilter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

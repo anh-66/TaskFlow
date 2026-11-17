@@ -1,4 +1,4 @@
-package com.taskflow.organization.security;
+package com.taskflow.common.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.taskflow.common.dto.ErrorResponse;
@@ -12,6 +12,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
+/**
+ * Bo filter xac thuc token noi bo (X-Internal-Token) cho cac endpoint /internal/**.
+ * Duoc chia se giua tat ca cac service qua taskflow-common.
+ */
 public class InternalApiTokenFilter extends OncePerRequestFilter {
 
     private static final String TOKEN_HEADER = "X-Internal-Token";
