@@ -4,7 +4,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.taskflow.organization.dto.InviteMemberRequest;
 import com.taskflow.organization.dto.InvitationResponse;
 import com.taskflow.organization.dto.MemberResponse;
-import com.taskflow.organization.exception.GlobalExceptionHandler;
+import com.taskflow.common.exception.GlobalExceptionHandler;
+import com.taskflow.organization.exception.AccessDeniedException;
+import com.taskflow.organization.exception.InsufficientOrgRoleException;
+import com.taskflow.organization.exception.ResourceConflictException;
 import com.taskflow.organization.service.InvitationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,6 +34,7 @@ import java.util.UUID;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -75,10 +79,10 @@ class InvitationControllerTest {
 
     @Test
     void invite_returnsCreatedWithToken() throws Exception {
+        UUID invitationId = UUID.randomUUID();
         InviteMemberRequest request = new InviteMemberRequest("user@example.com", "MEMBER");
         InvitationResponse response = new InvitationResponse(
-                UUID.randomUUID(), ORG_ID, "user@example.com", "MEMBER", "PENDING",
-                NOW.plusDays(7), ACTOR_ID, NOW, "raw-invitation-token");
+                invitationId, "user@example.com", "MEMBER", NOW.plusDays(7), "raw-invitation-token");
 
         given(invitationService.invite(eq(ORG_ID), any(InviteMemberRequest.class), eq(ACTOR_ID)))
                 .willReturn(response);
@@ -88,17 +92,49 @@ class InvitationControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.invitationId").value(invitationId.toString()))
                 .andExpect(jsonPath("$.email").value("user@example.com"))
-                .andExpect(jsonPath("$.invitationToken").value("raw-invitation-token"));
+                .andExpect(jsonPath("$.role").value("MEMBER"))
+                .andExpect(jsonPath("$.token").value("raw-invitation-token"));
 
         verify(invitationService).invite(eq(ORG_ID), any(InviteMemberRequest.class), eq(ACTOR_ID));
+    }
+
+    @Test
+    void invite_duplicatePendingReturnsConflict() throws Exception {
+        given(invitationService.invite(eq(ORG_ID), any(InviteMemberRequest.class), eq(ACTOR_ID)))
+                .willThrow(new ResourceConflictException(
+                        "A pending invitation already exists for this email in this organization"));
+
+        mockMvc.perform(post("/api/v1/organizations/{id}/invitations", ORG_ID)
+                        .with(principalAuthentication(ACTOR_ID))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"user@example.com\",\"role\":\"MEMBER\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.error").value("Conflict"));
+    }
+
+    @Test
+    void invite_asMemberReturnsForbidden() throws Exception {
+        given(invitationService.invite(eq(ORG_ID), any(InviteMemberRequest.class), eq(USER_ID)))
+                .willThrow(new InsufficientOrgRoleException("Only organization owners can perform this action"));
+
+        mockMvc.perform(post("/api/v1/organizations/{id}/invitations", ORG_ID)
+                        .with(principalAuthentication(USER_ID))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"user@example.com\",\"role\":\"MEMBER\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("Forbidden"));
     }
 
     @Test
     void acceptInvitation_returnsOk() throws Exception {
         MemberResponse response = new MemberResponse(
                 UUID.randomUUID(), ORG_ID, USER_ID, "MEMBER", "ACTIVE", NOW);
-        given(invitationService.accept(eq("valid-token"), eq(USER_ID))).willReturn(response);
+        given(invitationService.accept(eq("valid-token"), eq(USER_ID), eq("test@example.com")))
+                .willReturn(response);
 
         mockMvc.perform(post("/api/v1/organizations/invitations/{token}/accept", "valid-token")
                         .with(principalAuthentication(USER_ID)))
@@ -106,7 +142,7 @@ class InvitationControllerTest {
                 .andExpect(jsonPath("$.userId").value(USER_ID.toString()))
                 .andExpect(jsonPath("$.role").value("MEMBER"));
 
-        verify(invitationService).accept("valid-token", USER_ID);
+        verify(invitationService).accept("valid-token", USER_ID, "test@example.com");
     }
 
     @Test
@@ -115,7 +151,21 @@ class InvitationControllerTest {
                         .with(principalAuthentication(USER_ID)))
                 .andExpect(status().isNoContent());
 
-        verify(invitationService).reject("valid-token", USER_ID);
+        verify(invitationService).reject("valid-token", USER_ID, "test@example.com");
+    }
+
+    @Test
+    void rejectInvitation_wrongEmailReturnsForbidden() throws Exception {
+        doThrow(new AccessDeniedException("This invitation was not sent to your email address"))
+                .when(invitationService).reject(eq("valid-token"), eq(USER_ID), eq("test@example.com"));
+
+        mockMvc.perform(post("/api/v1/organizations/invitations/{token}/reject", "valid-token")
+                        .with(principalAuthentication(USER_ID)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("Forbidden"));
+
+        verify(invitationService).reject("valid-token", USER_ID, "test@example.com");
     }
 
     private JwtAuthenticationToken auth(UUID userId) {

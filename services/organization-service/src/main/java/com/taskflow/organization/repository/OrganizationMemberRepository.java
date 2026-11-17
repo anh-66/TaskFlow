@@ -26,6 +26,9 @@ public interface OrganizationMemberRepository extends JpaRepository<Organization
 
     List<OrganizationMember> findByOrganizationIdAndStatus(UUID organizationId, MemberStatus status);
 
+    Page<OrganizationMember> findByOrganizationIdAndStatus(
+            UUID organizationId, MemberStatus status, Pageable pageable);
+
     List<OrganizationMember> findByUserIdAndStatus(UUID userId, MemberStatus status);
 
     @Query("""
@@ -36,6 +39,29 @@ public interface OrganizationMemberRepository extends JpaRepository<Organization
               AND m.organization.status = :organizationStatus
             """)
     Page<Organization> findOrganizationsForUser(
+            @Param("userId") UUID userId,
+            @Param("memberStatus") MemberStatus memberStatus,
+            @Param("organizationStatus") OrganizationStatus organizationStatus,
+            Pageable pageable);
+
+    @Query(value = """
+            SELECT m
+            FROM OrganizationMember m
+            JOIN FETCH m.organization o
+            WHERE m.userId = :userId
+              AND m.status = :memberStatus
+              AND o.status = :organizationStatus
+            ORDER BY o.name ASC, o.id ASC
+            """,
+            countQuery = """
+            SELECT COUNT(m)
+            FROM OrganizationMember m
+            JOIN m.organization o
+            WHERE m.userId = :userId
+              AND m.status = :memberStatus
+              AND o.status = :organizationStatus
+            """)
+    Page<OrganizationMember> findActiveMembershipsForUser(
             @Param("userId") UUID userId,
             @Param("memberStatus") MemberStatus memberStatus,
             @Param("organizationStatus") OrganizationStatus organizationStatus,

@@ -6,5 +6,5 @@ import jakarta.validation.constraints.Size;
 
 public record InviteMemberRequest(
         @NotBlank @Email @Size(max = 255) String email,
-        String role) {
+        @NotBlank String role) {
 }

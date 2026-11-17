@@ -2,11 +2,17 @@ package com.taskflow.organization.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.taskflow.organization.dto.CreateOrganizationRequest;
+import com.taskflow.organization.dto.CreateOrganizationResponse;
+import com.taskflow.organization.dto.MemberPageResponse;
 import com.taskflow.organization.dto.MemberResponse;
 import com.taskflow.organization.dto.OrganizationResponse;
+import com.taskflow.organization.dto.OrganizationPageResponse;
 import com.taskflow.organization.dto.UpdateMemberRoleRequest;
 import com.taskflow.organization.dto.UpdateOrganizationRequest;
-import com.taskflow.organization.exception.GlobalExceptionHandler;
+import com.taskflow.common.exception.GlobalExceptionHandler;
+import com.taskflow.organization.exception.NotOrgMemberException;
+import com.taskflow.organization.exception.InsufficientOrgRoleException;
+import com.taskflow.organization.exception.LastOwnerException;
 import com.taskflow.organization.service.OrganizationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,6 +42,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -81,8 +88,8 @@ class OrganizationControllerTest {
     @Test
     void createOrganization_returnsCreated() throws Exception {
         CreateOrganizationRequest request = new CreateOrganizationRequest("My Org", "A description");
-        OrganizationResponse response = new OrganizationResponse(
-                ORG_ID, "My Org", "my-org", "A description", "ACTIVE", OWNER_ID, NOW, NOW);
+        CreateOrganizationResponse response = new CreateOrganizationResponse(
+                ORG_ID, "My Org", "my-org", "A description", "ACTIVE", "ORGANIZATION_OWNER");
 
         given(organizationService.create(any(CreateOrganizationRequest.class), eq(OWNER_ID)))
                 .willReturn(response);
@@ -96,7 +103,8 @@ class OrganizationControllerTest {
                 .andExpect(jsonPath("$.id").value(ORG_ID.toString()))
                 .andExpect(jsonPath("$.name").value("My Org"))
                 .andExpect(jsonPath("$.slug").value("my-org"))
-                .andExpect(jsonPath("$.status").value("ACTIVE"));
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.myRole").value("ORGANIZATION_OWNER"));
 
         verify(organizationService).create(any(CreateOrganizationRequest.class), eq(OWNER_ID));
     }
@@ -116,6 +124,43 @@ class OrganizationControllerTest {
     }
 
     @Test
+    void getOrganization_forNonMemberReturnsForbiddenWithoutOrganizationData() throws Exception {
+        given(organizationService.getById(eq(ORG_ID), eq(OTHER_USER_ID)))
+                .willThrow(new NotOrgMemberException("You are not an active member of this organization"));
+
+        mockMvc.perform(get("/api/v1/organizations/{id}", ORG_ID)
+                        .with(principalAuthentication(OTHER_USER_ID)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("Forbidden"))
+                .andExpect(jsonPath("$.path").value("/api/v1/organizations/" + ORG_ID))
+                .andExpect(jsonPath("$.id").doesNotExist())
+                .andExpect(jsonPath("$.name").doesNotExist());
+    }
+
+    @Test
+    void listOrganizationsReturnsPageAndMembershipRole() throws Exception {
+        OrganizationPageResponse page = new OrganizationPageResponse(
+                List.of(new OrganizationPageResponse.OrganizationSummary(
+                        ORG_ID, "My Org", "my-org", "A description", "ACTIVE",
+                        OWNER_ID, NOW, NOW, "ORGANIZATION_OWNER")),
+                1, 5, 6, 2);
+        given(organizationService.listForUser(OWNER_ID, 1, 5)).willReturn(page);
+
+        mockMvc.perform(get("/api/v1/organizations?page=1&size=5")
+                        .with(principalAuthentication(OWNER_ID)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.size").value(5))
+                .andExpect(jsonPath("$.totalElements").value(6))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.content[0].id").value(ORG_ID.toString()))
+                .andExpect(jsonPath("$.content[0].myRole").value("ORGANIZATION_OWNER"));
+
+        verify(organizationService).listForUser(OWNER_ID, 1, 5);
+    }
+
+    @Test
     void updateOrganization_returnsOk() throws Exception {
         UpdateOrganizationRequest request = new UpdateOrganizationRequest("New Name", null);
         OrganizationResponse response = new OrganizationResponse(
@@ -128,25 +173,91 @@ class OrganizationControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("New Name"));
+                .andExpect(jsonPath("$.name").value("New Name"))
+                .andExpect(jsonPath("$.slug").value("my-org"));
 
         verify(organizationService).update(ORG_ID, request, OWNER_ID);
     }
 
     @Test
-    void listMembers_returnsOk() throws Exception {
-        MemberResponse member = new MemberResponse(
-                UUID.randomUUID(), ORG_ID, OWNER_ID, "OWNER", "ACTIVE", NOW);
-        given(organizationService.listMembers(eq(ORG_ID), eq(OWNER_ID)))
-                .willReturn(List.of(member));
+    void updateOrganization_asMemberReturnsForbiddenWithoutOrganizationData() throws Exception {
+        given(organizationService.update(eq(ORG_ID), any(UpdateOrganizationRequest.class), eq(OTHER_USER_ID)))
+                .willThrow(new InsufficientOrgRoleException("Only organization owners can perform this action"));
 
-        mockMvc.perform(get("/api/v1/organizations/{id}/members", ORG_ID)
+        mockMvc.perform(patch("/api/v1/organizations/{id}", ORG_ID)
+                        .with(principalAuthentication(OTHER_USER_ID))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Unauthorized update\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.id").doesNotExist())
+                .andExpect(jsonPath("$.name").doesNotExist());
+    }
+
+    @Test
+    void updateOrganization_withMissingBodyReturnsBadRequest() throws Exception {
+        mockMvc.perform(patch("/api/v1/organizations/{id}", ORG_ID)
+                        .with(principalAuthentication(OWNER_ID))
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.path").value("/api/v1/organizations/" + ORG_ID));
+    }
+
+    @Test
+    void updateOrganization_withEmptyOrInvalidFieldsReturnsBadRequest() throws Exception {
+        mockMvc.perform(patch("/api/v1/organizations/{id}", ORG_ID)
+                        .with(principalAuthentication(OWNER_ID))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        mockMvc.perform(patch("/api/v1/organizations/{id}", ORG_ID)
+                        .with(principalAuthentication(OWNER_ID))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"   \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    void listMembers_returnsPagedMembers() throws Exception {
+        MemberPageResponse page = new MemberPageResponse(
+                List.of(new MemberPageResponse.MemberSummary(OWNER_ID, "ORGANIZATION_OWNER", "ACTIVE", NOW),
+                        new MemberPageResponse.MemberSummary(OTHER_USER_ID, "MEMBER", "ACTIVE", NOW)),
+                0, 2, 3, 2);
+        given(organizationService.listMembers(ORG_ID, OWNER_ID, 0, 2)).willReturn(page);
+
+        mockMvc.perform(get("/api/v1/organizations/{id}/members?page=0&size=2", ORG_ID)
                         .with(principalAuthentication(OWNER_ID)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].userId").value(OWNER_ID.toString()))
-                .andExpect(jsonPath("$[0].role").value("OWNER"));
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(2))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.content[0].userId").value(OWNER_ID.toString()))
+                .andExpect(jsonPath("$.content[0].role").value("ORGANIZATION_OWNER"))
+                .andExpect(jsonPath("$.content[0].status").value("ACTIVE"))
+                .andExpect(jsonPath("$.content[0].name").doesNotExist())
+                .andExpect(jsonPath("$.content[0].email").doesNotExist());
 
-        verify(organizationService).listMembers(ORG_ID, OWNER_ID);
+        verify(organizationService).listMembers(ORG_ID, OWNER_ID, 0, 2);
+    }
+
+    @Test
+    void listMembers_forNonMemberReturnsForbidden() throws Exception {
+        given(organizationService.listMembers(eq(ORG_ID), eq(OTHER_USER_ID), eq(0), eq(20)))
+                .willThrow(new NotOrgMemberException("You are not an active member of this organization"));
+
+        mockMvc.perform(get("/api/v1/organizations/{id}/members", ORG_ID)
+                        .with(principalAuthentication(OTHER_USER_ID)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("Forbidden"))
+                .andExpect(jsonPath("$.path").value("/api/v1/organizations/" + ORG_ID + "/members"))
+                .andExpect(jsonPath("$.content").doesNotExist());
     }
 
     @Test
@@ -166,7 +277,7 @@ class OrganizationControllerTest {
         given(organizationService.updateMemberRole(eq(ORG_ID), eq(OTHER_USER_ID),
                 any(UpdateMemberRoleRequest.class), eq(OWNER_ID))).willReturn(response);
 
-        mockMvc.perform(patch("/api/v1/organizations/{id}/members/{userId}/role", ORG_ID, OTHER_USER_ID)
+        mockMvc.perform(patch("/api/v1/organizations/{id}/members/{userId}", ORG_ID, OTHER_USER_ID)
                         .with(principalAuthentication(OWNER_ID))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
@@ -175,6 +286,33 @@ class OrganizationControllerTest {
                 .andExpect(jsonPath("$.role").value("MEMBER"));
 
         verify(organizationService).updateMemberRole(ORG_ID, OTHER_USER_ID, request, OWNER_ID);
+    }
+
+    @Test
+    void updateMemberRole_asMemberReturnsForbidden() throws Exception {
+        given(organizationService.updateMemberRole(eq(ORG_ID), eq(OTHER_USER_ID),
+                any(UpdateMemberRoleRequest.class), eq(OTHER_USER_ID)))
+                .willThrow(new InsufficientOrgRoleException("Only organization owners can perform this action"));
+
+        mockMvc.perform(patch("/api/v1/organizations/{id}/members/{userId}", ORG_ID, OTHER_USER_ID)
+                        .with(principalAuthentication(OTHER_USER_ID))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"MEMBER\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("Forbidden"));
+    }
+
+    @Test
+    void removeLastOwnerReturnsUnprocessableEntity() throws Exception {
+        doThrow(new LastOwnerException("Organization must retain at least one active owner"))
+                .when(organizationService).removeMember(ORG_ID, OWNER_ID, OWNER_ID);
+
+        mockMvc.perform(delete("/api/v1/organizations/{id}/members/{userId}", ORG_ID, OWNER_ID)
+                        .with(principalAuthentication(OWNER_ID)))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.status").value(422))
+                .andExpect(jsonPath("$.error").value("Unprocessable Entity"));
     }
 
     private JwtAuthenticationToken auth(UUID userId) {

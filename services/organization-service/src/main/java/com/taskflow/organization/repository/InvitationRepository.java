@@ -21,6 +21,9 @@ public interface InvitationRepository extends JpaRepository<Invitation, UUID> {
 
     boolean existsByOrganizationIdAndEmailAndStatus(UUID organizationId, String email, InvitationStatus status);
 
+    boolean existsByOrganizationIdAndEmailAndStatusAndExpiresAtAfter(
+            UUID organizationId, String email, InvitationStatus status, LocalDateTime expiresAt);
+
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Transactional
     @Query("""

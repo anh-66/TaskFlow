@@ -2,19 +2,22 @@ package com.taskflow.organization.service;
 
 import com.taskflow.organization.dto.*;
 import com.taskflow.organization.entity.*;
-import com.taskflow.organization.exception.AccessDeniedException;
+import com.taskflow.organization.exception.LastOwnerException;
 import com.taskflow.organization.exception.ResourceConflictException;
 import com.taskflow.organization.exception.ResourceNotFoundException;
 import com.taskflow.organization.exception.UnprocessableEntityException;
 import com.taskflow.organization.repository.OrganizationMemberRepository;
 import com.taskflow.organization.repository.OrganizationRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.text.Normalizer;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -23,26 +26,28 @@ public class OrganizationService {
 
     private final OrganizationRepository organizationRepository;
     private final OrganizationMemberRepository memberRepository;
+    private final OrgAccessService orgAccessService;
     private final Clock clock;
 
     public OrganizationService(
             OrganizationRepository organizationRepository,
             OrganizationMemberRepository memberRepository,
+            OrgAccessService orgAccessService,
             Clock clock) {
         this.organizationRepository = organizationRepository;
         this.memberRepository = memberRepository;
+        this.orgAccessService = orgAccessService;
         this.clock = clock;
     }
 
     // ── ORG-01: Create Organization ──────────────────────────────────────
 
     @Transactional
-    public OrganizationResponse create(CreateOrganizationRequest request, UUID userId) {
+    public CreateOrganizationResponse create(CreateOrganizationRequest request, UUID userId) {
         String slug = generateSlug(request.name());
         LocalDateTime now = nowUtc();
 
         Organization org = new Organization();
-        org.setId(UUID.randomUUID());
         org.setName(request.name().trim());
         org.setSlug(slug);
         org.setDescription(trimOrNull(request.description()));
@@ -52,9 +57,8 @@ public class OrganizationService {
         org.setUpdatedAt(now);
         organizationRepository.save(org);
 
-        // Automatically add creator as OWNER
+        // A creator immediately receives organization owner access in the same transaction.
         OrganizationMember owner = new OrganizationMember();
-        owner.setId(UUID.randomUUID());
         owner.setOrganization(org);
         owner.setUserId(userId);
         owner.setRole(OrgRole.ORGANIZATION_OWNER);
@@ -62,39 +66,34 @@ public class OrganizationService {
         owner.setJoinedAt(now);
         memberRepository.save(owner);
 
-        return OrganizationResponse.from(org);
+        return CreateOrganizationResponse.from(org, owner.getRole());
     }
 
     // ── ORG-02: View Organization ────────────────────────────────────────
 
     @Transactional(readOnly = true)
     public OrganizationResponse getById(UUID orgId, UUID userId) {
-        Organization org = requireActiveOrg(orgId);
-        requireActiveMember(orgId, userId);
+        Organization org = orgAccessService.requireMember(orgId, userId).getOrganization();
         return OrganizationResponse.from(org);
     }
 
     // ── List Organizations for current user ──────────────────────────────
 
     @Transactional(readOnly = true)
-    public List<OrganizationResponse> listForUser(UUID userId) {
-        List<UUID> orgIds = memberRepository.findByUserIdAndStatus(userId, MemberStatus.ACTIVE)
-                .stream()
-                .map(m -> m.getOrganization().getId())
-                .toList();
-        if (orgIds.isEmpty()) return List.of();
-        return organizationRepository.findByIdInAndStatus(orgIds, OrganizationStatus.ACTIVE)
-                .stream()
-                .map(OrganizationResponse::from)
-                .toList();
+    public OrganizationPageResponse listForUser(UUID userId, int page, int size) {
+        Page<OrganizationMember> memberships = memberRepository.findActiveMembershipsForUser(
+                userId,
+                MemberStatus.ACTIVE,
+                OrganizationStatus.ACTIVE,
+                PageRequest.of(page, size));
+        return OrganizationPageResponse.from(memberships);
     }
 
     // ── ORG-03: Update Organization ──────────────────────────────────────
 
     @Transactional
     public OrganizationResponse update(UUID orgId, UpdateOrganizationRequest request, UUID userId) {
-        Organization org = requireActiveOrg(orgId);
-        requireOwner(orgId, userId);
+        Organization org = orgAccessService.requireOwner(orgId, userId).getOrganization();
 
         if (request.name() != null && !request.name().isBlank()) {
             org.setName(request.name().trim());
@@ -109,30 +108,26 @@ public class OrganizationService {
     // ── ORG-09: View Members ─────────────────────────────────────────────
 
     @Transactional(readOnly = true)
-    public List<MemberResponse> listMembers(UUID orgId, UUID userId) {
-        requireActiveOrg(orgId);
-        requireActiveMember(orgId, userId);
-        return memberRepository.findByOrganizationIdAndStatus(orgId, MemberStatus.ACTIVE)
-                .stream()
-                .map(MemberResponse::from)
-                .toList();
+    public MemberPageResponse listMembers(UUID orgId, UUID userId, int page, int size) {
+        orgAccessService.requireMember(orgId, userId);
+        Page<OrganizationMember> members = memberRepository.findByOrganizationIdAndStatus(
+                orgId,
+                MemberStatus.ACTIVE,
+                PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "joinedAt", "userId")));
+        return MemberPageResponse.from(members);
     }
 
     // ── ORG-07: Remove Member ────────────────────────────────────────────
 
     @Transactional
     public void removeMember(UUID orgId, UUID targetUserId, UUID actorUserId) {
-        requireActiveOrg(orgId);
-        requireOwner(orgId, actorUserId);
-
-        if (actorUserId.equals(targetUserId)) {
-            throw new UnprocessableEntityException("Owner cannot remove themselves from the organization");
-        }
+        orgAccessService.requireOwner(orgId, actorUserId);
 
         OrganizationMember target = memberRepository
                 .findByOrganizationIdAndUserIdAndStatus(orgId, targetUserId, MemberStatus.ACTIVE)
                 .orElseThrow(() -> new ResourceNotFoundException("Member not found in this organization"));
 
+        ensureAnotherOwnerRemains(orgId, target);
         target.setStatus(MemberStatus.REMOVED);
         memberRepository.save(target);
     }
@@ -142,8 +137,7 @@ public class OrganizationService {
     @Transactional
     public MemberResponse updateMemberRole(UUID orgId, UUID targetUserId,
                                            UpdateMemberRoleRequest request, UUID actorUserId) {
-        requireActiveOrg(orgId);
-        requireOwner(orgId, actorUserId);
+        orgAccessService.requireOwner(orgId, actorUserId);
 
         OrgRole newRole;
         try {
@@ -153,56 +147,45 @@ public class OrganizationService {
                     + ". Allowed values: ORGANIZATION_OWNER, MEMBER");
         }
 
-        if (actorUserId.equals(targetUserId)) {
-            throw new UnprocessableEntityException("Owner cannot change their own role");
-        }
-
         OrganizationMember target = memberRepository
                 .findByOrganizationIdAndUserIdAndStatus(orgId, targetUserId, MemberStatus.ACTIVE)
                 .orElseThrow(() -> new ResourceNotFoundException("Member not found in this organization"));
 
+        if (target.getRole() == OrgRole.ORGANIZATION_OWNER && newRole != OrgRole.ORGANIZATION_OWNER) {
+            ensureAnotherOwnerRemains(orgId, target);
+        }
         target.setRole(newRole);
         return MemberResponse.from(memberRepository.save(target));
+    }
+
+    private void ensureAnotherOwnerRemains(UUID orgId, OrganizationMember target) {
+        if (target.getRole() == OrgRole.ORGANIZATION_OWNER
+                && memberRepository.countByOrganizationIdAndRoleAndStatus(
+                        orgId, OrgRole.ORGANIZATION_OWNER, MemberStatus.ACTIVE) <= 1) {
+            throw new LastOwnerException("Organization must retain at least one active owner");
+        }
     }
 
     // ── Internal: check membership (for Project Service) ─────────────────
 
     @Transactional(readOnly = true)
-    public MemberResponse getInternalMember(UUID orgId, UUID userId) {
+    public InternalMemberResponse getInternalMember(UUID orgId, UUID userId) {
         OrganizationMember member = memberRepository
                 .findByOrganizationIdAndUserIdAndStatus(orgId, userId, MemberStatus.ACTIVE)
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "User is not an active member of this organization"));
-        return MemberResponse.from(member);
+                        "Active member not found in this organization"));
+        return InternalMemberResponse.from(member);
     }
 
     // ── Helper methods ───────────────────────────────────────────────────
 
-    Organization requireActiveOrg(UUID orgId) {
-        return organizationRepository.findByIdAndStatus(orgId, OrganizationStatus.ACTIVE)
-                .orElseThrow(() -> new ResourceNotFoundException("Organization not found"));
-    }
-
-    void requireActiveMember(UUID orgId, UUID userId) {
-        if (!memberRepository.existsByOrganizationIdAndUserIdAndStatus(orgId, userId, MemberStatus.ACTIVE)) {
-            throw new AccessDeniedException("You are not a member of this organization");
-        }
-    }
-
-    void requireOwner(UUID orgId, UUID userId) {
-        OrganizationMember member = memberRepository
-                .findByOrganizationIdAndUserIdAndStatus(orgId, userId, MemberStatus.ACTIVE)
-                .orElseThrow(() -> new AccessDeniedException("You are not a member of this organization"));
-        if (member.getRole() != OrgRole.ORGANIZATION_OWNER) {
-            throw new AccessDeniedException("Only organization owners can perform this action");
-        }
-    }
-
     private String generateSlug(String name) {
-        String base = name.trim().toLowerCase(Locale.ROOT)
-                .replaceAll("[^a-z0-9\\s-]", "")
-                .replaceAll("[\\s]+", "-")
-                .replaceAll("-+", "-")
+        String unaccented = Normalizer.normalize(name.trim(), Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "")
+                .replace("đ", "d")
+                .replace("Đ", "D");
+        String base = unaccented.toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", "-")
                 .replaceAll("^-|-$", "");
         if (base.isEmpty()) base = "org";
         // Ensure uniqueness

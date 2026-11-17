@@ -1,0 +1,181 @@
+{
+  "info": {
+    "_postman_id": "3e1d3f45-39ca-43a3-a130-2e47d178a9c1",
+    "name": "TaskFlow Organization Service",
+    "description": "Organization, member, invitation, and internal membership APIs. Set access tokens and INTERNAL_API_TOKEN in collection variables before use.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8082" },
+    { "key": "ownerAccessToken", "value": "" },
+    { "key": "inviteeAccessToken", "value": "" },
+    { "key": "organizationId", "value": "" },
+    { "key": "organizationBId", "value": "" },
+    { "key": "memberUserId", "value": "" },
+    { "key": "inviteeEmail", "value": "member@example.com" },
+    { "key": "invitationToken", "value": "" },
+    { "key": "internalApiToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Organizations",
+      "item": [
+        {
+          "name": "Create organization",
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Created', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('organizationId', pm.response.json().id);"
+            ] }
+          }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Example Organization\",\n  \"description\": \"Created from Postman\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/v1/organizations",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ownerAccessToken}}", "type": "string" }] }
+          }
+        },
+        {
+          "name": "List my organizations",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/organizations?page=0&size=20",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ownerAccessToken}}", "type": "string" }] }
+          }
+        },
+        {
+          "name": "Get organization",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/organizations/{{organizationId}}",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ownerAccessToken}}", "type": "string" }] }
+          }
+        },
+        {
+          "name": "Update organization",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Updated Organization\",\n  \"description\": \"Updated from Postman\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/v1/organizations/{{organizationId}}",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ownerAccessToken}}", "type": "string" }] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invitations and members",
+      "item": [
+        {
+          "name": "Invite member",
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Invitation created', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('invitationToken', pm.response.json().token);"
+            ] }
+          }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{inviteeEmail}}\",\n  \"role\": \"MEMBER\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/invitations",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ownerAccessToken}}", "type": "string" }] }
+          }
+        },
+        {
+          "name": "Accept invitation",
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Invitation accepted', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('memberUserId', pm.response.json().userId);"
+            ] }
+          }],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/organizations/invitations/{{invitationToken}}/accept",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{inviteeAccessToken}}", "type": "string" }] }
+          }
+        },
+        {
+          "name": "List organization members",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/members?page=0&size=20",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{inviteeAccessToken}}", "type": "string" }] }
+          }
+        },
+        {
+          "name": "Change member role",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"role\": \"ORGANIZATION_OWNER\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/members/{{memberUserId}}",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ownerAccessToken}}", "type": "string" }] }
+          }
+        },
+        {
+          "name": "Remove member (soft delete)",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/members/{{memberUserId}}",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ownerAccessToken}}", "type": "string" }] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cross-tenant access checks (expect 403)",
+      "item": [
+        {
+          "name": "View another organization's details",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Forbidden', () => pm.response.to.have.status(403));"] } }],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/organizations/{{organizationBId}}",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ownerAccessToken}}", "type": "string" }] }
+          }
+        },
+        {
+          "name": "Edit another organization's details",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Forbidden', () => pm.response.to.have.status(403));"] } }],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Should not be applied\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/v1/organizations/{{organizationBId}}",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ownerAccessToken}}", "type": "string" }] }
+          }
+        },
+        {
+          "name": "Invite into another organization",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Forbidden', () => pm.response.to.have.status(403));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"unexpected@example.com\",\n  \"role\": \"MEMBER\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/v1/organizations/{{organizationBId}}/invitations",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ownerAccessToken}}", "type": "string" }] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Internal service API",
+      "item": [
+        {
+          "name": "Get active organization membership",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "X-Internal-Token", "value": "{{internalApiToken}}", "type": "text" }],
+            "url": "{{baseUrl}}/internal/organizations/{{organizationId}}/members/{{memberUserId}}"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,7 +1,10 @@
 package com.taskflow.organization.exception;
 
-public class ResourceConflictException extends RuntimeException {
+import com.taskflow.common.exception.TaskflowException;
+import org.springframework.http.HttpStatus;
+
+public class ResourceConflictException extends TaskflowException {
     public ResourceConflictException(String message) {
-        super(message);
+        super(HttpStatus.CONFLICT, message);
     }
 }
