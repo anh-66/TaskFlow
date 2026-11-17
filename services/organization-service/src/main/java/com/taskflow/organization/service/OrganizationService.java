@@ -169,9 +169,12 @@ public class OrganizationService {
     // ── Internal: check membership (for Project Service) ─────────────────
 
     @Transactional(readOnly = true)
-    public MemberResponse getInternalMember(UUID orgId, UUID userId) {
-        OrganizationMember member = orgAccessService.requireMember(orgId, userId);
-        return MemberResponse.from(member);
+    public InternalMemberResponse getInternalMember(UUID orgId, UUID userId) {
+        OrganizationMember member = memberRepository
+                .findByOrganizationIdAndUserIdAndStatus(orgId, userId, MemberStatus.ACTIVE)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Active member not found in this organization"));
+        return InternalMemberResponse.from(member);
     }
 
     // ── Helper methods ───────────────────────────────────────────────────

@@ -1,20 +1,20 @@
 package com.taskflow.organization.controller;
 
-import com.taskflow.organization.dto.MemberResponse;
-
-import java.util.UUID;
+import com.taskflow.organization.dto.InternalMemberResponse;
 import com.taskflow.organization.service.OrganizationService;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
 
 /**
  * Internal endpoints used by other microservices (e.g. Project Service).
  *
- * <p>These endpoints are placed behind the network boundary and are permitted
- * without JWT in {@link com.taskflow.organization.config.SecurityConfiguration}.
+ * <p>These endpoints use the dedicated internal-token security chain and do not
+ * use user JWT authentication.
  */
 @RestController
 @RequestMapping("/internal/organizations")
-public class InternalOrganizationController extends BaseController {
+public class InternalOrganizationController {
 
     private final OrganizationService organizationService;
 
@@ -28,9 +28,9 @@ public class InternalOrganizationController extends BaseController {
      * @return the membership record (including role) if the user is an active member,
      *         otherwise 404 Not Found.
      */
-    @GetMapping("/{id}/members/{userId}")
-    public MemberResponse getMember(@PathVariable UUID id,
-                                    @PathVariable UUID userId) {
-        return organizationService.getInternalMember(id, userId);
+    @GetMapping("/{orgId}/members/{userId}")
+    public InternalMemberResponse getMember(@PathVariable UUID orgId,
+                                            @PathVariable UUID userId) {
+        return organizationService.getInternalMember(orgId, userId);
     }
 }

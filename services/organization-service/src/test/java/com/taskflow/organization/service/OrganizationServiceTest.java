@@ -1,6 +1,7 @@
 package com.taskflow.organization.service;
 
 import com.taskflow.organization.dto.MemberResponse;
+import com.taskflow.organization.dto.InternalMemberResponse;
 import com.taskflow.organization.dto.UpdateMemberRoleRequest;
 import com.taskflow.organization.entity.MemberStatus;
 import com.taskflow.organization.entity.OrgRole;
@@ -130,6 +131,29 @@ class OrganizationServiceTest {
                 .isInstanceOf(ResourceNotFoundException.class);
 
         verifyNoInteractions(organizationRepository);
+    }
+
+    @Test
+    void getInternalMemberReturnsActiveMembership() {
+        OrganizationMember owner = member(OWNER_ID, OrgRole.ORGANIZATION_OWNER);
+        given(memberRepository.findByOrganizationIdAndUserIdAndStatus(
+                ORG_ID, OWNER_ID, MemberStatus.ACTIVE)).willReturn(Optional.of(owner));
+
+        InternalMemberResponse response = organizationService.getInternalMember(ORG_ID, OWNER_ID);
+
+        assertThat(response.organizationId()).isEqualTo(ORG_ID);
+        assertThat(response.userId()).isEqualTo(OWNER_ID);
+        assertThat(response.role()).isEqualTo("ORGANIZATION_OWNER");
+        assertThat(response.status()).isEqualTo("ACTIVE");
+    }
+
+    @Test
+    void getInternalMemberReturnsNotFoundWhenMembershipIsNotActive() {
+        given(memberRepository.findByOrganizationIdAndUserIdAndStatus(
+                ORG_ID, OWNER_ID, MemberStatus.ACTIVE)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> organizationService.getInternalMember(ORG_ID, OWNER_ID))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 
     private OrganizationMember member(UUID userId, OrgRole role) {
