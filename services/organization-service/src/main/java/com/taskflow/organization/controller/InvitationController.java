@@ -5,6 +5,9 @@ import com.taskflow.organization.dto.InviteMemberRequest;
 import com.taskflow.organization.dto.MemberResponse;
 import com.taskflow.organization.service.InvitationService;
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -21,6 +24,8 @@ import java.util.UUID;
  */
 @RestController
 @RequestMapping("/api/v1/organizations")
+@Tag(name = "Invitations", description = "Organization invitation lifecycle")
+@SecurityRequirement(name = "bearerAuth")
 public class InvitationController extends BaseController {
 
     private final InvitationService invitationService;
@@ -31,6 +36,7 @@ public class InvitationController extends BaseController {
 
     // ── ORG-04: Invite Member ──
     @PostMapping("/{id}/invitations")
+    @Operation(summary = "Invite a member", description = "Only an active organization owner can invite members.")
     public ResponseEntity<InvitationResponse> invite(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID id,
@@ -42,6 +48,7 @@ public class InvitationController extends BaseController {
 
     // ── ORG-05: Accept Invitation ──
     @PostMapping("/invitations/{token}/accept")
+    @Operation(summary = "Accept an invitation", description = "The JWT email must match the invitation recipient.")
     public MemberResponse accept(@AuthenticationPrincipal Jwt jwt,
                                  @PathVariable String token) {
         UUID userId = userIdFrom(jwt);
@@ -51,6 +58,7 @@ public class InvitationController extends BaseController {
 
     // ── ORG-06: Reject Invitation ──
     @PostMapping("/invitations/{token}/reject")
+    @Operation(summary = "Reject an invitation")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void reject(@AuthenticationPrincipal Jwt jwt,
                        @PathVariable String token) {

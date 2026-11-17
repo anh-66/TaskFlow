@@ -2,6 +2,9 @@ package com.taskflow.organization.controller;
 
 import com.taskflow.organization.dto.InternalMemberResponse;
 import com.taskflow.organization.service.OrganizationService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -14,6 +17,8 @@ import java.util.UUID;
  */
 @RestController
 @RequestMapping("/internal/organizations")
+@Tag(name = "Internal Organization", description = "Service-to-service organization membership lookup")
+@SecurityRequirement(name = "internalToken")
 public class InternalOrganizationController {
 
     private final OrganizationService organizationService;
@@ -29,6 +34,7 @@ public class InternalOrganizationController {
      *         otherwise 404 Not Found.
      */
     @GetMapping("/{orgId}/members/{userId}")
+    @Operation(summary = "Check active organization membership", description = "Returns 404 unless the user is active.")
     public InternalMemberResponse getMember(@PathVariable UUID orgId,
                                             @PathVariable UUID userId) {
         return organizationService.getInternalMember(orgId, userId);
