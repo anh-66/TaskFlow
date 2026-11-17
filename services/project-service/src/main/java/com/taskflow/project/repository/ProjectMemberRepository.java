@@ -1,21 +1,15 @@
 package com.taskflow.project.repository;
 
 import com.taskflow.project.entity.ProjectMember;
-import com.taskflow.project.entity.ProjectRole;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
-import java.util.Optional;
 import java.util.UUID;
 
+@Repository
 public interface ProjectMemberRepository extends JpaRepository<ProjectMember, UUID> {
 
-    /**
-     * Tim membership theo (projectId, userId).
-     */
-    Optional<ProjectMember> findByProjectIdAndUserId(UUID projectId, UUID userId);
+    boolean existsByProjectIdAndUserId(UUID projectId, UUID userId);
 
-    /**
-     * Dem so luong thanh vien co role PROJECT_MANAGER cua mot project.
-     */
-    Long countByProjectIdAndRole(UUID projectId, ProjectRole role);
+    void deleteByProjectIdAndUserId(UUID projectId, UUID userId);
 }

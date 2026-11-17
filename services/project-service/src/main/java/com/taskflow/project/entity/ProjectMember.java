@@ -1,6 +1,13 @@
 package com.taskflow.project.entity;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -18,45 +25,59 @@ public class ProjectMember {
     @Column(name = "id", updatable = false, nullable = false, columnDefinition = "CHAR(36)")
     private UUID id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "project_id", nullable = false)
-    private Project project;
+    /** Reference to project_id (no FK across databases). */
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(name = "project_id", nullable = false, columnDefinition = "CHAR(36)")
+    private UUID projectId;
 
+    /** Reference to user_id (no FK across databases). */
     @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "user_id", nullable = false, columnDefinition = "CHAR(36)")
     private UUID userId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "role", nullable = false, length = 30)
-    private ProjectRole role;
+    private ProjectMemberRole role;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
-    private MemberStatus status = MemberStatus.ACTIVE;
+    private ProjectMemberStatus status = ProjectMemberStatus.ACTIVE;
 
     @Column(name = "joined_at", nullable = false)
     private LocalDateTime joinedAt;
 
     @PrePersist
     void beforeInsert() {
+        if (status == null) status = ProjectMemberStatus.ACTIVE;
         if (joinedAt == null) joinedAt = LocalDateTime.now(ZoneOffset.UTC);
     }
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
 
-    public Project getProject() { return project; }
-    public void setProject(Project project) { this.project = project; }
+    public UUID getProjectId() { return projectId; }
+    public void setProjectId(UUID projectId) { this.projectId = projectId; }
 
     public UUID getUserId() { return userId; }
     public void setUserId(UUID userId) { this.userId = userId; }
 
-    public ProjectRole getRole() { return role; }
-    public void setRole(ProjectRole role) { this.role = role; }
+    public ProjectMemberRole getRole() { return role; }
+    public void setRole(ProjectMemberRole role) { this.role = role; }
 
-    public MemberStatus getStatus() { return status; }
-    public void setStatus(MemberStatus status) { this.status = status; }
+    public ProjectMemberStatus getStatus() { return status; }
+    public void setStatus(ProjectMemberStatus status) { this.status = status; }
 
     public LocalDateTime getJoinedAt() { return joinedAt; }
     public void setJoinedAt(LocalDateTime joinedAt) { this.joinedAt = joinedAt; }
+
+    public enum ProjectMemberRole {
+        PROJECT_MANAGER,
+        MEMBER,
+        VIEWER
+    }
+
+    public enum ProjectMemberStatus {
+        ACTIVE,
+        REMOVED
+    }
 }

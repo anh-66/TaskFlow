@@ -49,7 +49,7 @@ public class OrganizationFeignConfiguration {
      * <p>404 is mapped to {@code null} so the gateway returns {@code Optional.empty()}.</p>
      */
     @Bean
-    public Decoder organizationMembershipDecoder(org.springframework.beans.factory.annotation.Autowired ObjectMapper objectMapper) {
+    public Decoder organizationMembershipDecoder(ObjectMapper objectMapper) {
         return new OrganizationMembershipDecoder(objectMapper);
     }
 
