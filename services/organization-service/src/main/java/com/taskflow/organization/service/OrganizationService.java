@@ -2,6 +2,7 @@ package com.taskflow.organization.service;
 
 import com.taskflow.organization.dto.*;
 import com.taskflow.organization.entity.*;
+import com.taskflow.organization.exception.LastOwnerException;
 import com.taskflow.organization.exception.ResourceConflictException;
 import com.taskflow.organization.exception.ResourceNotFoundException;
 import com.taskflow.organization.exception.UnprocessableEntityException;
@@ -122,14 +123,11 @@ public class OrganizationService {
     public void removeMember(UUID orgId, UUID targetUserId, UUID actorUserId) {
         orgAccessService.requireOwner(orgId, actorUserId);
 
-        if (actorUserId.equals(targetUserId)) {
-            throw new UnprocessableEntityException("Owner cannot remove themselves from the organization");
-        }
-
         OrganizationMember target = memberRepository
                 .findByOrganizationIdAndUserIdAndStatus(orgId, targetUserId, MemberStatus.ACTIVE)
                 .orElseThrow(() -> new ResourceNotFoundException("Member not found in this organization"));
 
+        ensureAnotherOwnerRemains(orgId, target);
         target.setStatus(MemberStatus.REMOVED);
         memberRepository.save(target);
     }
@@ -149,16 +147,23 @@ public class OrganizationService {
                     + ". Allowed values: ORGANIZATION_OWNER, MEMBER");
         }
 
-        if (actorUserId.equals(targetUserId)) {
-            throw new UnprocessableEntityException("Owner cannot change their own role");
-        }
-
         OrganizationMember target = memberRepository
                 .findByOrganizationIdAndUserIdAndStatus(orgId, targetUserId, MemberStatus.ACTIVE)
                 .orElseThrow(() -> new ResourceNotFoundException("Member not found in this organization"));
 
+        if (target.getRole() == OrgRole.ORGANIZATION_OWNER && newRole != OrgRole.ORGANIZATION_OWNER) {
+            ensureAnotherOwnerRemains(orgId, target);
+        }
         target.setRole(newRole);
         return MemberResponse.from(memberRepository.save(target));
+    }
+
+    private void ensureAnotherOwnerRemains(UUID orgId, OrganizationMember target) {
+        if (target.getRole() == OrgRole.ORGANIZATION_OWNER
+                && memberRepository.countByOrganizationIdAndRoleAndStatus(
+                        orgId, OrgRole.ORGANIZATION_OWNER, MemberStatus.ACTIVE) <= 1) {
+            throw new LastOwnerException("Organization must retain at least one active owner");
+        }
     }
 
     // ── Internal: check membership (for Project Service) ─────────────────

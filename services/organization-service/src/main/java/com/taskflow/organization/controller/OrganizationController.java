@@ -89,7 +89,7 @@ public class OrganizationController extends BaseController {
     }
 
     // ── ORG-08: Manage Role ──
-    @PatchMapping("/{id}/members/{userId}/role")
+    @PatchMapping("/{id}/members/{userId}")
     public MemberResponse updateMemberRole(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID id,

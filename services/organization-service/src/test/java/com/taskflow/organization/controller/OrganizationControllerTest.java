@@ -12,6 +12,7 @@ import com.taskflow.organization.dto.UpdateOrganizationRequest;
 import com.taskflow.common.exception.GlobalExceptionHandler;
 import com.taskflow.organization.exception.NotOrgMemberException;
 import com.taskflow.organization.exception.InsufficientOrgRoleException;
+import com.taskflow.organization.exception.LastOwnerException;
 import com.taskflow.organization.service.OrganizationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,6 +42,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -275,7 +277,7 @@ class OrganizationControllerTest {
         given(organizationService.updateMemberRole(eq(ORG_ID), eq(OTHER_USER_ID),
                 any(UpdateMemberRoleRequest.class), eq(OWNER_ID))).willReturn(response);
 
-        mockMvc.perform(patch("/api/v1/organizations/{id}/members/{userId}/role", ORG_ID, OTHER_USER_ID)
+        mockMvc.perform(patch("/api/v1/organizations/{id}/members/{userId}", ORG_ID, OTHER_USER_ID)
                         .with(principalAuthentication(OWNER_ID))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
@@ -284,6 +286,33 @@ class OrganizationControllerTest {
                 .andExpect(jsonPath("$.role").value("MEMBER"));
 
         verify(organizationService).updateMemberRole(ORG_ID, OTHER_USER_ID, request, OWNER_ID);
+    }
+
+    @Test
+    void updateMemberRole_asMemberReturnsForbidden() throws Exception {
+        given(organizationService.updateMemberRole(eq(ORG_ID), eq(OTHER_USER_ID),
+                any(UpdateMemberRoleRequest.class), eq(OTHER_USER_ID)))
+                .willThrow(new InsufficientOrgRoleException("Only organization owners can perform this action"));
+
+        mockMvc.perform(patch("/api/v1/organizations/{id}/members/{userId}", ORG_ID, OTHER_USER_ID)
+                        .with(principalAuthentication(OTHER_USER_ID))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"MEMBER\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("Forbidden"));
+    }
+
+    @Test
+    void removeLastOwnerReturnsUnprocessableEntity() throws Exception {
+        doThrow(new LastOwnerException("Organization must retain at least one active owner"))
+                .when(organizationService).removeMember(ORG_ID, OWNER_ID, OWNER_ID);
+
+        mockMvc.perform(delete("/api/v1/organizations/{id}/members/{userId}", ORG_ID, OWNER_ID)
+                        .with(principalAuthentication(OWNER_ID)))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.status").value(422))
+                .andExpect(jsonPath("$.error").value("Unprocessable Entity"));
     }
 
     private JwtAuthenticationToken auth(UUID userId) {
