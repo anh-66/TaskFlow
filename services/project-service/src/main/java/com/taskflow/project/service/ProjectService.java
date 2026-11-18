@@ -2,16 +2,20 @@ package com.taskflow.project.service;
 
 import com.taskflow.project.dto.ProjectRequest;
 import com.taskflow.project.dto.ProjectResponse;
+import com.taskflow.project.dto.ProjectUpdateRequest;
+import com.taskflow.project.entity.OrgRole;
 import com.taskflow.project.entity.Project;
 import com.taskflow.project.entity.ProjectMember;
 import com.taskflow.project.entity.Project.Priority;
 import com.taskflow.project.entity.ProjectMember.ProjectMemberRole;
 import com.taskflow.project.entity.ProjectStatus;
+import com.taskflow.project.exception.ProjectBusinessException;
 import com.taskflow.project.exception.ResourceNotFoundException;
 import com.taskflow.project.repository.ProjectRepository;
 import com.taskflow.project.repository.ProjectMemberRepository;
 import com.taskflow.project.gateway.OrganizationGateway;
 import jakarta.persistence.EntityManager;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -93,6 +97,104 @@ public class ProjectService {
                 response.updatedAt(),
                 response.status(),
                 context.projectRole()
+        );
+    }
+
+    /**
+     * Cập nhật một phần project (PATCH).
+     * <p>Quyền: PROJECT_MANAGER của project hoặc Owner của organization.
+     * Project đã ARCHIVED không được sửa (422). {@code status} chỉ cho phép {@code ACTIVE} (422 nếu khác).</p>
+     */
+    @Transactional
+    public ProjectResponse updateProject(UUID projectId, UUID userId, ProjectUpdateRequest request) {
+        ProjectAccessContext context = projectAccessService.requireProjectAccess(projectId, userId);
+
+        // Kiểm tra quyền quản lý: PROJECT_MANAGER hoặc Owner org
+        boolean isProjectManager = "PROJECT_MANAGER".equals(context.projectRole());
+        boolean isOrgOwner = OrgRole.ORGANIZATION_OWNER.name().equalsIgnoreCase(context.orgRole());
+        if (!isProjectManager && !isOrgOwner) {
+            throw new AccessDeniedException(
+                    "Chỉ PROJECT_MANAGER của project hoặc Owner tổ chức mới được sửa project");
+        }
+
+        Project project = context.project();
+
+        // Project đã archive không cho sửa bất kỳ trường nào
+        if (project.getStatus() == ProjectStatus.ARCHIVED) {
+            throw new ProjectBusinessException("Không thể sửa project đã được archive");
+        }
+
+        // Áp dụng cập nhật một phần (chỉ trường không-null)
+        if (request.name() != null) {
+            project.setName(request.name());
+        }
+        if (request.description() != null) {
+            project.setDescription(request.description());
+        }
+        if (request.priority() != null) {
+            project.setPriority(request.priority());
+        }
+        if (request.startDate() != null) {
+            project.setStartDate(request.startDate());
+        }
+        if (request.endDate() != null) {
+            project.setEndDate(request.endDate());
+        }
+
+        // status chỉ cho phép ACTIVE
+        if (request.status() != null) {
+            if (!"ACTIVE".equalsIgnoreCase(request.status())) {
+                throw new ProjectBusinessException("Chỉ cho phép thiết lập status = ACTIVE");
+            }
+            project.setStatus(ProjectStatus.ACTIVE);
+        }
+
+        projectRepository.save(project);
+        return buildProjectResponse(project, context.projectRole());
+    }
+
+    /**
+     * Archive project (POST {@code /{id}/archive}). Idempotent: archive hai lần không báo lỗi.
+     * <p>Quyền: PROJECT_MANAGER của project hoặc Owner của organization.</p>
+     */
+    @Transactional
+    public ProjectResponse archiveProject(UUID projectId, UUID userId) {
+        ProjectAccessContext context = projectAccessService.requireProjectAccess(projectId, userId);
+
+        boolean isProjectManager = "PROJECT_MANAGER".equals(context.projectRole());
+        boolean isOrgOwner = OrgRole.ORGANIZATION_OWNER.name().equalsIgnoreCase(context.orgRole());
+        if (!isProjectManager && !isOrgOwner) {
+            throw new AccessDeniedException(
+                    "Chỉ PROJECT_MANAGER của project hoặc Owner tổ chức mới được archive project");
+        }
+
+        Project project = context.project();
+
+        // Đã archive thì idempotent: trả về trạng thái hiện tại, không lỗi
+        if (project.getStatus() == ProjectStatus.ARCHIVED) {
+            return buildProjectResponse(project, context.projectRole());
+        }
+
+        project.setStatus(ProjectStatus.ARCHIVED);
+        projectRepository.save(project);
+        return buildProjectResponse(project, context.projectRole());
+    }
+
+    private ProjectResponse buildProjectResponse(Project project, String projectRole) {
+        ProjectResponse response = ProjectResponse.from(project);
+        return new ProjectResponse(
+                response.id(),
+                response.name(),
+                response.description(),
+                response.priority(),
+                response.startDate(),
+                response.endDate(),
+                response.organizationId(),
+                response.createdBy(),
+                response.createdAt(),
+                response.updatedAt(),
+                response.status(),
+                projectRole
         );
     }
 
