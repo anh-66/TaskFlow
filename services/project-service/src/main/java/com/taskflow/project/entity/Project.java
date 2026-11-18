@@ -56,6 +56,9 @@ public class Project {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 20)
+    private ProjectStatus status = ProjectStatus.ACTIVE;
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
@@ -100,6 +103,8 @@ public class Project {
 
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+    public ProjectStatus getStatus() { return status; }
+    public void setStatus(ProjectStatus status) { this.status = status; }
 
     public enum Priority {
         LOW, MEDIUM, HIGH, URGENT

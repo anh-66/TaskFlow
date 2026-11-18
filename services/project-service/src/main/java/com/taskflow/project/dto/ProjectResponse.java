@@ -6,7 +6,7 @@ import java.util.UUID;
 
 /**
  * Response DTO cho project.
- * Entity KHÔNG được expose ra API, dùng DTO.</p>
+ * Entity KHÔNG được expose ra API, dùng DTO.
  */
 public record ProjectResponse(
         UUID id,
@@ -18,7 +18,9 @@ public record ProjectResponse(
         UUID organizationId,
         UUID createdBy,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        String status,
+        String myProjectRole
 ) {
 
     public static ProjectResponse from(Project project) {
@@ -32,7 +34,9 @@ public record ProjectResponse(
                 project.getOrganizationId(),
                 project.getCreatedBy(),
                 project.getCreatedAt(),
-                project.getUpdatedAt()
+                project.getUpdatedAt(),
+                project.getStatus().name(),
+                null // myProjectRole được gán sau bởi service
         );
     }
 }

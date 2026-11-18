@@ -1,11 +1,10 @@
 package com.taskflow.project.repository;
 
-import com.taskflow.project.entity.MemberStatus;
 import com.taskflow.project.entity.Project;
 import com.taskflow.project.entity.ProjectMember;
-import com.taskflow.project.entity.ProjectRole;
 import com.taskflow.project.entity.ProjectStatus;
-import com.taskflow.project.entity.Priority;
+
+import com.taskflow.project.entity.ProjectMember.ProjectMemberStatus;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,7 +23,6 @@ import org.testcontainers.utility.DockerImageName;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -87,58 +85,53 @@ class ProjectRepositoryTest {
         assertThat(result.getTotalPages()).isEqualTo(1);
     }
 
+    @Test
+    void findByOrganizationId_shouldReturnAllProjectsOfOrg() {
+        Project p1 = newProject(ORG_ID, "Project 1", ProjectStatus.ACTIVE);
+        Project p2 = newProject(ORG_ID, "Project 2", ProjectStatus.ARCHIVED);
+        Project otherOrg = newProject(OTHER_ORG_ID, "Other Org", ProjectStatus.ACTIVE);
+        projectRepository.saveAll(List.of(p1, p2, otherOrg));
+
+        Page<Project> result = projectRepository.findByOrganizationId(ORG_ID, PageRequest.of(0, 10));
+
+        assertThat(result.getTotalElements()).isEqualTo(2);
+        assertThat(result.getContent()).extracting(Project::getName)
+                .containsExactlyInAnyOrder("Project 1", "Project 2");
+    }
+
+    @Test
+    void findByIdInAndOrganizationId_shouldReturnOnlyMatchingProjects() {
+        Project p1 = newProject(ORG_ID, "Project 1", ProjectStatus.ACTIVE);
+        Project p2 = newProject(ORG_ID, "Project 2", ProjectStatus.ACTIVE);
+        Project p3 = newProject(ORG_ID, "Project 3", ProjectStatus.ACTIVE);
+        projectRepository.saveAll(List.of(p1, p2, p3));
+
+        Page<Project> result = projectRepository.findByIdInAndOrganizationId(
+                List.of(p1.getId(), p3.getId()), ORG_ID, PageRequest.of(0, 10));
+
+        assertThat(result.getTotalElements()).isEqualTo(2);
+        assertThat(result.getContent()).extracting(Project::getName)
+                .containsExactlyInAnyOrder("Project 1", "Project 3");
+    }
+
     @Transactional
     @Test
-    void findByMembers_UserIdAndMembers_StatusAndOrganizationId_shouldReturnPagedProjectsAndAvoidNPlusOne() {
-        Project project = newProject(ORG_ID, "Project A", ProjectStatus.ACTIVE);
-        projectRepository.save(project);
-        projectMemberRepository.save(newMember(project, USER_ID, ProjectRole.PROJECT_MANAGER, MemberStatus.ACTIVE));
-        projectMemberRepository.save(newMember(project, UUID.randomUUID(), ProjectRole.MEMBER, MemberStatus.ACTIVE));
-        Project otherOrgProject = newProject(OTHER_ORG_ID, "Other Org Project", ProjectStatus.ACTIVE);
-        projectRepository.save(otherOrgProject);
-        projectMemberRepository.save(newMember(otherOrgProject, USER_ID, ProjectRole.MEMBER, MemberStatus.ACTIVE));
+    void findByProjectIdInAndUserIdAndStatus_shouldReturnMembersBatch_noNPlusOne() {
+        Project p1 = newProject(ORG_ID, "Project 1", ProjectStatus.ACTIVE);
+        Project p2 = newProject(ORG_ID, "Project 2", ProjectStatus.ACTIVE);
+        projectRepository.saveAll(List.of(p1, p2));
+
+        projectMemberRepository.save(newMember(p1, USER_ID));
+        projectMemberRepository.save(newMember(p2, UUID.randomUUID()));
 
         entityManager.flush();
         entityManager.clear();
 
-        Page<Project> result = projectRepository.findByMembers_UserIdAndMembers_StatusAndOrganizationId(
-                USER_ID, MemberStatus.ACTIVE, ORG_ID, PageRequest.of(0, 10));
+        List<ProjectMember> members = projectMemberRepository.findByProjectIdInAndUserIdAndStatus(
+                List.of(p1.getId(), p2.getId()), USER_ID, ProjectMemberStatus.ACTIVE);
 
-        assertThat(result.getTotalElements()).isEqualTo(1);
-        Project found = result.getContent().get(0);
-        assertThat(found.getName()).isEqualTo("Project A");
-        assertThat(found.getMembers()).hasSize(2);
-        assertThat(found.getMembers()).extracting(ProjectMember::getUserId).contains(USER_ID);
-    }
-
-    @Test
-    void findByProjectIdAndUserId_shouldReturnMembership() {
-        Project project = newProject(ORG_ID, "Project A", ProjectStatus.ACTIVE);
-        projectRepository.save(project);
-        ProjectMember member = newMember(project, USER_ID, ProjectRole.MEMBER, MemberStatus.ACTIVE);
-        projectMemberRepository.save(member);
-
-        Optional<ProjectMember> result = projectMemberRepository.findByProjectIdAndUserId(project.getId(), USER_ID);
-
-        assertThat(result).isPresent();
-        assertThat(result.get().getRole()).isEqualTo(ProjectRole.MEMBER);
-        assertThat(result.get().getStatus()).isEqualTo(MemberStatus.ACTIVE);
-    }
-
-    @Test
-    void countByProjectIdAndRole_shouldCountProjectManagers() {
-        Project project = newProject(ORG_ID, "Project A", ProjectStatus.ACTIVE);
-        projectRepository.save(project);
-        projectMemberRepository.save(newMember(project, USER_ID, ProjectRole.PROJECT_MANAGER, MemberStatus.ACTIVE));
-        projectMemberRepository.save(newMember(project, UUID.randomUUID(), ProjectRole.PROJECT_MANAGER, MemberStatus.ACTIVE));
-        projectMemberRepository.save(newMember(project, UUID.randomUUID(), ProjectRole.MEMBER, MemberStatus.ACTIVE));
-        Project otherProject = newProject(ORG_ID, "Project B", ProjectStatus.ACTIVE);
-        projectRepository.save(otherProject);
-        projectMemberRepository.save(newMember(otherProject, UUID.randomUUID(), ProjectRole.PROJECT_MANAGER, MemberStatus.ACTIVE));
-
-        long count = projectMemberRepository.countByProjectIdAndRole(project.getId(), ProjectRole.PROJECT_MANAGER);
-
-        assertThat(count).isEqualTo(2);
+        assertThat(members).hasSize(1);
+        assertThat(members.get(0).getProjectId()).isEqualTo(p1.getId());
     }
 
     private Project newProject(UUID organizationId, String name, ProjectStatus status) {
@@ -147,19 +140,19 @@ class ProjectRepositoryTest {
         p.setName(name);
         p.setDescription("desc");
         p.setStatus(status);
-        p.setPriority(Priority.MEDIUM);
-        p.setStartDate(LocalDateTime.now(ZoneOffset.UTC).toLocalDate());
-        p.setEndDate(LocalDateTime.now(ZoneOffset.UTC).plusDays(7).toLocalDate());
+        p.setPriority(Project.Priority.MEDIUM);
+        p.setStartDate(LocalDateTime.now(ZoneOffset.UTC));
+        p.setEndDate(LocalDateTime.now(ZoneOffset.UTC).plusDays(7));
         p.setCreatedBy(UUID.randomUUID());
         return p;
     }
 
-    private ProjectMember newMember(Project project, UUID userId, ProjectRole role, MemberStatus status) {
+    private ProjectMember newMember(Project project, UUID userId) {
         ProjectMember m = new ProjectMember();
-        m.setProject(project);
+        m.setProjectId(project.getId());
         m.setUserId(userId);
-        m.setRole(role);
-        m.setStatus(status);
+        m.setRole(ProjectMember.ProjectMemberRole.MEMBER);
+        m.setStatus(ProjectMemberStatus.ACTIVE);
         return m;
     }
 }

@@ -1,6 +1,6 @@
 package com.taskflow.project.client;
 
-import feign.Request;
+
 import feign.Response;
 import feign.codec.ErrorDecoder;
 import com.taskflow.common.exception.ServiceUnavailableException;
@@ -16,7 +16,7 @@ import java.io.IOException;
 class OrganizationServiceErrorDecoder implements ErrorDecoder {
 
     @Override
-    public Throwable decode(String methodKey, Request request, Response response) {
+    public Exception decode(String methodKey, Response response) {
         int status = response.status();
         if (status == 404) {
             return null;

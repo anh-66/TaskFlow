@@ -1,9 +1,8 @@
 package com.taskflow.project.service;
 
-import com.taskflow.project.client.OrgMembership;
+import com.taskflow.project.dto.OrgMembership;
 import com.taskflow.project.gateway.OrganizationGateway;
-import com.taskflow.project.exception.ServiceUnavailableException;
-import com.taskflow.project.exception.ResourceNotFoundException;
+import com.taskflow.common.exception.ServiceUnavailableException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,7 +14,7 @@ import java.util.UUID;
  *
  * <p>Các phương thức:
  * <ul>
- *   <li>{@link #requireOrgMember(UUID, UUID)}: kiểm tra user là thành viên ACTIVE của org</li>
+ *   <li>{@link #requireOrgMember(UUID, UUID)}: kiểm tra user là thành viên ACTIVE của org (ném 403 nếu không).</li>
  *   <li>{@link #canCreateProject(String)}: kiểm tra chính sách tạo project theo org role</li>
  * </ul>
  */
@@ -34,22 +33,27 @@ public class ProjectAccessService {
      * @param orgId định danh tổ chức.
      * @param userId định danh người dùng.
      * @return OrgMembership nếu user là thành viên ACTIVE.
-     * @throws ResourceNotFoundException nếu user không phải thành viên của org (403).
+     * @throws org.springframework.security.access.AccessDeniedException nếu user không phải thành viên của org (403).
      * @throws ServiceUnavailableException nếu Organization Service không truy cập được (503).
      */
     @Transactional(readOnly = true)
     public OrgMembership requireOrgMember(UUID orgId, UUID userId) {
-        Optional<OrgMembership> membershipOptional = organizationGateway.getMember(orgId, userId);
+        Optional<OrgMembership> membershipOptional;
+        try {
+            membershipOptional = organizationGateway.getMember(orgId, userId);
+        } catch (Exception e) {
+            throw new ServiceUnavailableException("Organization service unavailable", e);
+        }
 
         if (membershipOptional.isEmpty()) {
-            throw new ResourceNotFoundException(
+            throw new org.springframework.security.access.AccessDeniedException(
                     "User " + userId + " is not a member of organization " + orgId);
         }
 
         OrgMembership membership = membershipOptional.get();
 
         if (!"ACTIVE".equalsIgnoreCase(membership.status())) {
-            throw new ResourceNotFoundException(
+            throw new org.springframework.security.access.AccessDeniedException(
                     "User " + userId + " is not an active member of organization " + orgId
                             + " (current status: " + membership.status() + ")");
         }

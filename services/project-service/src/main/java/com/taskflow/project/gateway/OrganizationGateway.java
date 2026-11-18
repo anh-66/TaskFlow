@@ -39,7 +39,7 @@ public class OrganizationGateway {
         try {
             OrgMembership membership = organizationClient.getMember(orgId, userId);
             return Optional.ofNullable(membership);
-        } catch (feign.FeignException e) {
+        } catch (Exception e) {
             // Lỗi mạng / timeout / 4xx không thuộc 404 (ví dụ 401/403, 5xx sẽ ném ngay trước khi decode).
             throw new ServiceUnavailableException("Organization service unavailable", e);
         }

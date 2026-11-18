@@ -1,23 +1,27 @@
 package com.taskflow.project.service;
 
-import com.taskflow.project.client.OrgMembership;
-import com.taskflow.project.exception.ResourceNotFoundException;
-import com.taskflow.project.exception.ServiceUnavailableException;
+import com.taskflow.project.dto.OrgMembership;
+import com.taskflow.project.gateway.OrganizationGateway;
+import com.taskflow.common.exception.ServiceUnavailableException;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
-import static org.mockito.Mockito.*;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.util.Optional;
 import java.util.UUID;
 
-/***
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.*;
+
+/**
  * Test for ProjectAccessService.
  * Yêu cầu test (Task 3.6):
  * - tạo thành công
- * - người ngoài org 403
+ * - người ngoài org 403 (AccessDeniedException)
  * - Organization Service chết 503
  * - ngày không hợp lệ 422 (test ở controller layer)
  */
@@ -44,88 +48,57 @@ class ProjectAccessServiceTest {
     @Test
     @DisplayName("requireOrgMember - user is ACTIVE member should return membership")
     void requireOrgMember_userIsActiveMember_returnsMembership() {
-        // Given: user is active member
-        OrgMembership membership = new OrgMembership();
-        membership.setRole("MEMBER");
-        membership.setStatus("ACTIVE");
+        OrgMembership membership = new OrgMembership("MEMBER", "ACTIVE");
 
         when(organizationGateway.getMember(validOrgId, validUserId))
                 .thenReturn(Optional.of(membership));
 
-        // When
         OrgMembership result = projectAccessService.requireOrgMember(validOrgId, validUserId);
 
-        // Then
-        Assertions.assertNotNull(result);
-        Assertions.assertEquals("MEMBER", result.role());
-        Assertions.assertEquals("ACTIVE", result.status());
+        assertThat(result).isNotNull();
+        assertThat(result.role()).isEqualTo("MEMBER");
+        assertThat(result.status()).isEqualTo("ACTIVE");
         verify(organizationGateway).getMember(validOrgId, validUserId);
     }
 
     @Test
-    @DisplayName("requireOrgMember - user is NOT member should throw ResourceNotFoundException (403)")
-    void requireOrgMember_userNotMember_throwsResourceNotFoundException() {
-        // Given: user is not member
+    @DisplayName("requireOrgMember - user is NOT member should throw AccessDeniedException (403)")
+    void requireOrgMember_userNotMember_throwsAccessDeniedException() {
         when(organizationGateway.getMember(validOrgId, validUserId))
                 .thenReturn(Optional.empty());
 
-        // Then
-        Assertions.assertThrows(ResourceNotFoundException.class, () -> {
-            projectAccessService.requireOrgMember(validOrgId, validUserId);
-        });
+        assertThatThrownBy(() -> projectAccessService.requireOrgMember(validOrgId, validUserId))
+                .isInstanceOf(AccessDeniedException.class);
     }
 
     @Test
-    @DisplayName("requireOrgMember - user has non-ACTIVE status should throw ResourceNotFoundException (403)")
-    void requireOrgMember_userInactiveStatus_throwsResourceNotFoundException() {
-        // Given: user exists but status is not ACTIVE
-        OrgMembership membership = new OrgMembership();
-        membership.setRole("MEMBER");
-        membership.setStatus("INACTIVE");
+    @DisplayName("requireOrgMember - user has non-ACTIVE status should throw AccessDeniedException (403)")
+    void requireOrgMember_userInactiveStatus_throwsAccessDeniedException() {
+        OrgMembership membership = new OrgMembership("MEMBER", "INACTIVE");
 
         when(organizationGateway.getMember(validOrgId, validUserId))
                 .thenReturn(Optional.of(membership));
 
-        // Then
-        Assertions.assertThrows(ResourceNotFoundException.class, () -> {
-            projectAccessService.requireOrgMember(validOrgId, validUserId);
-        });
+        assertThatThrownBy(() -> projectAccessService.requireOrgMember(validOrgId, validUserId))
+                .isInstanceOf(AccessDeniedException.class);
     }
 
     @Test
     @DisplayName("requireOrgMember - Organization Service 503 should propagate")
     void requireOrgMember_organizationServiceUnavailable_throwsServiceUnavailableException() {
-        // Given: Organization Service throws exception
         when(organizationGateway.getMember(validOrgId, validUserId))
                 .thenThrow(new RuntimeException("Service unavailable"));
 
-        // Then
-        Assertions.assertThrows(ServiceUnavailableException.class, () -> {
-            projectAccessService.requireOrgMember(validOrgId, validUserId);
-        });
+        assertThatThrownBy(() -> projectAccessService.requireOrgMember(validOrgId, validUserId))
+                .isInstanceOf(ServiceUnavailableException.class);
     }
 
     @Test
     @DisplayName("canCreateProject - ORGANIZATION_OWNER and MEMBER have permission")
     void canCreateProject_orgOwnerAndMember_havePermission() {
-        // When
-        boolean ownerResult = projectAccessService.canCreateProject("ORGANIZATION_OWNER");
-        boolean memberResult = projectAccessService.canCreateProject("MEMBER");
-
-        // Then
-        Assertions.assertTrue(ownerResult);
-        Assertions.assertTrue(memberResult);
-    }
-
-    @Test
-    @DisplayName("canCreateProject - invalid role should not have permission")
-    void canCreateProject_invalidRole_noPermission() {
-        // When
-        boolean invalidResult = projectAccessService.canCreateProject("INVALID_ROLE");
-        boolean nullResult = projectAccessService.canCreateProject(null);
-
-        // Then
-        Assertions.assertFalse(invalidResult);
-        Assertions.assertFalse(nullResult);
+        assertThat(projectAccessService.canCreateProject("ORGANIZATION_OWNER")).isTrue();
+        assertThat(projectAccessService.canCreateProject("MEMBER")).isTrue();
+        assertThat(projectAccessService.canCreateProject("GUEST")).isFalse();
+        assertThat(projectAccessService.canCreateProject(null)).isFalse();
     }
 }

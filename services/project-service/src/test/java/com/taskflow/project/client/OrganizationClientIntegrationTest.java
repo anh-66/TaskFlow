@@ -2,8 +2,10 @@ package com.taskflow.project.client;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.stubbing.StubMapping;
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import com.taskflow.common.exception.ServiceUnavailableException;
 import com.taskflow.project.dto.OrgMembership;
+import com.taskflow.project.gateway.OrganizationGateway;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
