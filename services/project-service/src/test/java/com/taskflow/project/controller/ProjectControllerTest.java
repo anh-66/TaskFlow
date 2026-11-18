@@ -1,6 +1,9 @@
 package com.taskflow.project.controller;
 
 import com.taskflow.common.exception.GlobalExceptionHandler;
+import com.taskflow.project.dto.ProjectMemberRequest;
+import com.taskflow.project.dto.ProjectMemberResponse;
+import com.taskflow.project.dto.ProjectMemberRoleUpdate;
 import com.taskflow.project.dto.ProjectResponse;
 import com.taskflow.project.dto.ProjectUpdateRequest;
 import com.taskflow.project.exception.ProjectBusinessException;
@@ -16,6 +19,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.eq;
@@ -59,6 +63,28 @@ class ProjectControllerTest {
     private static final UUID ORG_ID = UUID.randomUUID();
 
     private static final String JWT_SUBJECT = USER_ID.toString();
+
+    private static final UUID MEMBER1_ID = UUID.randomUUID();
+    private static final UUID MEMBER2_ID = UUID.randomUUID();
+    private static final UUID MEMBER3_ID = UUID.randomUUID();
+    private static final UUID OUTSIDER_ID = UUID.randomUUID();
+
+    private ProjectMemberRequest makeMemberRequest(UUID userId, String role) {
+        return new ProjectMemberRequest(userId, role);
+    }
+
+    private ProjectMemberResponse makeMemberResponse(UUID userId, String role) {
+        return new ProjectMemberResponse(
+                userId, role, "ACTIVE", LocalDateTime.now()
+        );
+    }
+
+    private List<ProjectMemberResponse> makeMemberList(UUID... userIds) {
+        return List.of(
+                new ProjectMemberResponse(userIds[0], "PROJECT_MANAGER", "ACTIVE", LocalDateTime.now()),
+                new ProjectMemberResponse(userIds[1], "MEMBER", "ACTIVE", LocalDateTime.now())
+        );
+    }
 
     @Test
     void getProject_success_returns200WithMyProjectRole() throws Exception {
@@ -224,6 +250,130 @@ class ProjectControllerTest {
     @Test
     void archiveProject_withoutToken_returns403() throws Exception {
         mockMvc.perform(post("/api/v1/projects/{id}/archive", PROJECT_ID))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void getProjectMembers_returns200WithMemberList() throws Exception {
+        when(projectService.getProjectMembers(eq(PROJECT_ID)))
+                .thenReturn(makeMemberList(MEMBER1_ID, MEMBER2_ID));
+
+        mockMvc.perform(get("/api/v1/projects/{id}/members", PROJECT_ID)
+                        .with(jwt().jwt(j -> j.subject(JWT_SUBJECT))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].userId").value(MEMBER1_ID.toString()))
+                .andExpect(jsonPath("$[0].role").value("PROJECT_MANAGER"))
+                .andExpect(jsonPath("$[1].userId").value(MEMBER2_ID.toString()))
+                .andExpect(jsonPath("$[1].role").value("MEMBER"));
+
+        verify(projectService).getProjectMembers(eq(PROJECT_ID));
+
+    @Test
+    void postProjectMembers_projectManager_returns200() throws Exception {
+        when(projectService.addProjectMember(eq(PROJECT_ID), eq(USER_ID), eq(MEMBER1_ID), eq("MEMBER")))
+                .thenReturn(makeMemberResponse(MEMBER1_ID, "MEMBER"));
+
+        mockMvc.perform(post("/api/v1/projects/{id}/members", PROJECT_ID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(makeMemberRequest(MEMBER1_ID, "MEMBER")))
+                        .with(jwt().jwt(j -> j.subject(JWT_SUBJECT))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userId").value(MEMBER1_ID.toString()))
+                .andExpect(jsonPath("$.role").value("MEMBER"))
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        verify(projectService).addProjectMember(eq(PROJECT_ID), eq(USER_ID), eq(MEMBER1_ID), eq("MEMBER"));
+    }
+
+    @Test
+    void postProjectMembers_duplicate_returns409() throws Exception {
+        when(projectService.addProjectMember(eq(PROJECT_ID), eq(USER_ID), eq(MEMBER1_ID), eq("MEMBER")))
+                .thenThrow(new ProjectBusinessException("Người dùng đã là thành viên của project"));
+
+        mockMvc.perform(post("/api/v1/projects/{id}/members", PROJECT_ID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(makeMemberRequest(MEMBER1_ID, "MEMBER")))
+
+    @Test
+    void patchProjectMember_role_returns200() throws Exception {
+        when(projectService.updateProjectMemberRole(eq(PROJECT_ID), eq(USER_ID), eq(MEMBER1_ID), eq("MEMBER")))
+                .thenReturn(makeMemberResponse(MEMBER1_ID, "MEMBER"));
+
+        mockMvc.perform(patch("/api/v1/projects/{id}/members/{userId}", PROJECT_ID, MEMBER1_ID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(new ProjectMemberRoleUpdate("MEMBER")))
+                        .with(jwt().jwt(j -> j.subject(JWT_SUBJECT))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userId").value(MEMBER1_ID.toString()))
+                .andExpect(jsonPath("$.role").value("MEMBER"));
+    }
+
+    @Test
+    void patchProjectMember_removeLastPM_returns422() throws Exception {
+        when(projectService.updateProjectMemberRole(eq(PROJECT_ID), eq(USER_ID), eq(MEMBER1_ID), eq("MEMBER")))
+                .thenThrow(new ProjectBusinessException("Không thể hạ quyền PM cuối cùng của project"));
+
+        mockMvc.perform(patch("/api/v1/projects/{id}/members/{userId}", PROJECT_ID, MEMBER1_ID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(new ProjectMemberRoleUpdate("MEMBER")))
+                        .with(jwt().jwt(j -> j.subject(JWT_SUBJECT))))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void deleteProjectMember_success_returns204() throws Exception {
+        mockMvc.perform(delete("/api/v1/projects/{id}/members/{userId}", PROJECT_ID, MEMBER1_ID)
+                        .with(jwt().jwt(j -> j.subject(JWT_SUBJECT))))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void deleteProjectMember_lastPM_returns422() throws Exception {
+        when(projectService.removeProjectMember(eq(PROJECT_ID), eq(USER_ID), eq(MEMBER1_ID)))
+                .thenThrow(new ProjectBusinessException("Không thể xóa PM cuối cùng của project"));
+
+        mockMvc.perform(delete("/api/v1/projects/{id}/members/{userId}", PROJECT_ID, MEMBER1_ID)
+                        .with(jwt().jwt(j -> j.subject(JWT_SUBJECT))))
+                .andExpect(status().isUnprocessableEntity());
+    }
+}
+                        .with(jwt().jwt(j -> j.subject(JWT_SUBJECT))))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void postProjectMembers_outsideOrg_returns422() throws Exception {
+        when(projectService.addProjectMember(eq(PROJECT_ID), eq(USER_ID), eq(OUTSIDER_ID), eq("MEMBER")))
+                .thenThrow(new ProjectBusinessException("Người dùng phải là thành viên hoạt động của tổ chức"));
+
+        mockMvc.perform(post("/api/v1/projects/{id}/members", PROJECT_ID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(makeMemberRequest(OUTSIDER_ID, "MEMBER")))
+                        .with(jwt().jwt(j -> j.subject(JWT_SUBJECT))))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void postProjectMembers_withoutPermission_returns403() throws Exception {
+        when(projectService.addProjectMember(eq(PROJECT_ID), eq(USER_ID), eq(MEMBER1_ID), eq("MEMBER")))
+                .thenThrow(new org.springframework.security.access.AccessDeniedException("Access denied"));
+
+        mockMvc.perform(post("/api/v1/projects/{id}/members", PROJECT_ID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(makeMemberRequest(MEMBER1_ID, "MEMBER")))
+                        .with(jwt().jwt(j -> j.subject(JWT_SUBJECT))))
+                .andExpect(status().isForbidden());
+    }
+    }
+
+    @Test
+    void getProjectMembers_withoutPermission_returns403() throws Exception {
+        when(projectService.getProjectMembers(eq(PROJECT_ID)))
+                .thenThrow(new org.springframework.security.access.AccessDeniedException("Access denied"));
+
+        mockMvc.perform(get("/api/v1/projects/{id}/members", PROJECT_ID)
+                        .with(jwt().jwt(j -> j.subject(JWT_SUBJECT))))
                 .andExpect(status().isForbidden());
     }
 }

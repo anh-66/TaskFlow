@@ -1,5 +1,8 @@
 package com.taskflow.project.service;
 
+import com.taskflow.project.dto.ProjectMemberRequest;
+import com.taskflow.project.dto.ProjectMemberResponse;
+import com.taskflow.project.dto.OrgMembership;
 import com.taskflow.project.dto.ProjectRequest;
 import com.taskflow.project.dto.ProjectResponse;
 import com.taskflow.project.dto.ProjectUpdateRequest;
@@ -8,22 +11,24 @@ import com.taskflow.project.entity.Project;
 import com.taskflow.project.entity.ProjectMember;
 import com.taskflow.project.entity.Project.Priority;
 import com.taskflow.project.entity.ProjectMember.ProjectMemberRole;
+import com.taskflow.project.entity.ProjectMember.ProjectMemberStatus;
 import com.taskflow.project.entity.ProjectStatus;
 import com.taskflow.project.exception.ProjectBusinessException;
 import com.taskflow.project.exception.ResourceNotFoundException;
-import com.taskflow.project.repository.ProjectRepository;
-import com.taskflow.project.repository.ProjectMemberRepository;
 import com.taskflow.project.gateway.OrganizationGateway;
+import com.taskflow.project.repository.ProjectMemberRepository;
+import com.taskflow.project.repository.ProjectRepository;
 import jakarta.persistence.EntityManager;
-import org.springframework.security.access.AccessDeniedException;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -289,5 +294,208 @@ public class ProjectService {
                     response.status(), myProjectRole
             );
         });
+    }
+
+    /* ==================== Helper ==================== */
+
+    private boolean isValidRole(String role) {
+        try {
+            ProjectMemberRole.valueOf(role.toUpperCase());
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    /* ==================== GET /{id}/members ==================== */
+
+    /**
+     * Lấy danh sách thành viên của project (có cả ACTIVE và REMOVED).
+     * Dùng cho GET /api/v1/projects/{id}/members.
+     * <p>
+     * Quyền: bất kỳ user nào có quyền truy cập project (qua {@link ProjectAccessService#requireProjectAccess}) đều có thể xem.
+     */
+    @Transactional(readOnly = true)
+    public List<ProjectMemberResponse> getProjectMembers(UUID projectId) {
+        List<ProjectMember> members = projectMemberRepository.findByProjectId(projectId);
+        return members.stream()
+                .map(member -> new ProjectMemberResponse(
+                        member.getUserId(),
+                        member.getRole().name(),
+                        member.getStatus().name(),
+                        member.getJoinedAt()))
+                .collect(Collectors.toList());
+    }
+
+    /* ==================== POST /{id}/members ==================== */
+
+    /**
+     * Thêm thành viên mới cho project. Phân quyền: chỉ PROJECT_MANAGER của project
+     * hoặc Owner của organization mới được thực hiện.
+     * <p>
+     * Quy tắc:
+     * <ul>
+     *   <li>User phải là thành viên ACTIVE của organization (kiểm tra qua OrganizationGateway).</li>
+     *   <li>Nếu user đã tồn tại trong project với status ACTIVE -> 409 Conflict.</li>
+     *   <li>Nếu user đã tồn tại với status REMOVED -> kích hoạt lại (update role).</li>
+     *   <li>Không được thêm userId không nằm trong tổ chức (422).</li>
+     * </ul>
+     */
+    @Transactional
+    public ProjectMemberResponse addProjectMember(
+            UUID projectId, UUID userId, UUID userIdToAdd, String role) {
+
+        // Bước 1: Kiểm tra quyền (PM của project hoặc Owner org)
+        ProjectAccessContext context = projectAccessService.requireProjectAccess(projectId, userId);
+        boolean isProjectManager = "PROJECT_MANAGER".equals(context.projectRole());
+        boolean isOrgOwner = OrgRole.ORGANIZATION_OWNER.name().equalsIgnoreCase(context.orgRole());
+        if (!isProjectManager && !isOrgOwner) {
+            throw new AccessDeniedException("Chỉ PROJECT_MANAGER của project hoặc Owner tổ chức mới được thêm thành viên");
+        }
+
+        // Bước 2: Xác thực user thêm vào là thành viên ACTIVE của tổ chức
+        UUID orgId = context.project().getOrganizationId();
+        Optional<OrgMembership> membershipOpt = organizationGateway.getMember(orgId, userIdToAdd);
+        if (membershipOpt.isEmpty() || !"ACTIVE".equalsIgnoreCase(membershipOpt.get().status())) {
+            throw new ProjectBusinessException("Người dùng phải là thành viên hoạt động của tổ chức");
+        }
+
+        // Bước 3: Kiểm tra trùng lặp
+        boolean exists = projectMemberRepository.existsByProjectIdAndUserId(projectId, userIdToAdd);
+        if (exists) {
+            ProjectMember member = projectMemberRepository.findByProjectIdAndUserId(projectId, userIdToAdd)
+                    .orElseThrow(() -> new ResourceNotFoundException("Project member not found"));
+            if (member.getStatus() == ProjectMember.ProjectMemberStatus.ACTIVE) {
+                throw new ProjectBusinessException("Người dùng đã là thành viên của project");
+            }
+            // Nếu đã REMOVED thì kích hoạt lại (update role)
+            member.setStatus(ProjectMember.ProjectMemberStatus.ACTIVE);
+            member.setRole(ProjectMemberRole.valueOf(role.toUpperCase()));
+            projectMemberRepository.save(member);
+
+            // Sau khi lưu, lấy lại bản ghi để trả về
+            ProjectMember saved = projectMemberRepository.findById(member.getId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Project member not found"));
+            return new ProjectMemberResponse(
+                    saved.getUserId(), saved.getRole().name(), saved.getStatus().name(), saved.getJoinedAt()
+            );
+        } else {
+            ProjectMember newMember = new ProjectMember();
+            newMember.setProjectId(projectId);
+            newMember.setUserId(userIdToAdd);
+            newMember.setRole(ProjectMemberRole.valueOf(role.toUpperCase()));
+            newMember.setStatus(ProjectMember.ProjectMemberStatus.ACTIVE);
+            projectMemberRepository.save(newMember);
+
+            ProjectMember saved = projectMemberRepository.findById(newMember.getId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Project member not found"));
+            return new ProjectMemberResponse(
+                    saved.getUserId(), saved.getRole().name(), saved.getStatus().name(), saved.getJoinedAt()
+            );
+        }
+    }
+
+    /* ==================== PATCH /{id}/members/{userId} ==================== */
+
+    /**
+     * Đổi role của thành viên trong project.
+     * Phân quyền: chỉ PROJECT_MANAGER của project hoặc Owner org mới được.
+     * <p>
+     * Quy tắc: không được hạ quyền PM cuối cùng (422).
+     */
+    @Transactional
+    public ProjectMemberResponse updateProjectMemberRole(
+            UUID projectId, UUID callerId, UUID userId, String newRole) {
+
+        // Bước 1: Kiểm tra quyền của caller
+        ProjectAccessContext context = projectAccessService.requireProjectAccess(projectId, callerId);
+        boolean isProjectManager = "PROJECT_MANAGER".equals(context.projectRole());
+        boolean isOrgOwner = OrgRole.ORGANIZATION_OWNER.name().equalsIgnoreCase(context.orgRole());
+        if (!isProjectManager && !isOrgOwner) {
+            throw new AccessDeniedException("Chỉ PROJECT_MANAGER của project hoặc Owner tổ chức mới được đổi role");
+        }
+
+        // Bước 2: Tìm thành viên cần đổi role
+        ProjectMember member = projectMemberRepository.findByProjectIdAndUserId(projectId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Project member not found"));
+
+        // Bước 3: Xác thực và chuẩn hóa role
+        if (!isValidRole(newRole)) {
+            throw new ProjectBusinessException("Vai trò không hợp lệ");
+        }
+        ProjectMemberRole roleValue = ProjectMemberRole.valueOf(newRole.toUpperCase());
+
+        // Bước 4: Kiểm tra PM cuối cùng
+        if (member.getRole() == ProjectMember.ProjectMemberRole.PROJECT_MANAGER
+                && isLastProjectManager(projectId, roleValue)) {
+            throw new ProjectBusinessException("Không thể hạ quyền PM cuối cùng của project");
+        }
+
+        // Bước 5: Cập nhật role
+        member.setRole(roleValue);
+        projectMemberRepository.save(member);
+
+        return new ProjectMemberResponse(
+                member.getUserId(),
+                member.getRole().name(),
+                member.getStatus().name(),
+                member.getJoinedAt()
+        );
+    }
+
+    /* ==================== DELETE /{id}/members/{userId} ==================== */
+
+    /**
+     * Xóa mềm thành viên khỏi project (set status = REMOVED).
+     * Phân quyền: chỉ PROJECT_MANAGER của project hoặc Owner org mới được.
+     * <p>
+     * Quy tắc: không được xóa PM cuối cùng (422).
+     */
+
+    /**  Helper kiểm tra người dùng hiện tại có phải PM cuối cùng của project không.
+     *  @param excludeUserId  pháp người dùng đang làm việc (loại trừ khỏi đếm).
+     *  @return true nếu sau khi loại trừ, project không còn PM nào.
+     */
+    private boolean isLastProjectManager(UUID projectId, UUID excludeUserId) {
+        long count = projectMemberRepository.countByProjectIdAndRole(
+                projectId, ProjectMember.ProjectMemberRole.PROJECT_MANAGER);
+        return count <= 0;
+    }
+
+    /**
+     * Đếm số thành viên PROJECT_MANAGER hiện có trong project.
+     * Dùng để bảo đảm không xóa PM cuối cùng (422).
+     */
+    private long countProjectManagers(UUID projectId) {
+        return projectMemberRepository.countByProjectIdAndRole(
+                projectId, ProjectMember.ProjectMemberRole.PROJECT_MANAGER);
+    }
+}
+    @Transactional
+    public void removeProjectMember(UUID projectId, UUID callerId, UUID userId) {
+        // Bước 1: Kiểm tra quyền của caller
+        ProjectAccessContext context = projectAccessService.requireProjectAccess(projectId, callerId);
+        boolean isProjectManager = "PROJECT_MANAGER".equals(context.projectRole());
+        boolean isOrgOwner = OrgRole.ORGANIZATION_OWNER.name().equalsIgnoreCase(context.orgRole());
+        if (!isProjectManager && !isOrgOwner) {
+            throw new AccessDeniedException("Chỉ PROJECT_MANAGER của project hoặc Owner tổ chức mới được xóa thành viên");
+        }
+
+        // Bước 2: Tìm thành viên cần xóa
+        ProjectMember member = projectMemberRepository.findByProjectIdAndUserId(projectId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Project member not found"));
+
+        // Bước 3: Không được xóa PM cuối cùng
+        if (member.getRole() == ProjectMember.ProjectMemberRole.PROJECT_MANAGER) {
+            long pmCount = projectMemberRepository.countByProjectIdAndRole(
+                    projectId, ProjectMember.ProjectMemberRole.PROJECT_MANAGER);
+            if (pmCount <= 1) {
+                throw new ProjectBusinessException("Không thể xóa PM cuối cùng của project");
+            }
+        }
+
+        // Bước 4: Soft delete (set status = REMOVED)
+        member.setStatus(ProjectMember.ProjectMemberStatus.REMOVED);
+        projectMemberRepository.save(member);
     }
 }

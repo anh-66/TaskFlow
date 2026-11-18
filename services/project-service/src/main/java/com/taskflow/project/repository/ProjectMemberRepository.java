@@ -35,4 +35,16 @@ public interface ProjectMemberRepository extends JpaRepository<ProjectMember, UU
 
     /** Lấy thành viên của user trong một project (dùng để xác định myProjectRole). */
     Optional<ProjectMember> findByProjectIdAndUserId(UUID projectId, UUID userId);
+
+    /**
+     * Lấy tất cả thành viên của một project (dùng cho GET /{id}/members).
+     * Bao gồm cả ACTIVE và REMOVED.
+     */
+    List<ProjectMember> findByProjectId(UUID projectId);
+
+    /**
+     * Đếm số thành viên có role cụ thể trong project.
+     * Dùng để chặn xóa/đổi role PM cuối cùng.
+     */
+    long countByProjectIdAndRole(UUID projectId, ProjectMember.ProjectMemberRole role);
 }

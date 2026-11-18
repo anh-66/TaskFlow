@@ -1,10 +1,14 @@
 package com.taskflow.project.controller;
 
+import com.taskflow.project.dto.ProjectMemberRequest;
+import com.taskflow.project.dto.ProjectMemberResponse;
+import com.taskflow.project.dto.ProjectMemberRoleUpdate;
 import com.taskflow.project.dto.ProjectResponse;
 import com.taskflow.project.dto.ProjectUpdateRequest;
 import com.taskflow.project.exception.ResourceNotFoundException;
 import com.taskflow.project.service.ProjectService;
 import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
@@ -16,9 +20,11 @@ import java.util.UUID;
 public class ProjectController {
 
     private final ProjectService projectService;
+    private final ProjectAccessService projectAccessService;
 
-    public ProjectController(ProjectService projectService) {
+    public ProjectController(ProjectService projectService, ProjectAccessService projectAccessService) {
         this.projectService = projectService;
+        this.projectAccessService = projectAccessService;
     }
 
     @GetMapping("/ping")
@@ -94,5 +100,102 @@ public class ProjectController {
             }
         }
         throw new ResourceNotFoundException("JWT does not contain a valid user subject");
+    }
+
+    /* ==================== GET /{id}/members ==================== */
+
+    /**
+     * Lấy danh sách thành viên của project.
+     * <p>
+     * Quyền: bất kỳ user nào có quyền truy cập project (qua requireProjectAccess) đều có thể xem.
+     * <p>
+     * Response: danh sách {userId, role, status, joinedAt}.
+     */
+    @GetMapping("/{id}/members")
+    public List<ProjectMemberResponse> getProjectMembers(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id) {
+        UUID userId = extractUserIdFromJwt(jwt);
+        // requireProjectAccess đảm bảo user có quyền truy cập project
+        projectAccessService.requireProjectAccess(id, userId);
+        return projectService.getProjectMembers(id);
+    }
+
+    /* ==================== POST /{id}/members ==================== */
+
+    /**
+     * Thêm thành viên mới vào project.
+     * <p>
+     * Quyền: chỉ PROJECT_MANAGER của project hoặc Owner của organization mới được.
+     * <p>
+     * Quy tắc:
+     * <ul>
+     *   <li>Người dùng phải là thành viên ACTIVE của organization (kiểm tra qua OrganizationGateway).</li>
+     *   <li>Nếu đã là thành viên ACTIVE -> 409 Conflict.</li>
+     *   <li>Nếu đã REMOVED -> kích hoạt lại.</li>
+     *   <li>Người ngoài org -> 422.</li>
+     * </ul>
+     * <p>
+     * @param jwt JWT từ authentication server (claims: sub=userId, email).
+     * @param id   định danh project (từ path).
+     * @param request body chứa userId và role.
+     * @return ProjectMemberResponse kèm thông tin đã thêm.
+     */
+    @PostMapping("/{id}/members")
+    public ProjectMemberResponse addProjectMember(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id,
+            @Valid @RequestBody ProjectMemberRequest request) {
+        UUID userId = extractUserIdFromJwt(jwt);
+        return projectService.addProjectMember(id, userId, request.userId(), request.role());
+    }
+
+    /* ==================== PATCH /{id}/members/{userId} ==================== */
+
+    /**
+     * Đổi role của thành viên trong project.
+     * <p>
+     * Quyền: chỉ PROJECT_MANAGER của project hoặc Owner của organization mới được.
+     * <p>
+     * Quy tắc: không được hạ quyền PM cuối cùng.
+     * <p>
+     * @param jwt JWT từ authentication server (claims: sub=userId, email).
+     * @param id   định danh project (từ path).
+     * @param userId định danh người dùng cần đổi role (từ path).
+     * @param request body chứa vai trò mới (PROJECT_MANAGER / MEMBER / VIEWER).
+     * @return ProjectMemberResponse kèm thông tin sau khi đổi.
+     */
+    @PatchMapping("/{id}/members/{userId}")
+    public ProjectMemberResponse updateProjectMemberRole(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id,
+            @PathVariable UUID userId,
+            @Valid @RequestBody ProjectMemberRoleUpdate request) {
+        UUID callerId = extractUserIdFromJwt(jwt);
+        return projectService.updateProjectMemberRole(id, callerId, userId, request.role());
+    }
+
+    /* ==================== DELETE /{id}/members/{userId} ==================== */
+
+    /**
+     * Xóa mềm thành viên khỏi project (set status = REMOVED).
+     * <p>
+     * Quyền: chỉ PROJECT_MANAGER của project hoặc Owner của organization mới được.
+     * <p>
+     * Quy tắc: không được xóa PM cuối cùng (422).
+     * <p>
+     * @param jwt JWT từ authentication server (claims: sub=userId, email).
+     * @param id   định danh project (từ path).
+     * @param userId định danh người dùng cần xóa (từ path).
+     * @return ResponseEntity 204 No Content khi xóa thành công.
+     */
+    @DeleteMapping("/{id}/members/{userId}")
+    public ResponseEntity<Void> removeProjectMember(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id,
+            @PathVariable UUID userId) {
+        UUID callerId = extractUserIdFromJwt(jwt);
+        projectService.removeProjectMember(id, callerId, userId);
+        return ResponseEntity.noContent().build();
     }
 }
