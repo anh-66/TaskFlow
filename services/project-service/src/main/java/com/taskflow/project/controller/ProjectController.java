@@ -6,17 +6,26 @@ import com.taskflow.project.dto.ProjectMemberRoleUpdate;
 import com.taskflow.project.dto.ProjectResponse;
 import com.taskflow.project.dto.ProjectUpdateRequest;
 import com.taskflow.project.exception.ResourceNotFoundException;
+import com.taskflow.project.service.ProjectAccessService;
 import com.taskflow.project.service.ProjectService;
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/projects")
+@Tag(name = "Projects", description = "Project details, lifecycle, and project membership")
+@SecurityRequirement(name = "bearerAuth")
 public class ProjectController {
 
     private final ProjectService projectService;
@@ -28,6 +37,7 @@ public class ProjectController {
     }
 
     @GetMapping("/ping")
+    @Operation(summary = "Check Project Service API")
     public String ping() {
         return "pong";
     }
@@ -45,6 +55,12 @@ public class ProjectController {
      * @return ProjectResponse kèm {@code myProjectRole}.
      */
     @GetMapping("/{id}")
+    @Operation(summary = "Get a project")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Project returned"),
+            @ApiResponse(responseCode = "403", description = "User is not an active member of the organization"),
+            @ApiResponse(responseCode = "404", description = "Project is not visible to this user")
+    })
     public ProjectResponse getProject(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID id) {
@@ -63,6 +79,13 @@ public class ProjectController {
      * @return ProjectResponse kèm {@code myProjectRole}.
      */
     @PatchMapping("/{id}")
+    @Operation(summary = "Update a project")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Project updated"),
+            @ApiResponse(responseCode = "403", description = "Requires project manager or organization owner"),
+            @ApiResponse(responseCode = "404", description = "Project not found"),
+            @ApiResponse(responseCode = "422", description = "Project state does not allow this update")
+    })
     public ProjectResponse updateProject(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID id,
@@ -80,6 +103,12 @@ public class ProjectController {
      * @return ProjectResponse kèm {@code myProjectRole}.
      */
     @PostMapping("/{id}/archive")
+    @Operation(summary = "Archive a project")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Project archived"),
+            @ApiResponse(responseCode = "403", description = "Requires project manager or organization owner"),
+            @ApiResponse(responseCode = "404", description = "Project not found")
+    })
     public ProjectResponse archiveProject(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID id) {
@@ -112,6 +141,12 @@ public class ProjectController {
      * Response: danh sách {userId, role, status, joinedAt}.
      */
     @GetMapping("/{id}/members")
+    @Operation(summary = "List project members")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Members returned"),
+            @ApiResponse(responseCode = "403", description = "User cannot access this project"),
+            @ApiResponse(responseCode = "404", description = "Project not found")
+    })
     public List<ProjectMemberResponse> getProjectMembers(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID id) {
@@ -142,6 +177,13 @@ public class ProjectController {
      * @return ProjectMemberResponse kèm thông tin đã thêm.
      */
     @PostMapping("/{id}/members")
+    @Operation(summary = "Add a project member")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Member added"),
+            @ApiResponse(responseCode = "403", description = "Requires project manager or organization owner"),
+            @ApiResponse(responseCode = "409", description = "User is already a project member"),
+            @ApiResponse(responseCode = "422", description = "User is not an active organization member")
+    })
     public ProjectMemberResponse addProjectMember(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID id,
@@ -166,6 +208,13 @@ public class ProjectController {
      * @return ProjectMemberResponse kèm thông tin sau khi đổi.
      */
     @PatchMapping("/{id}/members/{userId}")
+    @Operation(summary = "Change a project member role")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Member role updated"),
+            @ApiResponse(responseCode = "403", description = "Requires project manager or organization owner"),
+            @ApiResponse(responseCode = "404", description = "Project member not found"),
+            @ApiResponse(responseCode = "422", description = "Cannot remove the last project manager")
+    })
     public ProjectMemberResponse updateProjectMemberRole(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID id,
@@ -190,6 +239,13 @@ public class ProjectController {
      * @return ResponseEntity 204 No Content khi xóa thành công.
      */
     @DeleteMapping("/{id}/members/{userId}")
+    @Operation(summary = "Remove a project member")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Member removed"),
+            @ApiResponse(responseCode = "403", description = "Requires project manager or organization owner"),
+            @ApiResponse(responseCode = "404", description = "Project member not found"),
+            @ApiResponse(responseCode = "422", description = "Cannot remove the last project manager")
+    })
     public ResponseEntity<Void> removeProjectMember(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID id,

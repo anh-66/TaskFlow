@@ -7,6 +7,11 @@ import com.taskflow.project.entity.ProjectStatus;
 import com.taskflow.project.exception.ResourceNotFoundException;
 import com.taskflow.project.service.ProjectAccessService;
 import com.taskflow.project.service.ProjectService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -25,6 +30,8 @@ import java.util.UUID;
  */
 @RequestMapping("/api/v1/organizations")
 @RestController
+@Tag(name = "Organization Projects", description = "Create and list projects within an organization")
+@SecurityRequirement(name = "bearerAuth")
 public class OrganizationProjectController {
 
     private final ProjectAccessService projectAccessService;
@@ -44,6 +51,12 @@ public class OrganizationProjectController {
      */
     @PostMapping("/{orgId}/projects")
     @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Create a project in an organization")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Project created"),
+            @ApiResponse(responseCode = "403", description = "User is not an active organization member"),
+            @ApiResponse(responseCode = "422", description = "Invalid project dates or organization role")
+    })
     public ProjectResponse createProject(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID orgId,
@@ -86,6 +99,12 @@ public class OrganizationProjectController {
      * @return Page<ProjectResponse> kèm {@code myProjectRole}.
      */
     @GetMapping("/{orgId}/projects")
+    @Operation(summary = "List projects in an organization")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Page of projects returned"),
+            @ApiResponse(responseCode = "400", description = "Invalid pagination or status filter"),
+            @ApiResponse(responseCode = "403", description = "User is not an active organization member")
+    })
     public Page<ProjectResponse> getProjects(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID orgId,

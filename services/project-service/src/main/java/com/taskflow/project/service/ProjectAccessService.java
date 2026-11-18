@@ -1,5 +1,7 @@
 package com.taskflow.project.service;
 
+import com.taskflow.project.dto.InternalProjectAccessResponse;
+import com.taskflow.project.dto.InternalProjectMemberResponse;
 import com.taskflow.project.dto.OrgMembership;
 import com.taskflow.project.entity.OrgRole;
 import com.taskflow.project.entity.Project;
@@ -41,6 +43,48 @@ public class ProjectAccessService {
         this.projectRepository = projectRepository;
         this.projectMemberRepository = projectMemberRepository;
         this.organizationGateway = organizationGateway;
+    }
+
+    /**
+     * Returns project and independently resolved organization/project membership roles for an internal caller.
+     */
+    @Transactional(readOnly = true)
+    public InternalProjectAccessResponse getInternalProjectAccess(UUID projectId, UUID userId) {
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new ResourceNotFoundException("Project not found"));
+
+        Optional<OrgMembership> orgMembership = organizationGateway.getMember(
+                project.getOrganizationId(), userId);
+        String orgRole = orgMembership
+                .filter(membership -> "ACTIVE".equalsIgnoreCase(membership.status()))
+                .map(OrgMembership::role)
+                .orElse(null);
+
+        String projectRole = projectMemberRepository.findByProjectIdAndUserId(projectId, userId)
+                .filter(member -> member.getStatus() == ProjectMember.ProjectMemberStatus.ACTIVE)
+                .map(member -> member.getRole().name())
+                .orElse(null);
+
+        return new InternalProjectAccessResponse(
+                project.getId(),
+                project.getOrganizationId(),
+                project.getStatus().name(),
+                orgRole,
+                projectRole);
+    }
+
+    /** Returns an active project member or 404 when the project/user pair is not a member. */
+    @Transactional(readOnly = true)
+    public InternalProjectMemberResponse getInternalProjectMember(UUID projectId, UUID userId) {
+        if (!projectRepository.existsById(projectId)) {
+            throw new ResourceNotFoundException("Project not found");
+        }
+
+        ProjectMember member = projectMemberRepository.findByProjectIdAndUserId(projectId, userId)
+                .filter(candidate -> candidate.getStatus() == ProjectMember.ProjectMemberStatus.ACTIVE)
+                .orElseThrow(() -> new ResourceNotFoundException("Project member not found"));
+
+        return new InternalProjectMemberResponse(userId, member.getRole().name());
     }
 
     /**

@@ -1,8 +1,11 @@
 package com.taskflow.project.service;
 
+import com.taskflow.project.dto.InternalProjectAccessResponse;
+import com.taskflow.project.dto.InternalProjectMemberResponse;
 import com.taskflow.project.dto.OrgMembership;
 import com.taskflow.project.entity.Project;
 import com.taskflow.project.entity.ProjectMember;
+import com.taskflow.project.entity.ProjectStatus;
 import com.taskflow.project.exception.ResourceNotFoundException;
 import com.taskflow.project.gateway.OrganizationGateway;
 import com.taskflow.project.repository.ProjectRepository;
@@ -130,6 +133,153 @@ class ProjectAccessServiceTest {
     }
 
     /* ==================== requireProjectAccess ==================== */
+
+    @Test
+    @DisplayName("internal access - org member and project member returns both roles")
+    void getInternalProjectAccess_withBothMemberships_returnsBothRoles() {
+        project.setStatus(ProjectStatus.ARCHIVED);
+        ProjectMember member = projectMember(memberId, ProjectMember.ProjectMemberStatus.ACTIVE,
+                ProjectMember.ProjectMemberRole.PROJECT_MANAGER);
+        when(projectRepository.findById(projectId)).thenReturn(Optional.of(project));
+        when(organizationGateway.getMember(orgId, memberId))
+                .thenReturn(Optional.of(new OrgMembership("MEMBER", "ACTIVE")));
+        when(projectMemberRepository.findByProjectIdAndUserId(projectId, memberId))
+                .thenReturn(Optional.of(member));
+
+        InternalProjectAccessResponse response =
+                projectAccessService.getInternalProjectAccess(projectId, memberId);
+
+        assertThat(response.projectId()).isEqualTo(projectId);
+        assertThat(response.organizationId()).isEqualTo(orgId);
+        assertThat(response.projectStatus()).isEqualTo("ARCHIVED");
+        assertThat(response.orgRole()).isEqualTo("MEMBER");
+        assertThat(response.projectRole()).isEqualTo("PROJECT_MANAGER");
+    }
+
+    @Test
+    @DisplayName("internal access - org member without project membership has null project role")
+    void getInternalProjectAccess_orgOnly_returnsNullProjectRole() {
+        when(projectRepository.findById(projectId)).thenReturn(Optional.of(project));
+        when(organizationGateway.getMember(orgId, memberId))
+                .thenReturn(Optional.of(new OrgMembership("ORGANIZATION_OWNER", "ACTIVE")));
+        when(projectMemberRepository.findByProjectIdAndUserId(projectId, memberId))
+                .thenReturn(Optional.empty());
+
+        InternalProjectAccessResponse response =
+                projectAccessService.getInternalProjectAccess(projectId, memberId);
+
+        assertThat(response.orgRole()).isEqualTo("ORGANIZATION_OWNER");
+        assertThat(response.projectRole()).isNull();
+    }
+
+    @Test
+    @DisplayName("internal access - project membership is returned even when org membership is absent")
+    void getInternalProjectAccess_projectOnly_returnsNullOrgRole() {
+        ProjectMember member = projectMember(memberId, ProjectMember.ProjectMemberStatus.ACTIVE,
+                ProjectMember.ProjectMemberRole.MEMBER);
+        when(projectRepository.findById(projectId)).thenReturn(Optional.of(project));
+        when(organizationGateway.getMember(orgId, memberId)).thenReturn(Optional.empty());
+        when(projectMemberRepository.findByProjectIdAndUserId(projectId, memberId))
+                .thenReturn(Optional.of(member));
+
+        InternalProjectAccessResponse response =
+                projectAccessService.getInternalProjectAccess(projectId, memberId);
+
+        assertThat(response.orgRole()).isNull();
+        assertThat(response.projectRole()).isEqualTo("MEMBER");
+    }
+
+    @Test
+    @DisplayName("internal access - no memberships returns null roles")
+    void getInternalProjectAccess_noMemberships_returnsNullRoles() {
+        when(projectRepository.findById(projectId)).thenReturn(Optional.of(project));
+        when(organizationGateway.getMember(orgId, outsiderId)).thenReturn(Optional.empty());
+        when(projectMemberRepository.findByProjectIdAndUserId(projectId, outsiderId))
+                .thenReturn(Optional.empty());
+
+        InternalProjectAccessResponse response =
+                projectAccessService.getInternalProjectAccess(projectId, outsiderId);
+
+        assertThat(response.orgRole()).isNull();
+        assertThat(response.projectRole()).isNull();
+    }
+
+    @Test
+    @DisplayName("internal access - removed project membership has null project role")
+    void getInternalProjectAccess_removedProjectMembership_returnsNullProjectRole() {
+        ProjectMember member = projectMember(memberId, ProjectMember.ProjectMemberStatus.REMOVED,
+                ProjectMember.ProjectMemberRole.MEMBER);
+        when(projectRepository.findById(projectId)).thenReturn(Optional.of(project));
+        when(organizationGateway.getMember(orgId, memberId))
+                .thenReturn(Optional.of(new OrgMembership("MEMBER", "ACTIVE")));
+        when(projectMemberRepository.findByProjectIdAndUserId(projectId, memberId))
+                .thenReturn(Optional.of(member));
+
+        InternalProjectAccessResponse response =
+                projectAccessService.getInternalProjectAccess(projectId, memberId);
+
+        assertThat(response.orgRole()).isEqualTo("MEMBER");
+        assertThat(response.projectRole()).isNull();
+    }
+
+    @Test
+    @DisplayName("internal access - missing project returns 404")
+    void getInternalProjectAccess_projectNotFound_throwsResourceNotFound() {
+        when(projectRepository.findById(projectId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> projectAccessService.getInternalProjectAccess(projectId, memberId))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("internal member lookup - active member returns user and role")
+    void getInternalProjectMember_activeMember_returnsMemberResponse() {
+        ProjectMember member = projectMember(memberId, ProjectMember.ProjectMemberStatus.ACTIVE,
+                ProjectMember.ProjectMemberRole.VIEWER);
+        when(projectRepository.existsById(projectId)).thenReturn(true);
+        when(projectMemberRepository.findByProjectIdAndUserId(projectId, memberId))
+                .thenReturn(Optional.of(member));
+
+        InternalProjectMemberResponse response =
+                projectAccessService.getInternalProjectMember(projectId, memberId);
+
+        assertThat(response.userId()).isEqualTo(memberId);
+        assertThat(response.role()).isEqualTo("VIEWER");
+    }
+
+    @Test
+    @DisplayName("internal member lookup - removed or missing member returns 404")
+    void getInternalProjectMember_removedMember_throwsResourceNotFound() {
+        ProjectMember member = projectMember(memberId, ProjectMember.ProjectMemberStatus.REMOVED,
+                ProjectMember.ProjectMemberRole.MEMBER);
+        when(projectRepository.existsById(projectId)).thenReturn(true);
+        when(projectMemberRepository.findByProjectIdAndUserId(projectId, memberId))
+                .thenReturn(Optional.of(member));
+
+        assertThatThrownBy(() -> projectAccessService.getInternalProjectMember(projectId, memberId))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("internal member lookup - missing project returns 404")
+    void getInternalProjectMember_projectNotFound_throwsResourceNotFound() {
+        when(projectRepository.existsById(projectId)).thenReturn(false);
+
+        assertThatThrownBy(() -> projectAccessService.getInternalProjectMember(projectId, memberId))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    private ProjectMember projectMember(UUID userId,
+                                        ProjectMember.ProjectMemberStatus status,
+                                        ProjectMember.ProjectMemberRole role) {
+        ProjectMember member = new ProjectMember();
+        member.setId(UUID.randomUUID());
+        member.setProjectId(projectId);
+        member.setUserId(userId);
+        member.setStatus(status);
+        member.setRole(role);
+        return member;
+    }
 
     @Test
     @DisplayName("requireProjectAccess - org owner (không phải project member) trả context, projectRole null")

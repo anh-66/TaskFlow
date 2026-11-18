@@ -7,7 +7,9 @@ import com.taskflow.project.dto.ProjectMemberRoleUpdate;
 import com.taskflow.project.dto.ProjectResponse;
 import com.taskflow.project.dto.ProjectUpdateRequest;
 import com.taskflow.project.exception.ProjectBusinessException;
+import com.taskflow.project.exception.ProjectConflictException;
 import com.taskflow.project.exception.ResourceNotFoundException;
+import com.taskflow.project.service.ProjectAccessService;
 import com.taskflow.project.service.ProjectService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -23,6 +25,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -57,6 +60,9 @@ class ProjectControllerTest {
 
     @MockBean
     private ProjectService projectService;
+
+    @MockBean
+    private ProjectAccessService projectAccessService;
 
     private static final UUID PROJECT_ID = UUID.randomUUID();
     private static final UUID USER_ID = UUID.randomUUID();
@@ -268,6 +274,7 @@ class ProjectControllerTest {
                 .andExpect(jsonPath("$[1].role").value("MEMBER"));
 
         verify(projectService).getProjectMembers(eq(PROJECT_ID));
+    }
 
     @Test
     void postProjectMembers_projectManager_returns200() throws Exception {
@@ -289,11 +296,14 @@ class ProjectControllerTest {
     @Test
     void postProjectMembers_duplicate_returns409() throws Exception {
         when(projectService.addProjectMember(eq(PROJECT_ID), eq(USER_ID), eq(MEMBER1_ID), eq("MEMBER")))
-                .thenThrow(new ProjectBusinessException("Người dùng đã là thành viên của project"));
+                .thenThrow(new ProjectConflictException("Người dùng đã là thành viên của project"));
 
         mockMvc.perform(post("/api/v1/projects/{id}/members", PROJECT_ID)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsBytes(makeMemberRequest(MEMBER1_ID, "MEMBER")))
+                        .with(jwt().jwt(j -> j.subject(JWT_SUBJECT))))
+                .andExpect(status().isConflict());
+    }
 
     @Test
     void patchProjectMember_role_returns200() throws Exception {
@@ -330,16 +340,12 @@ class ProjectControllerTest {
 
     @Test
     void deleteProjectMember_lastPM_returns422() throws Exception {
-        when(projectService.removeProjectMember(eq(PROJECT_ID), eq(USER_ID), eq(MEMBER1_ID)))
-                .thenThrow(new ProjectBusinessException("Không thể xóa PM cuối cùng của project"));
+        doThrow(new ProjectBusinessException("Không thể xóa PM cuối cùng của project"))
+                .when(projectService).removeProjectMember(eq(PROJECT_ID), eq(USER_ID), eq(MEMBER1_ID));
 
         mockMvc.perform(delete("/api/v1/projects/{id}/members/{userId}", PROJECT_ID, MEMBER1_ID)
                         .with(jwt().jwt(j -> j.subject(JWT_SUBJECT))))
                 .andExpect(status().isUnprocessableEntity());
-    }
-}
-                        .with(jwt().jwt(j -> j.subject(JWT_SUBJECT))))
-                .andExpect(status().isConflict());
     }
 
     @Test
@@ -364,7 +370,6 @@ class ProjectControllerTest {
                         .content(objectMapper.writeValueAsBytes(makeMemberRequest(MEMBER1_ID, "MEMBER")))
                         .with(jwt().jwt(j -> j.subject(JWT_SUBJECT))))
                 .andExpect(status().isForbidden());
-    }
     }
 
     @Test

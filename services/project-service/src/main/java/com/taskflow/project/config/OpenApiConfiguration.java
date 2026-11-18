@@ -16,7 +16,8 @@ public class OpenApiConfiguration {
                 .info(new Info()
                         .title("TaskFlow Project Service API")
                         .version("v1")
-                        .description("Project management endpoints."))
+                        .description("Project management API. Public endpoints use bearer JWT; service-to-service "
+                                + "endpoints under /internal use X-Internal-Token and are not Gateway routes."))
                 .components(new Components()
                         .addSecuritySchemes("bearerAuth", new SecurityScheme()
                                 .type(SecurityScheme.Type.HTTP)

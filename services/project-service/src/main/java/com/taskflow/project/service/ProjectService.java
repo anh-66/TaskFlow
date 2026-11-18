@@ -14,6 +14,7 @@ import com.taskflow.project.entity.ProjectMember.ProjectMemberRole;
 import com.taskflow.project.entity.ProjectMember.ProjectMemberStatus;
 import com.taskflow.project.entity.ProjectStatus;
 import com.taskflow.project.exception.ProjectBusinessException;
+import com.taskflow.project.exception.ProjectConflictException;
 import com.taskflow.project.exception.ResourceNotFoundException;
 import com.taskflow.project.gateway.OrganizationGateway;
 import com.taskflow.project.repository.ProjectMemberRepository;
@@ -366,7 +367,7 @@ public class ProjectService {
             ProjectMember member = projectMemberRepository.findByProjectIdAndUserId(projectId, userIdToAdd)
                     .orElseThrow(() -> new ResourceNotFoundException("Project member not found"));
             if (member.getStatus() == ProjectMember.ProjectMemberStatus.ACTIVE) {
-                throw new ProjectBusinessException("Người dùng đã là thành viên của project");
+                throw new ProjectConflictException("Người dùng đã là thành viên của project");
             }
             // Nếu đã REMOVED thì kích hoạt lại (update role)
             member.setStatus(ProjectMember.ProjectMemberStatus.ACTIVE);
@@ -426,8 +427,9 @@ public class ProjectService {
         ProjectMemberRole roleValue = ProjectMemberRole.valueOf(newRole.toUpperCase());
 
         // Bước 4: Kiểm tra PM cuối cùng
-        if (member.getRole() == ProjectMember.ProjectMemberRole.PROJECT_MANAGER
-                && isLastProjectManager(projectId, roleValue)) {
+        if (member.getRole() == ProjectMemberRole.PROJECT_MANAGER
+                && roleValue != ProjectMemberRole.PROJECT_MANAGER
+                && isLastProjectManager(projectId)) {
             throw new ProjectBusinessException("Không thể hạ quyền PM cuối cùng của project");
         }
 
@@ -456,10 +458,10 @@ public class ProjectService {
      *  @param excludeUserId  pháp người dùng đang làm việc (loại trừ khỏi đếm).
      *  @return true nếu sau khi loại trừ, project không còn PM nào.
      */
-    private boolean isLastProjectManager(UUID projectId, UUID excludeUserId) {
+    private boolean isLastProjectManager(UUID projectId) {
         long count = projectMemberRepository.countByProjectIdAndRole(
-                projectId, ProjectMember.ProjectMemberRole.PROJECT_MANAGER);
-        return count <= 0;
+                projectId, ProjectMemberRole.PROJECT_MANAGER);
+        return count <= 1;
     }
 
     /**
@@ -470,7 +472,7 @@ public class ProjectService {
         return projectMemberRepository.countByProjectIdAndRole(
                 projectId, ProjectMember.ProjectMemberRole.PROJECT_MANAGER);
     }
-}
+
     @Transactional
     public void removeProjectMember(UUID projectId, UUID callerId, UUID userId) {
         // Bước 1: Kiểm tra quyền của caller
