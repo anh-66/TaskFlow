@@ -32,14 +32,17 @@ public class ProjectService {
     private final ProjectRepository projectRepository;
     private final ProjectMemberRepository projectMemberRepository;
     private final OrganizationGateway organizationGateway;
+    private final ProjectAccessService projectAccessService;
 
     public ProjectService(
             ProjectRepository projectRepository,
             ProjectMemberRepository projectMemberRepository,
-            OrganizationGateway organizationGateway) {
+            OrganizationGateway organizationGateway,
+            ProjectAccessService projectAccessService) {
         this.projectRepository = projectRepository;
         this.projectMemberRepository = projectMemberRepository;
         this.organizationGateway = organizationGateway;
+        this.projectAccessService = projectAccessService;
     }
 
     @Transactional
@@ -71,9 +74,26 @@ public class ProjectService {
 
     @Transactional(readOnly = true)
     public ProjectResponse getProjectById(UUID projectId, UUID userId) {
-        Project project = projectRepository.findById(projectId)
-                .orElseThrow(() -> new ResourceNotFoundException("Project not found with id: " + projectId));
-        return ProjectResponse.from(project);
+        // Kiểm tra 5 bước quyền truy cập và nhận ngữ cảnh {project, orgRole, projectRole}.
+        ProjectAccessContext context = projectAccessService.requireProjectAccess(projectId, userId);
+        Project project = context.project();
+
+        ProjectResponse response = ProjectResponse.from(project);
+        // Gán myProjectRole đã được xác định trong quá trình kiểm tra quyền truy cập.
+        return new ProjectResponse(
+                response.id(),
+                response.name(),
+                response.description(),
+                response.priority(),
+                response.startDate(),
+                response.endDate(),
+                response.organizationId(),
+                response.createdBy(),
+                response.createdAt(),
+                response.updatedAt(),
+                response.status(),
+                context.projectRole()
+        );
     }
 
     /**

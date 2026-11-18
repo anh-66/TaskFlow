@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -31,4 +32,7 @@ public interface ProjectMemberRepository extends JpaRepository<ProjectMember, UU
     List<ProjectMember> findByUserIdAndStatus(
             UUID userId,
             ProjectMember.ProjectMemberStatus status);
+
+    /** Lấy thành viên của user trong một project (dùng để xác định myProjectRole). */
+    Optional<ProjectMember> findByProjectIdAndUserId(UUID projectId, UUID userId);
 }
