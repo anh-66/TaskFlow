@@ -11,7 +11,20 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.containers.MySQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.utility.DockerImageName;
 
+import java.io.File;
+import java.io.FileWriter;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.PrivateKey;
+import java.security.interfaces.RSAPublicKey;
+import java.util.Base64;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -28,6 +41,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * và property {@code organization-service.url} đã đặt ở {@link org.springframework.test.context.TestPropertySource}
  * (hoặc được giải quyết trong lúc Spring context khởi tạo).</p>
  */
+@Testcontainers
 @SpringBootTest(
         properties = {
                 "organization-service.url=http://localhost:18082",
@@ -37,9 +51,47 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 )
 class OrganizationClientIntegrationTest {
 
+    @Container
+    static MySQLContainer<?> mysql = new MySQLContainer<>(DockerImageName.parse("mysql:8.0.36"))
+            .withDatabaseName("project_db")
+            .withUsername("project_user")
+            .withPassword("project_pass_2026");
+
+    static PrivateKey testPrivateKey;
+
     private static final String ORG_ID = "550e8400-e29b-41d4-a716-446655440000";
     private static final String USER_ID = "550e8400-e29b-41d4-a716-446655440001";
     private static final int WIREMOCK_PORT = 18082;
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) throws Exception {
+        // Sinh RSA keypair tạm để verify JWT trong test (giống ProjectAuthTest).
+        KeyPairGenerator keyGen = KeyPairGenerator.getInstance("RSA");
+        keyGen.initialize(2048);
+        KeyPair keyPair = keyGen.generateKeyPair();
+        testPrivateKey = keyPair.getPrivate();
+        RSAPublicKey publicKey = (RSAPublicKey) keyPair.getPublic();
+
+        File pubKeyFile = File.createTempFile("jwt-public-", ".pem");
+        try (FileWriter writer = new FileWriter(pubKeyFile)) {
+            writer.write("-----BEGIN PUBLIC KEY-----\n");
+            String encoded = Base64.getEncoder().encodeToString(publicKey.getEncoded());
+            for (int i = 0; i < encoded.length(); i += 64) {
+                writer.write(encoded.substring(i, Math.min(i + 64, encoded.length())));
+                writer.write("\n");
+            }
+            writer.write("-----END PUBLIC KEY-----\n");
+        }
+        pubKeyFile.deleteOnExit();
+
+        registry.add("spring.datasource.url", mysql::getJdbcUrl);
+        registry.add("spring.datasource.username", mysql::getUsername);
+        registry.add("spring.datasource.password", mysql::getPassword);
+        registry.add("spring.flyway.enabled", () -> "true");
+        registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
+        registry.add("taskflow.internal-api-token", () -> "test-internal-token");
+        registry.add("JWT_PUBLIC_KEY_PATH", () -> pubKeyFile.getAbsolutePath());
+    }
 
     private static WireMockServer wireMockServer;
 
