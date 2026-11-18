@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.taskflow.organization.dto.InternalMemberResponse;
 import com.taskflow.common.exception.GlobalExceptionHandler;
 import com.taskflow.organization.exception.ResourceNotFoundException;
-import com.taskflow.organization.security.InternalApiTokenFilter;
+import com.taskflow.common.security.InternalApiTokenFilter;
 import com.taskflow.organization.service.OrganizationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

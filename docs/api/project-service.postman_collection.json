@@ -1,0 +1,186 @@
+{
+  "info": {
+    "_postman_id": "ec2d3784-981f-4d5a-95bc-2d45cdb05323",
+    "name": "TaskFlow Project Service",
+    "description": "Project lifecycle, membership, authorization, and internal lookup APIs. Set the access tokens, organization IDs, member user ID, and internal API token in collection variables before running. The member user must already be an active member of organizationId.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8083" },
+    { "key": "ownerAccessToken", "value": "" },
+    { "key": "memberAccessToken", "value": "" },
+    { "key": "otherOrgAccessToken", "value": "" },
+    { "key": "internalApiToken", "value": "" },
+    { "key": "organizationId", "value": "" },
+    { "key": "otherOrganizationId", "value": "" },
+    { "key": "memberUserId", "value": "" },
+    { "key": "projectId", "value": "" },
+    { "key": "projectStartDate", "value": "" },
+    { "key": "projectEndDate", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Project lifecycle",
+      "item": [
+        {
+          "name": "Create project",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const start = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);",
+                  "const end = new Date(start.getTime() + 7 * 24 * 60 * 60 * 1000);",
+                  "pm.collectionVariables.set('projectStartDate', start.toISOString().slice(0, 19));",
+                  "pm.collectionVariables.set('projectEndDate', end.toISOString().slice(0, 19));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Project created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('projectId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Project\",\n  \"description\": \"Created by the Project Service collection\",\n  \"priority\": \"MEDIUM\",\n  \"startDate\": \"{{projectStartDate}}\",\n  \"endDate\": \"{{projectEndDate}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/projects",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{ownerAccessToken}}", "type": "string" }]
+            }
+          }
+        },
+        {
+          "name": "List organization projects",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Projects listed', () => pm.response.to.have.status(200));", "pm.test('Created project appears in the page', () => pm.expect(pm.response.json().content.some(project => project.id === pm.collectionVariables.get('projectId'))).to.eql(true));"] } }],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/projects?page=0&size=20",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ownerAccessToken}}", "type": "string" }] }
+          }
+        },
+        {
+          "name": "Get project details",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Project details returned', () => pm.response.to.have.status(200));", "pm.test('Creator is project manager', () => pm.expect(pm.response.json().myProjectRole).to.eql('PROJECT_MANAGER')); "] } }],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/projects/{{projectId}}",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ownerAccessToken}}", "type": "string" }] }
+          }
+        },
+        {
+          "name": "Update project",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Project updated', () => pm.response.to.have.status(200));", "pm.test('Name changed', () => pm.expect(pm.response.json().name).to.eql('Postman Project Updated')); "] } }],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Postman Project Updated\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/v1/projects/{{projectId}}",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ownerAccessToken}}", "type": "string" }] }
+          }
+        },
+        {
+          "name": "Add project member",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Member added', () => pm.response.to.have.status(200));", "pm.test('Member role returned', () => pm.expect(pm.response.json().role).to.eql('MEMBER')); "] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"userId\": \"{{memberUserId}}\",\n  \"role\": \"MEMBER\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/v1/projects/{{projectId}}/members",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ownerAccessToken}}", "type": "string" }] }
+          }
+        },
+        {
+          "name": "Archive project",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Project archived', () => pm.response.to.have.status(200));", "pm.test('Archived status returned', () => pm.expect(pm.response.json().status).to.eql('ARCHIVED')); "] } }],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/projects/{{projectId}}/archive",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ownerAccessToken}}", "type": "string" }] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authorization and IDOR checks",
+      "item": [
+        {
+          "name": "Project member cannot edit the project (expect 403)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Member cannot edit project', () => pm.response.to.have.status(403));"] } }],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Should be rejected\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/v1/projects/{{projectId}}",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{memberAccessToken}}", "type": "string" }] }
+          }
+        },
+        {
+          "name": "Project member cannot archive the project (expect 403)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Member cannot archive project', () => pm.response.to.have.status(403));"] } }],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/projects/{{projectId}}/archive",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{memberAccessToken}}", "type": "string" }] }
+          }
+        },
+        {
+          "name": "Other organization user cannot view the project (expect 403)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Cross-organization access denied', () => pm.response.to.have.status(403));"] } }],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/projects/{{projectId}}",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{otherOrgAccessToken}}", "type": "string" }] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Internal service lookups",
+      "item": [
+        {
+          "name": "Get project access roles",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "X-Internal-Token", "value": "{{internalApiToken}}", "type": "text" }],
+            "url": "{{baseUrl}}/internal/projects/{{projectId}}/access?userId={{memberUserId}}"
+          }
+        },
+        {
+          "name": "Get project member role",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "X-Internal-Token", "value": "{{internalApiToken}}", "type": "text" }],
+            "url": "{{baseUrl}}/internal/projects/{{projectId}}/members/{{memberUserId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Other organization project (optional setup)",
+      "item": [
+        {
+          "name": "List other organization projects",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/organizations/{{otherOrganizationId}}/projects?page=0&size=20",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{otherOrgAccessToken}}", "type": "string" }] }
+          }
+        }
+      ]
+    }
+  ]
+}
