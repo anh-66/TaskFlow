@@ -12,8 +12,9 @@ import java.util.UUID;
 
 /**
  * Nghiep vu quan ly task (MVP: tao, lay theo id).
- * Chong IDOR: kiem tra task ton tai va user co phai thanh vien hop luoc khong
- * (duoc bo sung chi tiet khi organization-service va project-service da hoan chinh).
+ * Chong IDOR: kiem tra task ton tai va user co phai thanh vien hop le cua
+ * organization/chuan nhan project (duoc bo sung chi tiet khi organization-service
+ * va project-service da hoan chinh).
  */
 @Service
 public class TaskService {
@@ -37,7 +38,7 @@ public class TaskService {
 
     @Transactional
     public TaskResponse createTask(TaskRequest request, UUID userId) {
-        Task task = taskMapper.toEntity(request, userId.toString());
+        Task task = taskMapper.toEntity(request);
         Task saved = taskRepository.save(task);
         return taskMapper.toResponse(saved);
     }

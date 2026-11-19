@@ -1,20 +1,29 @@
 package com.taskflow.task.entity;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 /**
  * Entity Task. Khóa chính là UUID (luu varchar CHAR(36)).
- * Chi luu id cua cac doi tuong khac (organization_id, project_id, assignee_id, created_by),
+ * Chi luu id cua cac doi tuong khac (project_id, created_by),
  * KHONG tao Foreign Key khoang database.
+ * @Version duoc su dung cho optimistic locking (ho tro phan tram thao tac cung luc).
  */
 @Entity
 @Table(name = "tasks")
@@ -24,27 +33,31 @@ public class Task {
     @Column(name = "id", length = 36)
     private String id;
 
-    @Column(name = "organization_id", length = 36, nullable = false)
-    private String organizationId;
-
     @Column(name = "project_id", length = 36, nullable = false)
     private String projectId;
 
-    @Column(name = "title", length = 200, nullable = false)
+    @Column(name = "title", length = 255, nullable = false)
     private String title;
 
     @Column(name = "description", columnDefinition = "TEXT")
     private String description;
 
-    @Column(name = "status", length = 20, nullable = false)
     @Enumerated(EnumType.STRING)
+    @Column(name = "status", length = 20, nullable = false)
     private TaskStatus status;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "priority", length = 20, nullable = false)
-    private String priority;
+    private TaskPriority priority;
 
-    @Column(name = "assignee_id", length = 36)
-    private String assigneeId;
+    @Column(name = "start_date")
+    private LocalDate startDate;
+
+    @Column(name = "due_date")
+    private LocalDate dueDate;
+
+    @Column(name = "position", nullable = false)
+    private Double position;
 
     @Column(name = "created_by", length = 36, nullable = false)
     private String createdBy;
@@ -55,19 +68,29 @@ public class Task {
     @Column(name = "updated_at")
     private Instant updatedAt;
 
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
+
+    @OneToMany(mappedBy = "task", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @OrderBy("assignedAt ASC")
+    private List<TaskAssignee> assignees = new ArrayList<>();
+
     protected Task() {
     }
 
-    public Task(String id, String organizationId, String projectId, String title,
-                String description, TaskStatus status, String priority, String assigneeId, String createdBy) {
+    public Task(String id, String projectId, String title, String description,
+                TaskStatus status, TaskPriority priority, LocalDate startDate, LocalDate dueDate,
+                Double position, String createdBy) {
         this.id = id;
-        this.organizationId = organizationId;
         this.projectId = projectId;
         this.title = title;
         this.description = description;
         this.status = status != null ? status : TaskStatus.TODO;
-        this.priority = priority != null ? priority : "MEDIUM";
-        this.assigneeId = assigneeId;
+        this.priority = priority != null ? priority : TaskPriority.MEDIUM;
+        this.startDate = startDate;
+        this.dueDate = dueDate;
+        this.position = position != null ? position : 0.0;
         this.createdBy = createdBy;
     }
 
@@ -79,6 +102,9 @@ public class Task {
         }
         if (updatedAt == null) {
             updatedAt = now;
+        }
+        if (version == null) {
+            version = 0L;
         }
         if (id == null || id.isBlank()) {
             id = UUID.randomUUID().toString();
@@ -96,14 +122,6 @@ public class Task {
 
     public void setId(String id) {
         this.id = id;
-    }
-
-    public String getOrganizationId() {
-        return organizationId;
-    }
-
-    public void setOrganizationId(String organizationId) {
-        this.organizationId = organizationId;
     }
 
     public String getProjectId() {
@@ -138,20 +156,36 @@ public class Task {
         this.status = status;
     }
 
-    public String getPriority() {
+    public TaskPriority getPriority() {
         return priority;
     }
 
-    public void setPriority(String priority) {
+    public void setPriority(TaskPriority priority) {
         this.priority = priority;
     }
 
-    public String getAssigneeId() {
-        return assigneeId;
+    public LocalDate getStartDate() {
+        return startDate;
     }
 
-    public void setAssigneeId(String assigneeId) {
-        this.assigneeId = assigneeId;
+    public void setStartDate(LocalDate startDate) {
+        this.startDate = startDate;
+    }
+
+    public LocalDate getDueDate() {
+        return dueDate;
+    }
+
+    public void setDueDate(LocalDate dueDate) {
+        this.dueDate = dueDate;
+    }
+
+    public Double getPosition() {
+        return position;
+    }
+
+    public void setPosition(Double position) {
+        this.position = position;
     }
 
     public String getCreatedBy() {
@@ -176,5 +210,26 @@ public class Task {
 
     public void setUpdatedAt(Instant updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public Long getVersion() {
+        return version;
+    }
+
+    public void setVersion(Long version) {
+        this.version = version;
+    }
+
+    public List<TaskAssignee> getAssignees() {
+        return assignees;
+    }
+
+    public void setAssignees(List<TaskAssignee> assignees) {
+        this.assignees = assignees;
+    }
+
+    public void addAssignee(TaskAssignee assignee) {
+        this.assignees.add(assignee);
+        assignee.setTask(this);
     }
 }

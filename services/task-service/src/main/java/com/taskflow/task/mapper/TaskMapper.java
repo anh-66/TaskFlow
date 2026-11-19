@@ -19,33 +19,36 @@ public class TaskMapper {
         }
         return new TaskResponse(
                 parseUuid(task.getId()),
-                parseUuid(task.getOrganizationId()),
                 parseUuid(task.getProjectId()),
                 task.getTitle(),
                 task.getDescription(),
                 task.getStatus(),
                 task.getPriority(),
-                parseUuid(task.getAssigneeId()),
+                task.getStartDate(),
+                task.getDueDate(),
+                task.getPosition(),
                 parseUuid(task.getCreatedBy()),
                 task.getCreatedAt(),
-                task.getUpdatedAt()
+                task.getUpdatedAt(),
+                task.getVersion()
         );
     }
 
-    public Task toEntity(TaskRequest request, String createdBy) {
+    public Task toEntity(TaskRequest request) {
         if (request == null) {
             return null;
         }
         return new Task(
                 UUID.randomUUID().toString(),
-                request.organizationId().toString(),
                 request.projectId().toString(),
                 request.title(),
                 request.description(),
                 request.status(),
                 request.priority(),
-                request.assigneeId() != null ? request.assigneeId().toString() : null,
-                createdBy
+                request.startDate(),
+                request.dueDate(),
+                request.position(),
+                request.createdBy()
         );
     }
 

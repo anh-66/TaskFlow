@@ -1,7 +1,9 @@
 package com.taskflow.task.dto;
 
+import com.taskflow.task.entity.TaskPriority;
 import com.taskflow.task.entity.TaskStatus;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 /**
@@ -9,15 +11,17 @@ import java.util.UUID;
  */
 public record TaskResponse(
         UUID id,
-        UUID organizationId,
         UUID projectId,
         String title,
         String description,
         TaskStatus status,
-        String priority,
-        UUID assigneeId,
+        TaskPriority priority,
+        LocalDate startDate,
+        LocalDate dueDate,
+        Double position,
         UUID createdBy,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        Long version
 ) {
 }
