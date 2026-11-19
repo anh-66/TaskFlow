@@ -22,6 +22,7 @@ public record TaskResponse(
         UUID createdBy,
         Instant createdAt,
         Instant updatedAt,
-        Long version
+        Long version,
+        java.util.List<UUID> assigneeIds
 ) {
 }

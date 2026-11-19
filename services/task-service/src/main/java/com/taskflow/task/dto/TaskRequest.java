@@ -32,6 +32,9 @@ public record TaskRequest(
 
         Double position,
 
-        String createdBy
+        String createdBy,
+
+        // MVP: allow at most one assignee; list to keep API flexible
+        java.util.List<UUID> assigneeIds
 ) {
 }

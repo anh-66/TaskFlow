@@ -18,8 +18,10 @@ import java.util.UUID;
  * Truy cap bang tasks va cac bang lien quan (task_assignees) trong task_db.
  * Chi quyet trong task_db (database per service).
  */
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+
 @Repository
-public interface TaskRepository extends JpaRepository<Task, String> {
+public interface TaskRepository extends JpaRepository<Task, String>, JpaSpecificationExecutor<Task> {
 
     Optional<Task> findById(String id);
 
@@ -36,7 +38,7 @@ public interface TaskRepository extends JpaRepository<Task, String> {
           AND (:userId IS NULL OR EXISTS (
               SELECT 1 FROM TaskAssignee a WHERE a.task.id = t.id AND a.userId = :userId
           ))
-        """)
+        ORDER BY t.position ASC, t.createdAt ASC""")
     Page<Task> findByProjectIdWithFilters(
             @Param("projectId") String projectId,
             @Param("status") TaskStatus status,

@@ -45,7 +45,7 @@ public class ProjectFeignConfiguration {
 
     @Bean
     public Decoder projectServiceDecoder(ObjectMapper objectMapper) {
-        return new ProjectServiceDecoder(objectMapper);
+        return new feign.optionals.OptionalDecoder(new ProjectServiceDecoder(objectMapper));
     }
 
     @Bean

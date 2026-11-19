@@ -1,5 +1,6 @@
 package com.taskflow.task.controller;
 
+import com.taskflow.task.dto.TaskAssigneeRequest;
 import com.taskflow.task.dto.TaskRequest;
 import com.taskflow.task.dto.TaskResponse;
 import com.taskflow.task.service.TaskService;
@@ -29,17 +30,34 @@ public class TaskController {
     }
 
     @GetMapping("/ping")
-    @Operation(summary = "Check Task Service API (requires authentication)")
-    @ApiResponse(responseCode = "200", description = "API is reachable")
-    @ApiResponse(responseCode = "401", description = "Missing or invalid token")
+    @Operation(summary = "Check Task Service API")
     public String ping() {
         return "pong";
+    }
+
+    @GetMapping("/api/v1/projects/{projectId}/tasks")
+    @Operation(summary = "List tasks of a project with pagination and filters")
+    @ApiResponse(responseCode = "200", description = "Tasks list")
+    @ApiResponse(responseCode = "401", description = "Missing or invalid token")
+    @ApiResponse(responseCode = "403", description = "Access denied")
+    public org.springframework.data.domain.Page<com.taskflow.task.dto.TaskResponse> getTasksInProject(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable String projectId,
+            @RequestParam(required = false) com.taskflow.task.entity.TaskStatus status,
+            @RequestParam(required = false, name = "assigneeId") java.util.UUID assigneeId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        UUID userId = CurrentUser.userId(jwt);
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(page, size,
+                org.springframework.data.domain.Sort.by("position").ascending().and(org.springframework.data.domain.Sort.by("createdAt").ascending()));
+        return taskService.getTasksInProject(projectId, userId, status, assigneeId, pageable);
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "Get a task by id")
     @ApiResponse(responseCode = "200", description = "Task returned")
     @ApiResponse(responseCode = "401", description = "Missing or invalid token")
+    @ApiResponse(responseCode = "403", description = "Access denied")
     @ApiResponse(responseCode = "404", description = "Task not found")
     public TaskResponse getTask(
             @AuthenticationPrincipal Jwt jwt,
@@ -60,5 +78,19 @@ public class TaskController {
         UUID userId = CurrentUser.userId(jwt);
         TaskResponse created = taskService.createTask(request, userId);
         return ResponseEntity.status(201).body(created);
+    }
+
+    @PutMapping("/{id}/assignees")
+    @Operation(summary = "Replace assignees of a task (MVP: at most 1 assignee)")
+    @ApiResponse(responseCode = "200", description = "Assignees updated")
+    @ApiResponse(responseCode = "401", description = "Missing or invalid token")
+    @ApiResponse(responseCode = "403", description = "Access denied")
+    @ApiResponse(responseCode = "422", description = "Validation error – too many assignees or non-active member")
+    public TaskResponse replaceAssignees(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable String id,
+            @Valid @RequestBody TaskAssigneeRequest request) {
+        UUID userId = CurrentUser.userId(jwt);
+        return taskService.replaceAssignees(id, request, userId);
     }
 }

@@ -24,7 +24,8 @@ import java.util.UUID;
 @FeignClient(
         name = "project-service",
         url = "${project-service.url}",
-        configuration = ProjectFeignConfiguration.class
+        configuration = ProjectFeignConfiguration.class,
+        dismiss404 = true
 )
 public interface ProjectClient {
 

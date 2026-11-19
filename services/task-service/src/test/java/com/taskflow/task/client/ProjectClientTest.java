@@ -68,7 +68,7 @@ class ProjectClientTest {
                 PROJECT_ID, UUID.randomUUID(), "ACTIVE", "ORGANIZATION_OWNER", "PROJECT_MANAGER"
         );
 
-        wireMockServer.stubFor(get(urlEqualTo("/internal/projects/" + PROJECT_ID + "/access"))
+        wireMockServer.stubFor(get(urlPathEqualTo("/internal/projects/" + PROJECT_ID + "/access"))
                 .withQueryParam("userId", equalTo(USER_ID.toString()))
                 .withHeader("X-Internal-Token", equalTo("test-internal-token"))
                 .willReturn(aResponse()
@@ -89,7 +89,7 @@ class ProjectClientTest {
     @Test
     @DisplayName("getAccess 404 -> Optional.empty")
     void getAccess_whenProjectNotFound_returnsEmpty() {
-        wireMockServer.stubFor(get(urlEqualTo("/internal/projects/" + PROJECT_ID + "/access"))
+        wireMockServer.stubFor(get(urlPathEqualTo("/internal/projects/" + PROJECT_ID + "/access"))
                 .withQueryParam("userId", equalTo(USER_ID.toString()))
                 .willReturn(aResponse().withStatus(404)));
 
@@ -101,7 +101,7 @@ class ProjectClientTest {
     @Test
     @DisplayName("getAccess Project Service tra ve 503 -> ServiceUnavailableException")
     void getAccess_whenServiceReturns503_throwsServiceUnavailable() {
-        wireMockServer.stubFor(get(urlEqualTo("/internal/projects/" + PROJECT_ID + "/access"))
+        wireMockServer.stubFor(get(urlPathEqualTo("/internal/projects/" + PROJECT_ID + "/access"))
                 .withQueryParam("userId", equalTo(USER_ID.toString()))
                 .willReturn(aResponse().withStatus(503)));
 
