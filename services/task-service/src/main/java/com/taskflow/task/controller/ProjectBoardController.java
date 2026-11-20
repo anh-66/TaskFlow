@@ -34,6 +34,7 @@ public class ProjectBoardController {
     @ApiResponse(responseCode = "401", description = "Missing or invalid token")
     @ApiResponse(responseCode = "403", description = "Access denied")
     @ApiResponse(responseCode = "404", description = "Project not found")
+    @ApiResponse(responseCode = "503", description = "Project Service unavailable")
     public BoardResponse getBoard(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable String projectId) {

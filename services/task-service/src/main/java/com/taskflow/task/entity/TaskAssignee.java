@@ -20,14 +20,14 @@ import java.util.UUID;
 public class TaskAssignee {
 
     @Id
-    @Column(name = "id", length = 36)
+    @Column(name = "id", length = 36, columnDefinition = "CHAR(36)")
     private String id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "task_id", nullable = false)
+    @JoinColumn(name = "task_id", nullable = false, columnDefinition = "CHAR(36)")
     private Task task;
 
-    @Column(name = "user_id", length = 36, nullable = false)
+    @Column(name = "user_id", length = 36, nullable = false, columnDefinition = "CHAR(36)")
     private String userId;
 
     @Column(name = "assigned_at")

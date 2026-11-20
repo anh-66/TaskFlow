@@ -15,10 +15,10 @@ import java.util.UUID;
 public class WorkflowColumn {
 
     @Id
-    @Column(name = "id", length = 36)
+    @Column(name = "id", length = 36, columnDefinition = "CHAR(36)")
     private String id;
 
-    @Column(name = "project_id", length = 36)
+    @Column(name = "project_id", length = 36, columnDefinition = "CHAR(36)")
     private String projectId;
 
     @Column(name = "code", length = 20, nullable = false)

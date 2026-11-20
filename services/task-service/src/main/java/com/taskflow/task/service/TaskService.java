@@ -1,6 +1,7 @@
 package com.taskflow.task.service;
 
 import com.taskflow.task.client.ProjectClient;
+import com.taskflow.common.exception.ServiceUnavailableException;
 import com.taskflow.task.dto.BoardColumnResponse;
 import com.taskflow.task.dto.BoardResponse;
 import com.taskflow.task.dto.BoardTaskResponse;
@@ -110,6 +111,95 @@ public class TaskService {
         taskRepository.delete(task);
     }
 
+    // ─── Task 4.13: Keo tha task (PATCH /api/v1/tasks/{id}/move) ─────────────
+
+    /**
+     * Di chuyen va sap xep task tren Kanban board (keo tha).
+     * Cap nhat status moi va tinh toan lai position dua tren beforeTaskId va afterTaskId.
+     */
+    @Transactional
+    public TaskResponse moveTask(String taskId, UUID userId, com.taskflow.task.dto.TaskMoveRequest request) {
+        // 1. Kiem tra ton tai task va lay thong tin (tang bao IDOR)
+        ProjectAccess access = taskAccessService.requireTaskAccess(taskId, userId);
+
+        // 2. Kiem tra project da duoc archived chua (422)
+        if ("ARCHIVED".equals(access.projectStatus())) {
+            throw new TaskBusinessException("Project is archived", HttpStatus.UNPROCESSABLE_ENTITY);
+        }
+
+        // 3. Lay task tu repository
+        Task task = taskRepository.findById(taskId)
+                .orElseThrow(() -> new ResourceNotFoundException("Task not found: " + taskId));
+
+        // 4. Kiem tra version (optimistic locking - 409)
+        if (!request.getVersion().equals(task.getVersion())) {
+            throw new TaskBusinessException("Version conflict: task has been modified by someone else", HttpStatus.CONFLICT);
+        }
+
+        // 5. Xac dinh quyen
+        String orgRole = access.orgRole();
+        String projectRole = access.projectRole();
+        UUID taskAssigneeId = task.getAssignees().stream()
+                .findFirst()
+                .map(TaskAssignee::getUserId)
+                .map(UUID::fromString)
+                .orElse(null);
+
+        boolean isOrgOwner = "ORGANIZATION_OWNER".equals(orgRole);
+        boolean isProjectManager = "PROJECT_MANAGER".equals(projectRole);
+        boolean isAssignee = taskAssigneeId != null && taskAssigneeId.equals(userId);
+        boolean isManage = isOrgOwner || isProjectManager;
+
+        if (!isManage && !isAssignee) {
+            throw new AccessDeniedException("Only assignee or project manager/owner can move task");
+        }
+
+        if (isAssignee && !isManage) {
+            if (task.getStatus() == TaskStatus.REVIEW && request.getStatus() == TaskStatus.DONE) {
+                throw new TaskBusinessException("Assignee cannot move task from REVIEW to DONE", HttpStatus.FORBIDDEN);
+            }
+        }
+
+        // 6. Tinh toan position moi
+        double newPosition;
+        if (request.getBeforeTaskId() != null && request.getAfterTaskId() != null) {
+            Task before = taskRepository.findById(request.getBeforeTaskId()).orElse(null);
+            Task after = taskRepository.findById(request.getAfterTaskId()).orElse(null);
+            if (before != null && after != null) {
+                newPosition = (before.getPosition() + after.getPosition()) / 2.0;
+            } else if (before != null) {
+                newPosition = before.getPosition() + 1.0;
+            } else if (after != null) {
+                newPosition = after.getPosition() / 2.0;
+            } else {
+                newPosition = 1.0;
+            }
+        } else if (request.getBeforeTaskId() != null) {
+            newPosition = taskRepository.findById(request.getBeforeTaskId())
+                    .map(t -> t.getPosition() + 1.0)
+                    .orElse(1.0);
+        } else if (request.getAfterTaskId() != null) {
+            newPosition = taskRepository.findById(request.getAfterTaskId())
+                    .map(t -> t.getPosition() / 2.0)
+                    .orElse(0.0);
+        } else {
+            // Khong co before/after: dat o cuoi cot moi
+            double maxPos = taskRepository.findByProjectIdAndStatusOrderByPositionAsc(task.getProjectId(), request.getStatus())
+                    .stream()
+                    .filter(t -> !t.getId().equals(taskId))
+                    .mapToDouble(Task::getPosition)
+                    .max()
+                    .orElse(0.0);
+            newPosition = maxPos + 1.0;
+        }
+
+        task.setStatus(request.getStatus());
+        task.setPosition(newPosition);
+        task.setVersion(task.getVersion() + 1);
+        Task saved = taskRepository.save(task);
+        return taskMapper.toResponse(saved);
+    }
+
     // ─── Task 4.11: Thay the danh sach assignee ───────────────────────────────
 
     /**
@@ -143,7 +233,12 @@ public class TaskService {
         // 5. Xac thuc tung assignee la thanh vien ACTIVE cua project
         UUID projectId = UUID.fromString(task.getProjectId());
         for (UUID assigneeId : assigneeIds) {
-            boolean isMember = projectClient.getMember(projectId, assigneeId).isPresent();
+            boolean isMember;
+            try {
+                isMember = projectClient.getMember(projectId, assigneeId).isPresent();
+            } catch (feign.RetryableException exception) {
+                throw new ServiceUnavailableException("Project service is unavailable", exception);
+            }
             if (!isMember) {
                 throw new TaskBusinessException(
                         "Assignee " + assigneeId + " is not an active member of the project",

@@ -16,8 +16,9 @@ public class OpenApiConfiguration {
                 .info(new Info()
                         .title("TaskFlow Task Service API")
                         .version("v1")
-                        .description("Task management API. Public endpoints use bearer JWT; service-to-service "
-                                + "endpoints under /internal use X-Internal-Token and are not Gateway routes."))
+                        .description("Task management API. Public endpoints use bearer JWT. Internal endpoints "
+                                + "under /internal require X-Internal-Token and are available only through direct "
+                                + "service-to-service calls; they must not be exposed by the API Gateway."))
                 .components(new Components()
                         .addSecuritySchemes("bearerAuth", new SecurityScheme()
                                 .type(SecurityScheme.Type.HTTP)

@@ -3,6 +3,7 @@ package com.taskflow.task.dto;
 import com.taskflow.task.entity.TaskPriority;
 import com.taskflow.task.entity.TaskStatus;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -11,8 +12,7 @@ import java.util.UUID;
  * DTO yeu cau tao cap nhat task. Khong tra Entity ra API.
  */
 public record TaskRequest(
-        @NotBlank(message = "project_id is required")
-        @Size(max = 36, message = "project_id must be at most 36 characters")
+        @NotNull(message = "project_id is required")
         UUID projectId,
 
         @NotBlank(message = "title is required")

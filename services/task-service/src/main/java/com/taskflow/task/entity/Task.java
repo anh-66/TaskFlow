@@ -30,10 +30,10 @@ import java.util.UUID;
 public class Task {
 
     @Id
-    @Column(name = "id", length = 36)
+    @Column(name = "id", length = 36, columnDefinition = "CHAR(36)")
     private String id;
 
-    @Column(name = "project_id", length = 36, nullable = false)
+    @Column(name = "project_id", length = 36, nullable = false, columnDefinition = "CHAR(36)")
     private String projectId;
 
     @Column(name = "title", length = 255, nullable = false)
@@ -59,7 +59,7 @@ public class Task {
     @Column(name = "position", nullable = false)
     private Double position;
 
-    @Column(name = "created_by", length = 36, nullable = false)
+    @Column(name = "created_by", length = 36, nullable = false, columnDefinition = "CHAR(36)")
     private String createdBy;
 
     @Column(name = "created_at")

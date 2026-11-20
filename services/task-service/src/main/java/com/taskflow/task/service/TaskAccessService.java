@@ -6,6 +6,7 @@ import com.taskflow.task.entity.Task;
 import com.taskflow.task.exception.AccessDeniedException;
 import com.taskflow.task.exception.ResourceNotFoundException;
 import com.taskflow.task.client.ProjectClient;
+import com.taskflow.common.exception.ServiceUnavailableException;
 import com.taskflow.task.repository.TaskRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,9 +45,14 @@ public class TaskAccessService {
      */
     @Transactional(readOnly = true)
     public ProjectAccess requireProjectAccess(String projectId, UUID userId) {
-        ProjectAccessResponse response = projectClient.getAccess(UUID.fromString(projectId), userId)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Project not found: " + projectId));
+        ProjectAccessResponse response;
+        try {
+            response = projectClient.getAccess(UUID.fromString(projectId), userId)
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "Project not found: " + projectId));
+        } catch (feign.RetryableException exception) {
+            throw new ServiceUnavailableException("Project service is unavailable", exception);
+        }
 
         String orgRole = response.orgRole();
         String projectRole = response.projectRole();
