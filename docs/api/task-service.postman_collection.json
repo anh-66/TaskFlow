@@ -1,0 +1,261 @@
+{
+  "info": {
+    "_postman_id": "a91f5b42-6e21-4d37-8851-bc294df78214",
+    "name": "TaskFlow Task Service",
+    "description": "Task lifecycle, assignments, status transitions, Kanban drag-and-drop, and board APIs. Set baseUrl, access tokens, projectId, and memberUserId in collection variables before running. API errors use {timestamp, status, error, message, path}. The Internal ping is for direct service-to-service access with X-Internal-Token; /internal/** must not be routed through the API Gateway.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8084" },
+    { "key": "managerAccessToken", "value": "" },
+    { "key": "memberAccessToken", "value": "" },
+    { "key": "otherProjectAccessToken", "value": "" },
+    { "key": "internalApiToken", "value": "" },
+    { "key": "projectId", "value": "" },
+    { "key": "memberUserId", "value": "" },
+    { "key": "taskId", "value": "" },
+    { "key": "taskVersion", "value": "0" },
+    { "key": "taskStartDate", "value": "" },
+    { "key": "taskDueDate", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Task lifecycle",
+      "item": [
+        {
+          "name": "Create task",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const now = new Date();",
+                  "const due = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);",
+                  "pm.collectionVariables.set('taskStartDate', now.toISOString().slice(0, 10));",
+                  "pm.collectionVariables.set('taskDueDate', due.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Task created', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('taskId', json.id);",
+                  "pm.collectionVariables.set('taskVersion', json.version);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"projectId\": \"{{projectId}}\",\n  \"title\": \"Implement Authentication Middleware\",\n  \"description\": \"Verify JWT and check user permissions\",\n  \"status\": \"TODO\",\n  \"priority\": \"HIGH\",\n  \"startDate\": \"{{taskStartDate}}\",\n  \"dueDate\": \"{{taskDueDate}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/tasks",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{managerAccessToken}}", "type": "string" }]
+            }
+          }
+        },
+        {
+          "name": "Get task details",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Task returned', () => pm.response.to.have.status(200));",
+                  "pm.test('Title matches', () => pm.expect(pm.response.json().title).to.eql('Implement Authentication Middleware'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{managerAccessToken}}", "type": "string" }]
+            }
+          }
+        },
+        {
+          "name": "Assign task",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Assignees updated', () => pm.response.to.have.status(200));",
+                  "pm.test('Contains assigned member', () => pm.expect(pm.response.json().assigneeIds).to.include(pm.collectionVariables.get('memberUserId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assigneeIds\": [\"{{memberUserId}}\"]\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}/assignees",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{managerAccessToken}}", "type": "string" }]
+            }
+          }
+        },
+        {
+          "name": "Update task status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status updated', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Status is IN_PROGRESS', () => pm.expect(json.status).to.eql('IN_PROGRESS'));",
+                  "pm.collectionVariables.set('taskVersion', json.version);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_PROGRESS\",\n  \"version\": {{taskVersion}}\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}/status",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{managerAccessToken}}", "type": "string" }]
+            }
+          }
+        },
+        {
+          "name": "Move task (Kanban drag and drop)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Task moved', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Status is REVIEW', () => pm.expect(json.status).to.eql('REVIEW'));",
+                  "pm.collectionVariables.set('taskVersion', json.version);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"REVIEW\",\n  \"beforeTaskId\": null,\n  \"afterTaskId\": null,\n  \"version\": {{taskVersion}}\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}/move",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{managerAccessToken}}", "type": "string" }]
+            }
+          }
+        },
+        {
+          "name": "Get project board",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Board returned', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has 4 columns', () => pm.expect(json.columns.length).to.eql(4));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/projects/{{projectId}}/board",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{managerAccessToken}}", "type": "string" }]
+            }
+          }
+        },
+        {
+          "name": "Delete task",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Task deleted', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{managerAccessToken}}", "type": "string" }]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Internal",
+      "item": [
+        {
+          "name": "Internal ping",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Internal ping returns 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Internal-Token",
+                "value": "{{internalApiToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/internal/tasks/ping"
+          }
+        }
+      ]
+    }
+  ]
+}
