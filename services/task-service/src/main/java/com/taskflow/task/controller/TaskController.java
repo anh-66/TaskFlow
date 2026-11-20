@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import com.taskflow.task.dto.TaskStatusRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -92,5 +93,21 @@ public class TaskController {
             @Valid @RequestBody TaskAssigneeRequest request) {
         UUID userId = CurrentUser.userId(jwt);
         return taskService.replaceAssignees(id, request, userId);
+    }
+
+    @PatchMapping("/{id}/status")
+    @Operation(summary = "Update task status")
+    @ApiResponse(responseCode = "200", description = "Status updated")
+    @ApiResponse(responseCode = "400", description = "Invalid status")
+    @ApiResponse(responseCode = "401", description = "Missing or invalid token")
+    @ApiResponse(responseCode = "403", description = "Access denied")
+    @ApiResponse(responseCode = "409", description = "Version conflict")
+    @ApiResponse(responseCode = "422", description = "Project archived")
+    public TaskResponse updateTaskStatus(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable String id,
+            @Valid @RequestBody TaskStatusRequest request) {
+        UUID userId = CurrentUser.userId(jwt);
+        return taskService.updateTaskStatus(id, userId, request.status(), request.version());
     }
 }

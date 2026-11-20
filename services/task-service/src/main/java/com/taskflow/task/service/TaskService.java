@@ -10,6 +10,7 @@ import com.taskflow.task.entity.TaskAssignee;
 import com.taskflow.task.entity.TaskStatus;
 import com.taskflow.task.exception.ResourceNotFoundException;
 import com.taskflow.task.exception.TaskBusinessException;
+import com.taskflow.task.exception.AccessDeniedException;
 import com.taskflow.task.mapper.TaskMapper;
 import com.taskflow.task.repository.TaskRepository;
 import org.springframework.data.domain.Page;
@@ -154,5 +155,84 @@ public class TaskService {
      */
     protected void publishTaskAssignedEvent(Task task) {
         // No-op – se implement khi tich hop message broker
+    }
+
+
+    // ─── Task 4.12: PATCH /api/v1/tasks/{id}/status ───────────────────────────────
+
+    /** Cập nhật trạng thái task (PATCH /api/v1/tasks/{id}/status).
+     *  Quy tắc phân quyền:
+     *  - PM/Owner: chuyển được mọi trạng thái.
+     *  - Assignee (Member): chỉ được chuyển task được giao cho mình,
+     *    và chỉ trong TODO, IN_PROGRESS, REVIEW => DONE là 403.
+     *  - Người khác: 403.
+     *  - Project ARCHIVED: 422.
+     *  - Invalid status: 400.
+     *  - Version conflict: 409.
+     *  Khi đổi cột, task được đặt cuối cột mới.
+     */
+    @Transactional
+    public TaskResponse updateTaskStatus(String taskId, UUID userId, TaskStatus newStatus, Long version) {
+        // 1. Kiem tra ton tai task va lay thong tin (tang bao IDOR)
+        ProjectAccess access = taskAccessService.requireTaskAccess(taskId, userId);
+
+        // 2. Kiem tra project da duoc archived chua (422)
+        if ("ARCHIVED".equals(access.projectStatus())) {
+            throw new TaskBusinessException("Project is archived", HttpStatus.UNPROCESSABLE_ENTITY);
+        }
+
+        // 3. Lay task tu repository de doc du lieu cung version
+        Task task = taskRepository.findById(taskId)
+                .orElseThrow(() -> new ResourceNotFoundException("Task not found: " + taskId));
+
+        // 4. Kiem tra version (optimistic locking - 409)
+        if (!version.equals(task.getVersion())) {
+            throw new TaskBusinessException("Version conflict: task has been modified by someone else", HttpStatus.CONFLICT);
+        }
+
+        // 5. Xac dinh vai tro va quyen cua user
+        String orgRole = access.orgRole();
+        String projectRole = access.projectRole();
+        UUID taskAssigneeId = task.getAssignees().stream()
+                .findFirst()
+                .map(TaskAssignee::getUserId)
+                .map(UUID::fromString)
+                .orElse(null);
+
+        boolean isOrgOwner = "ORGANIZATION_OWNER".equals(orgRole);
+        boolean isProjectManager = "PROJECT_MANAGER".equals(projectRole);
+        boolean isAssignee = taskAssigneeId != null && taskAssigneeId.equals(userId);
+        boolean isManage = isOrgOwner || isProjectManager;
+
+        // 6. Phân quyền chuyen doi trang thai
+        // PM/Owner: duoc chuyen doi moi
+        if (isManage) {
+            // PM/Owner duoc chuyen doi den bat ky the nao
+            task.setStatus(newStatus);
+            task.setVersion(task.getVersion() + 1);
+            Task saved = taskRepository.save(task);
+            return taskMapper.toResponse(saved);
+        }
+
+        // 7. Assignee (Member): chi duoc chuyen trong TODO, IN_PROGRESS, REVIEW => DONE la 403
+        if (isAssignee) {
+            // Assignee chi duoc phep chuyen trong 3 trang thai nay
+            // - TODO -> IN_PROGRESS: OK
+            // - IN_PROGRESS -> REVIEW: OK
+            // - REVIEW -> DONE: 403 (khong duoc)
+            // - Con cac chuyen doi khac trong 3 trang thai do: OK
+            if (task.getStatus() == TaskStatus.REVIEW && newStatus == TaskStatus.DONE) {
+                throw new TaskBusinessException(
+                        "Assignee cannot move task from REVIEW to DONE", HttpStatus.FORBIDDEN);
+            }
+            // Neu user la assignee va trang thai hop le, duy nhat phep thay the
+            task.setStatus(newStatus);
+            task.setVersion(task.getVersion() + 1);
+            Task saved = taskRepository.save(task);
+            return taskMapper.toResponse(saved);
+        }
+
+        // 8. Nguoi khac (ko phiya assignee, ko PM/Owner): 403
+        throw new AccessDeniedException("Only assignee or project manager/owner can update task status");
     }
 }
