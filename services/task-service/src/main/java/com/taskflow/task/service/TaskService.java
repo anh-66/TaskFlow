@@ -1,6 +1,9 @@
 package com.taskflow.task.service;
 
 import com.taskflow.task.client.ProjectClient;
+import com.taskflow.task.dto.BoardColumnResponse;
+import com.taskflow.task.dto.BoardResponse;
+import com.taskflow.task.dto.BoardTaskResponse;
 import com.taskflow.task.dto.ProjectAccess;
 import com.taskflow.task.dto.TaskAssigneeRequest;
 import com.taskflow.task.dto.TaskRequest;
@@ -8,19 +11,24 @@ import com.taskflow.task.dto.TaskResponse;
 import com.taskflow.task.entity.Task;
 import com.taskflow.task.entity.TaskAssignee;
 import com.taskflow.task.entity.TaskStatus;
+import com.taskflow.task.entity.WorkflowColumn;
 import com.taskflow.task.exception.ResourceNotFoundException;
 import com.taskflow.task.exception.TaskBusinessException;
 import com.taskflow.task.exception.AccessDeniedException;
 import com.taskflow.task.mapper.TaskMapper;
 import com.taskflow.task.repository.TaskRepository;
+import com.taskflow.task.repository.WorkflowColumnRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Nghiep vu quan ly task.
@@ -29,19 +37,27 @@ import java.util.UUID;
 @Service
 public class TaskService {
 
+    private static final int MAX_TASKS_PER_COLUMN = 200;
+
     private final TaskRepository taskRepository;
     private final TaskMapper taskMapper;
     private final TaskAccessService taskAccessService;
     private final ProjectClient projectClient;
+    private final WorkflowColumnService workflowColumnService;
+    private final WorkflowColumnRepository workflowColumnRepository;
 
     public TaskService(TaskRepository taskRepository,
                        TaskMapper taskMapper,
                        TaskAccessService taskAccessService,
-                       ProjectClient projectClient) {
+                       ProjectClient projectClient,
+                       WorkflowColumnService workflowColumnService,
+                       WorkflowColumnRepository workflowColumnRepository) {
         this.taskRepository = taskRepository;
         this.taskMapper = taskMapper;
         this.taskAccessService = taskAccessService;
         this.projectClient = projectClient;
+        this.workflowColumnService = workflowColumnService;
+        this.workflowColumnRepository = workflowColumnRepository;
     }
 
     // ─── Task 4.6: Tao task moi ───────────────────────────────────────────────
@@ -234,5 +250,64 @@ public class TaskService {
 
         // 8. Nguoi khac (ko phiya assignee, ko PM/Owner): 403
         throw new AccessDeniedException("Only assignee or project manager/owner can update task status");
+    }
+
+    // ─── Task 4.14: GET /api/v1/projects/{projectId}/board ────────────────────────
+
+    /**
+     * Lay Kanban board cua mot project.
+     * Quy tac:
+     * - Quyen requireProjectAccess: kiem tra user co phai thanh vien cua project khong (chong IDOR, tra 403 neu ngoai project).
+     * - Goi ensureDefaultColumns de dam bao luon du 4 cot mac dinh (ke ca khi project chua co task).
+     * - Chi dung so query co dinh (khong N+1): lay danh sach cot + 1 query lay task kem assignees (LEFT JOIN FETCH).
+     * - Gioi han toi da 200 task moi cot kem co truncated.
+     *
+     * @param projectId id cua project
+     * @param userId    id cua user goi API
+     * @return BoardResponse gom cac cot va danh sach task
+     */
+    @Transactional
+    public BoardResponse getProjectBoard(String projectId, UUID userId) {
+        // 1. Kiem tra quyen truy cap project (IDOR protection: 403 neu ngoai project, 404 neu khong ton tai)
+        taskAccessService.requireProjectAccess(projectId, userId);
+
+        // 2. Dam bao co du 4 cot mac dinh (TODO, IN_PROGRESS, REVIEW, DONE)
+        workflowColumnService.ensureDefaultColumns(projectId);
+        List<WorkflowColumn> columns = workflowColumnRepository.findByProjectIdOrderByPositionAsc(projectId);
+
+        // 3. Lay tat ca task kem assignees trong 1 query co dinh duy nhat de tranh N+1
+        List<Task> tasks = taskRepository.findByProjectIdWithAssigneesOrderByPositionAsc(projectId);
+
+        // 4. Gom nhom task theo status (tuong ung code cua column)
+        Map<String, List<Task>> tasksByStatus = tasks.stream()
+                .collect(Collectors.groupingBy(
+                        t -> t.getStatus() != null ? t.getStatus().name() : "",
+                        Collectors.toList()
+                ));
+
+        // 5. Build danh sach column kem task da gioi han va co truncated
+        List<BoardColumnResponse> columnResponses = new ArrayList<>();
+        for (WorkflowColumn column : columns) {
+            List<Task> columnTasks = tasksByStatus.getOrDefault(column.getCode(), List.of());
+            boolean truncated = columnTasks.size() > MAX_TASKS_PER_COLUMN;
+            List<Task> limitedTasks = truncated
+                    ? columnTasks.subList(0, MAX_TASKS_PER_COLUMN)
+                    : columnTasks;
+
+            List<BoardTaskResponse> taskResponses = limitedTasks.stream()
+                    .map(taskMapper::toBoardTaskResponse)
+                    .toList();
+
+            columnResponses.add(new BoardColumnResponse(
+                    column.getCode(),
+                    column.getName(),
+                    column.getPosition(),
+                    column.getIsDone(),
+                    truncated,
+                    taskResponses
+            ));
+        }
+
+        return new BoardResponse(columnResponses);
     }
 }

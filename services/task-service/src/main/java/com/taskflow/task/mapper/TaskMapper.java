@@ -38,6 +38,25 @@ public class TaskMapper {
         );
     }
 
+    public com.taskflow.task.dto.BoardTaskResponse toBoardTaskResponse(Task task) {
+        if (task == null) {
+            return null;
+        }
+        return new com.taskflow.task.dto.BoardTaskResponse(
+                parseUuid(task.getId()),
+                task.getTitle(),
+                task.getPriority(),
+                task.getDueDate(),
+                task.getAssignees() != null
+                        ? task.getAssignees().stream()
+                                .map(com.taskflow.task.entity.TaskAssignee::getUserId)
+                                .map(UUID::fromString)
+                                .toList()
+                        : java.util.List.of(),
+                task.getVersion()
+        );
+    }
+
     public Task toEntity(TaskRequest request) {
         if (request == null) {
             return null;

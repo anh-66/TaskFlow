@@ -60,6 +60,16 @@ public interface TaskRepository extends JpaRepository<Task, String>, JpaSpecific
     Optional<Double> findMaxPositionByProjectId(@Param("projectId") String projectId);
 
     /**
+     * Lay tat ca task cua mot project kem assignees (tranh N+1) sap xep tang dan theo position.
+     */
+    @Query("""
+        SELECT DISTINCT t FROM Task t
+        LEFT JOIN FETCH t.assignees
+        WHERE t.projectId = :projectId
+        ORDER BY t.position ASC, t.createdAt ASC""")
+    List<Task> findByProjectIdWithAssigneesOrderByPositionAsc(@Param("projectId") String projectId);
+
+    /**
      * Tim danh sach assignee cua mot task (dung de tranh N+1 khi lay theo lot nhieu task).
      */
     @Query("SELECT a FROM TaskAssignee a WHERE a.task.id = :taskId ORDER BY a.assignedAt ASC")

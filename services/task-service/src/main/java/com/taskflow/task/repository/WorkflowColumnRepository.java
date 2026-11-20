@@ -20,4 +20,6 @@ public interface WorkflowColumnRepository extends JpaRepository<WorkflowColumn, 
     long countByProjectId(String projectId);
 
     List<WorkflowColumn> findByProjectId(String projectId);
+
+    List<WorkflowColumn> findByProjectIdOrderByPositionAsc(String projectId);
 }
