@@ -1,0 +1,21 @@
+# Build outputs
+target/
+
+# Dependencies
+node_modules/
+
+# VCS
+.git/
+
+# Environment / secrets
+.env
+*.pem
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
