@@ -10,24 +10,54 @@ spring:
       - org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerAutoConfiguration
   cloud:
     gateway:
-      # Routes tới các backend service (gọi bằng tên service Docker Compose, cổng 8080)
-      routes:
-        - id: auth-service
-          uri: http://auth-service:8080
-          predicates:
-            - Path=/api/v1/auth/**
-        - id: organization-service
-          uri: http://organization-service:8080
-          predicates:
-            - Path=/api/v1/organizations/**
-        - id: project-service
-          uri: http://project-service:8080
-          predicates:
-            - Path=/api/v1/projects/**
-        - id: task-service
-          uri: http://task-service:8080
-          predicates:
-            - Path=/api/v1/tasks/**
+      server:
+        webflux:
+          # Routes tới các backend service.
+          # URL đích đọc từ biến môi trường, mặc định localhost (dev) hoặc tên service (Docker Compose).
+          # Cổng: auth=8081, organization=8082, project=8083, task=8084.
+          # Routes cụ thể được đặt TRƯỚC routes chung để khớp ưu tiên cao hơn.
+          routes:
+            # Auth service: /api/v1/auth/** và /api/v1/users/**
+            - id: auth-service
+              uri: ${AUTH_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/v1/auth/**, /api/v1/users/**
+
+            # Organization -> Projects: /api/v1/organizations/{id}/projects (GET, POST)
+            # Phải đặt TRƯỚC route organization-service chung.
+            - id: organization-projects
+              uri: ${PROJECT_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/organizations/*/projects/**
+                - Method=GET,POST
+
+            # Organization service: /api/v1/organizations/**, /api/v1/invitations/**
+            - id: organization-service
+              uri: ${ORGANIZATION_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/organizations/**, /api/v1/invitations/**
+
+            # Project tasks/board: /api/v1/projects/*/tasks/** và /api/v1/projects/*/board
+            # Phải đặt TRƯỚC route project-service chung.
+            - id: project-tasks-board
+              uri: ${TASK_SERVICE_URL:http://localhost:8084}
+              predicates:
+                - Path=/api/v1/projects/*/tasks/**, /api/v1/projects/*/board
+
+            # Project service: /api/v1/projects/**
+            - id: project-service
+              uri: ${PROJECT_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/projects/**
+
+            # Task service: /api/v1/tasks/**
+            - id: task-service
+              uri: ${TASK_SERVICE_URL:http://localhost:8084}
+              predicates:
+                - Path=/api/v1/tasks/**
+
+            # /internal/** không có route -> không được route qua Gateway
+            # (bị chặn bởi InternalRouteRejectionFilter trả 403)
 
 # OAuth2 Resource Server: verify JWT bằng public key (RS256) từ Auth Service
 # Public key được truyền qua biến môi trường JWT_PUBLIC_KEY (PEM format)
