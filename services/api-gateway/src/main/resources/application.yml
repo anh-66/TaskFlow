@@ -81,3 +81,57 @@ management:
   metrics:
     tags:
       application: ${spring.application.name}
+
+# CORS configuration
+# - Allowed origin đọc từ biến môi trường CORS_ORIGIN (mặc định http://localhost:5173)
+# - Allowed methods: GET POST PUT PATCH DELETE OPTIONS
+# - Allowed headers: Authorization, Content-Type
+# - Cho phép credentials (theo đúng origin, không dùng wildcard)
+# - Timeout response cho route (ví dụ 10s)
+spring:
+  cloud:
+    gateway:
+      globalcors:
+        add-credentials: true
+        allowed-origins: ${cors.origin:http://localhost:5173}
+        allowed-methods: GET, POST, PUT, PATCH, DELETE, OPTIONS
+        allowed-headers: Authorization, Content-Type
+        exposed-headers: Authorization
+        max-preview: 1800
+
+      # Route-level timeout configuration (giây)
+      # Nếu downstream service không phản hồi trong timeoutSeconds, gateway trả 503
+      routes:
+        - id: auth-service
+          uri: ${AUTH_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/api/v1/auth/**, /api/v1/users/**
+          filters:
+            - AddRequestHeader=Access-Control-Allow-Origin=${cors.origin:http://localhost:5173}
+            - AddRequestHeader=Access-Control-Allow-Methods=GET,POST,PUT,PATCH,DELETE,OPTIONS
+            - AddRequestHeader=Access-Control-Allow-Headers=Authorization,Content-Type
+            - AddRequestHeader=Access-Control-Expose-Headers=Authorization
+            - AddRequestHeader=Access-Control-Allow-Credentials=true
+            - CircuitBreaker=default
+            - RequestRateLimiter=default
+            - TimeoutRequestFilter=${cors.timeout-seconds:10}
+
+# OAuth2 Resource Server: verify JWT bằng public key (RS256) từ Auth Service
+# Public key được truyền qua biến môi trường JWT_PUBLIC_KEY_PATH (PEM format)
+jwt:
+  public-key-path: ${JWT_PUBLIC_KEY_PATH:}
+
+# Actuator: chỉ expose health để healthcheck
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
