@@ -1,0 +1,53 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerAutoConfiguration
+  cloud:
+    gateway:
+      # Routes tới các backend service (gọi bằng tên service Docker Compose, cổng 8080)
+      routes:
+        - id: auth-service
+          uri: http://auth-service:8080
+          predicates:
+            - Path=/api/v1/auth/**
+        - id: organization-service
+          uri: http://organization-service:8080
+          predicates:
+            - Path=/api/v1/organizations/**
+        - id: project-service
+          uri: http://project-service:8080
+          predicates:
+            - Path=/api/v1/projects/**
+        - id: task-service
+          uri: http://task-service:8080
+          predicates:
+            - Path=/api/v1/tasks/**
+
+# OAuth2 Resource Server: verify JWT bằng public key (RS256) từ Auth Service
+# Public key được truyền qua biến môi trường JWT_PUBLIC_KEY (PEM format)
+jwt:
+  public-key: ${JWT_PUBLIC_KEY:}
+
+# Actuator: chỉ expose health để healthcheck
+main:
+  allow-bean-definition-overriding: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}

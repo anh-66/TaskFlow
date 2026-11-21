@@ -18,6 +18,7 @@
         <module>services/organization-service</module>
         <module>services/project-service</module>
         <module>services/task-service</module>
+        <module>services/api-gateway</module>
         <module>services/collaboration-service</module>
         <module>services/notification-service</module>
     </modules>
