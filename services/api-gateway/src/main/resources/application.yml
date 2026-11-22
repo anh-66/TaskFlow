@@ -12,116 +12,36 @@ spring:
     gateway:
       server:
         webflux:
-          # Routes tới các backend service.
-          # URL đích đọc từ biến môi trường, mặc định localhost (dev) hoặc tên service (Docker Compose).
-          # Cổng: auth=8081, organization=8082, project=8083, task=8084.
-          # Routes cụ thể được đặt TRƯỚC routes chung để khớp ưu tiên cao hơn.
           routes:
-            # Auth service: /api/v1/auth/** và /api/v1/users/**
             - id: auth-service
               uri: ${AUTH_SERVICE_URL:http://localhost:8081}
               predicates:
                 - Path=/api/v1/auth/**, /api/v1/users/**
-
-            # Organization -> Projects: /api/v1/organizations/{id}/projects (GET, POST)
-            # Phải đặt TRƯỚC route organization-service chung.
             - id: organization-projects
               uri: ${PROJECT_SERVICE_URL:http://localhost:8083}
               predicates:
                 - Path=/api/v1/organizations/*/projects/**
                 - Method=GET,POST
-
-            # Organization service: /api/v1/organizations/**, /api/v1/invitations/**
             - id: organization-service
               uri: ${ORGANIZATION_SERVICE_URL:http://localhost:8082}
               predicates:
                 - Path=/api/v1/organizations/**, /api/v1/invitations/**
-
-            # Project tasks/board: /api/v1/projects/*/tasks/** và /api/v1/projects/*/board
-            # Phải đặt TRƯỚC route project-service chung.
             - id: project-tasks-board
               uri: ${TASK_SERVICE_URL:http://localhost:8084}
               predicates:
                 - Path=/api/v1/projects/*/tasks/**, /api/v1/projects/*/board
-
-            # Project service: /api/v1/projects/**
             - id: project-service
               uri: ${PROJECT_SERVICE_URL:http://localhost:8083}
               predicates:
                 - Path=/api/v1/projects/**
-
-            # Task service: /api/v1/tasks/**
             - id: task-service
               uri: ${TASK_SERVICE_URL:http://localhost:8084}
               predicates:
                 - Path=/api/v1/tasks/**
 
-            # /internal/** không có route -> không được route qua Gateway
-            # (bị chặn bởi InternalRouteRejectionFilter trả 403)
-
-# OAuth2 Resource Server: verify JWT bằng public key (RS256) từ Auth Service
-# Public key được truyền qua biến môi trường JWT_PUBLIC_KEY (PEM format)
-jwt:
-  public-key: ${JWT_PUBLIC_KEY:}
-
-# Actuator: chỉ expose health để healthcheck
-main:
-  allow-bean-definition-overriding: true
-
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health
-  endpoint:
-    health:
-      show-details: always
-      probes:
-        enabled: true
-  metrics:
-    tags:
-      application: ${spring.application.name}
-
-# CORS configuration
-# - Allowed origin đọc từ biến môi trường CORS_ORIGIN (mặc định http://localhost:5173)
-# - Allowed methods: GET POST PUT PATCH DELETE OPTIONS
-# - Allowed headers: Authorization, Content-Type
-# - Cho phép credentials (theo đúng origin, không dùng wildcard)
-# - Timeout response cho route (ví dụ 10s)
-spring:
-  cloud:
-    gateway:
-      globalcors:
-        add-credentials: true
-        allowed-origins: ${cors.origin:http://localhost:5173}
-        allowed-methods: GET, POST, PUT, PATCH, DELETE, OPTIONS
-        allowed-headers: Authorization, Content-Type
-        exposed-headers: Authorization
-        max-preview: 1800
-
-      # Route-level timeout configuration (giây)
-      # Nếu downstream service không phản hồi trong timeoutSeconds, gateway trả 503
-      routes:
-        - id: auth-service
-          uri: ${AUTH_SERVICE_URL:http://localhost:8081}
-          predicates:
-            - Path=/api/v1/auth/**, /api/v1/users/**
-          filters:
-            - AddRequestHeader=Access-Control-Allow-Origin=${cors.origin:http://localhost:5173}
-            - AddRequestHeader=Access-Control-Allow-Methods=GET,POST,PUT,PATCH,DELETE,OPTIONS
-            - AddRequestHeader=Access-Control-Allow-Headers=Authorization,Content-Type
-            - AddRequestHeader=Access-Control-Expose-Headers=Authorization
-            - AddRequestHeader=Access-Control-Allow-Credentials=true
-            - CircuitBreaker=default
-            - RequestRateLimiter=default
-            - TimeoutRequestFilter=${cors.timeout-seconds:10}
-
-# OAuth2 Resource Server: verify JWT bằng public key (RS256) từ Auth Service
-# Public key được truyền qua biến môi trường JWT_PUBLIC_KEY_PATH (PEM format)
 jwt:
   public-key-path: ${JWT_PUBLIC_KEY_PATH:}
 
-# Actuator: chỉ expose health để healthcheck
 management:
   endpoints:
     web:
@@ -129,9 +49,13 @@ management:
         include: health
   endpoint:
     health:
-      show-details: always
+      show-details: never
       probes:
         enabled: true
   metrics:
     tags:
       application: ${spring.application.name}
+
+cors:
+  origin: ${CORS_ORIGIN:http://localhost:5173}
+  timeout-seconds: ${CORS_TIMEOUT_SECONDS:10}

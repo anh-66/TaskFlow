@@ -2,7 +2,8 @@ package com.taskflow.gateway.filter;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.core.annotation.Ordered;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
@@ -31,11 +32,17 @@ public class RequestLoggingFilter implements WebFilter {
             Instant end = Instant.now();
             long durationMillis = Duration.between(start, end).toMillis();
 
-            String method = exchange.getRequest().getMethodValue();
+            String method = exchange.getRequest().getMethod() == null
+                    ? "UNKNOWN"
+                    : exchange.getRequest().getMethod().name();
             String path = exchange.getRequest().getURI().getPath();
-            HttpStatus status = HttpStatus.resolve(exchange.getResponse().getStatusCode().value());
+            int statusCode = exchange.getResponse().getStatusCode() == null
+                    ? HttpStatus.OK.value()
+                    : exchange.getResponse().getStatusCode().value();
+            HttpStatus status = HttpStatus.resolve(statusCode);
 
             // Chỉ log method, path, status, thời gian - KHÔG log header hay body
             log.info("{} {} {} {}ms", method, path, status, durationMillis);
         }));
     }
+}

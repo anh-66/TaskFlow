@@ -6,26 +6,25 @@ FROM maven:3.9-eclipse-temurin-21 AS build
 
 WORKDIR /build
 
-# --- Cache dependencies: chỉ copy POM trước để layer này được tái dùng
-#    Copy tất cả module POM vì parent pom.xml liệt kê toàn bộ module,
-#    Maven cần chúng tồn tại để parse đúng dù chỉ build -pl 1 service.
+# --- Maven reactor metadata: parent lists every module, so copy every module POM.
+#    Maven needs all of them to exist even when building only one service.
 COPY pom.xml .
 COPY services/taskflow-common/pom.xml ./services/taskflow-common/pom.xml
 COPY services/auth-service/pom.xml ./services/auth-service/pom.xml
 COPY services/organization-service/pom.xml ./services/organization-service/pom.xml
 COPY services/project-service/pom.xml ./services/project-service/pom.xml
 COPY services/task-service/pom.xml ./services/task-service/pom.xml
+COPY services/api-gateway/pom.xml ./services/api-gateway/pom.xml
 COPY services/collaboration-service/pom.xml ./services/collaboration-service/pom.xml
 COPY services/notification-service/pom.xml ./services/notification-service/pom.xml
-
-RUN mvn -pl services/organization-service -am -DskipTests -Djava.version=21 dependency:go-offline
 
 # --- Copy source code (taskflow-common + organization-service)
 COPY services/taskflow-common/src ./services/taskflow-common/src
 COPY services/organization-service/src ./services/organization-service/src
 
-# --- Package (skip tests, không chạy test trong image build)
-RUN mvn -pl services/organization-service -am -DskipTests -Djava.version=21 package
+# --- Build the reactor, then repackage the service as an executable Boot JAR.
+RUN mvn -pl services/organization-service -am -Dmaven.test.skip=true -Djava.version=21 install \
+    && mvn -pl services/organization-service -Dmaven.test.skip=true -Djava.version=21 package spring-boot:repackage
 
 # =====================================================================
 # Stage 2: Runtime

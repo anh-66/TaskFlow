@@ -6,10 +6,9 @@ FROM maven:3.9-eclipse-temurin-21 AS build
 
 WORKDIR /build
 
-# --- Cache dependencies: chỉ copy POM trước để layer này được tái dùng
-#    Copy tất cả module POM vì parent pom.xml liệt kê toàn bộ module,
-#    Maven cần chúng tồn tại để parse đúng dù chỉ build -pl 1 service.
-#    Lưu ý: api-gateway KHÔNG phụ thuộc taskflow-common (Spring MVC), do không copy taskflow-common/src.
+# --- Maven reactor metadata: parent lists every module, so copy every module POM.
+#    Maven needs all of them to exist even when building only one service.
+#    api-gateway does not depend on taskflow-common.
 COPY pom.xml .
 COPY services/taskflow-common/pom.xml ./services/taskflow-common/pom.xml
 COPY services/auth-service/pom.xml ./services/auth-service/pom.xml
@@ -20,13 +19,11 @@ COPY services/api-gateway/pom.xml ./services/api-gateway/pom.xml
 COPY services/collaboration-service/pom.xml ./services/collaboration-service/pom.xml
 COPY services/notification-service/pom.xml ./services/notification-service/pom.xml
 
-RUN mvn -pl services/api-gateway -DskipTests -Djava.version=21 dependency:go-offline
-
 # --- Copy source code chỉ của api-gateway (không có taskflow-common)
 COPY services/api-gateway/src ./services/api-gateway/src
 
 # --- Package (skip tests, không chạy test trong image build)
-RUN mvn -pl services/api-gateway -DskipTests -Djava.version=21 package
+RUN mvn -pl services/api-gateway -Dmaven.test.skip=true -Djava.version=21 package
 
 # =====================================================================
 # Stage 2: Runtime
