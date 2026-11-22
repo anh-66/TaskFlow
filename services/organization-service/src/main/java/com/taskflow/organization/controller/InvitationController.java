@@ -1,13 +1,20 @@
 package com.taskflow.organization.controller;
 
+import com.taskflow.organization.dto.InvitationListResponse;
 import com.taskflow.organization.dto.InvitationResponse;
 import com.taskflow.organization.dto.InviteMemberRequest;
 import com.taskflow.organization.dto.MemberResponse;
+import com.taskflow.organization.entity.InvitationStatus;
 import com.taskflow.organization.service.InvitationService;
 import jakarta.validation.Valid;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -65,5 +72,34 @@ public class InvitationController extends BaseController {
         UUID userId = userIdFrom(jwt);
         String email = jwt.getClaimAsString("email");
         invitationService.reject(token, userId, email);
+    }
+
+    // ── ORG-10: List invitations (Owner only) ──
+    @GetMapping("/{id}/invitations")
+    @Operation(summary = "List organization invitations",
+            description = "Only organization owners can list invitations. Defaults to PENDING status.")
+    public Page<InvitationListResponse> listInvitations(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id,
+            @Parameter(description = "Filter by status (default: PENDING)")
+            @RequestParam(required = false) InvitationStatus status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        UUID actorUserId = userIdFrom(jwt);
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        return invitationService.listInvitations(id, actorUserId, status, pageable);
+    }
+
+    // ── ORG-11: Revoke invitation (Owner only) ──
+    @DeleteMapping("/{id}/invitations/{invitationId}")
+    @Operation(summary = "Revoke a pending invitation",
+            description = "Only organization owners can revoke invitations. Only PENDING invitations can be revoked.")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void revokeInvitation(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id,
+            @PathVariable UUID invitationId) {
+        UUID actorUserId = userIdFrom(jwt);
+        invitationService.revokeInvitation(id, invitationId, actorUserId);
     }
 }

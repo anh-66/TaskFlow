@@ -1,5 +1,7 @@
 package com.taskflow.auth.controller;
 
+import com.taskflow.auth.dto.LookupRequest;
+import com.taskflow.auth.dto.LookupUserResponse;
 import com.taskflow.auth.dto.UpdateProfileRequest;
 import com.taskflow.auth.dto.UserResponse;
 import com.taskflow.auth.exception.AuthenticationException;
@@ -8,11 +10,13 @@ import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -34,6 +38,20 @@ public class UserController {
             @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody UpdateProfileRequest request) {
         return authService.updateProfile(userIdFrom(jwt), request);
+    }
+
+    /**
+     * Tra cứu hồ sơ tối thiểu của nhiều người dùng theo ID (yêu cầu đăng nhập).
+     * <p>
+     * Body: {@code { "ids": [uuid, ...] }} (tối đa 100 ID, không được rỗng).
+     * ID không tồn tại bị bỏ qua. Chỉ trả về id và displayName.
+     */
+    @PostMapping("/lookup")
+    public List<LookupUserResponse> lookupUsers(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody LookupRequest request) {
+        // jwt được yêu cầu để đảm bảo caller đã đăng nhập (Spring Security đã xử lý)
+        return authService.lookupUsers(request.ids());
     }
 
     private UUID userIdFrom(Jwt jwt) {

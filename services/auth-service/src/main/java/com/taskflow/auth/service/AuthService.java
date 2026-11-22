@@ -3,6 +3,7 @@ package com.taskflow.auth.service;
 import com.taskflow.auth.dto.AuthResponse;
 import com.taskflow.auth.dto.LoginRequest;
 import com.taskflow.auth.dto.RegisterRequest;
+import com.taskflow.auth.dto.LookupUserResponse;
 import com.taskflow.auth.dto.UpdateProfileRequest;
 import com.taskflow.auth.dto.UserResponse;
 import com.taskflow.auth.entity.RefreshToken;
@@ -28,6 +29,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -124,6 +126,23 @@ public class AuthService {
     @Transactional(readOnly = true)
     public UserResponse getProfile(UUID userId) {
         return UserResponse.from(requireActiveUser(userId));
+    }
+
+    /**
+     * Tra cứu hồ sơ tối thiểu của nhiều người dùng theo ID.
+     * <p>
+     * ID không tồn tại bị bỏ qua (không báo lỗi). Chỉ trả về id và displayName.
+     *
+     * @param ids danh sách ID người dùng (tối đa 100, đã được validate trước khi gọi)
+     * @return danh sách {@link LookupUserResponse} chỉ chứa id và displayName
+     */
+    @Transactional(readOnly = true)
+    public List<LookupUserResponse> lookupUsers(List<UUID> ids) {
+        List<User> users = userRepository.findAllById(ids);
+        return users.stream()
+                .filter(User::isActive)
+                .map(user -> new LookupUserResponse(user.getId(), user.getFullName()))
+                .toList();
     }
 
     @Transactional

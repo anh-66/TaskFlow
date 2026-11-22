@@ -38,6 +38,7 @@ public class JwtTokenService {
         Instant issuedAt = clock.instant();
         Instant expiresAt = issuedAt.plus(accessTokenTtl);
         JwtClaimsSet claims = JwtClaimsSet.builder()
+                .subject(user.getId().toString())
                 .issuedAt(issuedAt)
                 .expiresAt(expiresAt)
                 .claim("userId", user.getId().toString())

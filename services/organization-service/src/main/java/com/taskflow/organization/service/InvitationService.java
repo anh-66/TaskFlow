@@ -1,11 +1,13 @@
 package com.taskflow.organization.service;
 
+import com.taskflow.organization.dto.InvitationListResponse;
 import com.taskflow.organization.dto.InvitationResponse;
 import com.taskflow.organization.dto.InviteMemberRequest;
 import com.taskflow.organization.dto.MemberResponse;
 import com.taskflow.organization.entity.*;
 import com.taskflow.organization.exception.AccessDeniedException;
 import com.taskflow.organization.exception.ResourceConflictException;
+import com.taskflow.organization.exception.ResourceNotFoundException;
 import com.taskflow.organization.exception.UnprocessableEntityException;
 import com.taskflow.organization.repository.InvitationRepository;
 import com.taskflow.organization.repository.OrganizationMemberRepository;
@@ -13,6 +15,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -159,6 +164,50 @@ public class InvitationService {
         }
 
         invitation.setStatus(InvitationStatus.REJECTED);
+        invitationRepository.save(invitation);
+    }
+
+    // ── ORG-10: List invitations (Owner only) ────────────────────────────
+    @Transactional(readOnly = true)
+    public Page<InvitationListResponse> listInvitations(
+            UUID orgId, UUID actorUserId, InvitationStatus status, Pageable pageable) {
+        // Chỉ Owner mới được xem danh sách lời mời
+        orgAccessService.requireOwner(orgId, actorUserId);
+
+        InvitationStatus filterStatus = status != null ? status : InvitationStatus.PENDING;
+        Page<Invitation> invitations = invitationRepository.findByOrganizationIdAndStatus(
+                orgId, filterStatus, pageable);
+
+        return invitations.map(invitation -> new InvitationListResponse(
+                invitation.getId(),
+                invitation.getEmail(),
+                invitation.getRole().name(),
+                invitation.getStatus().name(),
+                invitation.getExpiresAt(),
+                invitation.getInvitedBy()));
+    }
+
+    // ── ORG-11: Revoke invitation (Owner only) ───────────────────────────
+    @Transactional
+    public void revokeInvitation(UUID orgId, UUID invitationId, UUID actorUserId) {
+        // Chỉ Owner mới được thu hồi lời mời
+        orgAccessService.requireOwner(orgId, actorUserId);
+
+        Invitation invitation = invitationRepository.findById(invitationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Invitation not found"));
+
+        // Chống IDOR: lời mời phải thuộc organization này
+        if (!invitation.getOrganization().getId().equals(orgId)) {
+            throw new ResourceNotFoundException("Invitation not found in this organization");
+        }
+
+        // Chỉ có thể thu hồi lời mời đang PENDING
+        if (invitation.getStatus() != InvitationStatus.PENDING) {
+            throw new UnprocessableEntityException(
+                    "Only pending invitations can be revoked (current: " + invitation.getStatus() + ")");
+        }
+
+        invitation.setStatus(InvitationStatus.REVOKED);
         invitationRepository.save(invitation);
     }
 

@@ -1,0 +1,188 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: taskflow-mysql
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      MYSQL_ROOT_USER: ${MYSQL_ROOT_USER:-root}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+    volumes:
+      - taskflow_mysql_data:/var/lib/mysql
+      - ./mysql/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - taskflow-net
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - mysqladmin ping --protocol=tcp --host=127.0.0.1 --user="$${MYSQL_ROOT_USER:-root}" --password="$${MYSQL_ROOT_PASSWORD}" --silent
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  auth-service:
+    build:
+      context: ..
+      dockerfile: services/auth-service/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      AUTH_DB_URL: jdbc:mysql://mysql:3306/auth_db?useSSL=false&allowPublicKeyRetrieval=true
+      AUTH_DB_USERNAME: ${AUTH_DB_USERNAME:?Set AUTH_DB_USERNAME in .env}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?Set AUTH_DB_PASSWORD in .env}
+      JWT_PRIVATE_KEY_BASE64: ${JWT_PRIVATE_KEY_BASE64:?Set JWT_PRIVATE_KEY_BASE64 in .env}
+      JWT_PUBLIC_KEY_BASE64: ${JWT_PUBLIC_KEY_BASE64:?Set JWT_PUBLIC_KEY_BASE64 in .env}
+      JWT_KEY_ID: ${JWT_KEY_ID:-taskflow-auth-v1}
+      JWT_ACCESS_TOKEN_TTL: ${JWT_ACCESS_TOKEN_TTL:-15m}
+      JWT_REFRESH_TOKEN_TTL: ${JWT_REFRESH_TOKEN_TTL:-30d}
+    volumes:
+      - ../private.pem:/run/taskflow/jwt/private.pem:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - taskflow-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/api/v1/auth/.well-known/jwks.json > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  organization-service:
+    build:
+      context: ..
+      dockerfile: services/organization-service/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      ORG_DB_URL: jdbc:mysql://mysql:3306/organization_db?useSSL=false&allowPublicKeyRetrieval=true
+      ORG_DB_USERNAME: ${ORG_DB_USERNAME:?Set ORG_DB_USERNAME in .env}
+      ORG_DB_PASSWORD: ${ORG_DB_PASSWORD:?Set ORG_DB_PASSWORD in .env}
+      JWT_PUBLIC_KEY_PATH: /run/taskflow/jwt/public.pem
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?Set INTERNAL_API_TOKEN in .env}
+    volumes:
+      - ../public.pem:/run/taskflow/jwt/public.pem:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - taskflow-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  project-service:
+    build:
+      context: ..
+      dockerfile: services/project-service/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      PROJ_DB_URL: jdbc:mysql://mysql:3306/project_db?useSSL=false&allowPublicKeyRetrieval=true
+      PROJ_DB_USERNAME: ${PROJ_DB_USERNAME:?Set PROJ_DB_USERNAME in .env}
+      PROJ_DB_PASSWORD: ${PROJ_DB_PASSWORD:?Set PROJ_DB_PASSWORD in .env}
+      JWT_PUBLIC_KEY_PATH: /run/taskflow/jwt/public.pem
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?Set INTERNAL_API_TOKEN in .env}
+      TASKFLOW_INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?Set INTERNAL_API_TOKEN in .env}
+      ORGANIZATION_SERVICE_URL: http://organization-service:8082
+    volumes:
+      - ../public.pem:/run/taskflow/jwt/public.pem:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+      organization-service:
+        condition: service_healthy
+    networks:
+      - taskflow-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  task-service:
+    build:
+      context: ..
+      dockerfile: services/task-service/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      TASK_DB_URL: jdbc:mysql://mysql:3306/task_db?useSSL=false&allowPublicKeyRetrieval=true
+      TASK_DB_USERNAME: ${TASK_DB_USERNAME:?Set TASK_DB_USERNAME in .env}
+      TASK_DB_PASSWORD: ${TASK_DB_PASSWORD:?Set TASK_DB_PASSWORD in .env}
+      JWT_PUBLIC_KEY_PATH: /run/taskflow/jwt/public.pem
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?Set INTERNAL_API_TOKEN in .env}
+      TASKFLOW_INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?Set INTERNAL_API_TOKEN in .env}
+      ORGANIZATION_SERVICE_URL: http://organization-service:8082
+      PROJECT_SERVICE_URL: http://project-service:8083
+    volumes:
+      - ../public.pem:/run/taskflow/jwt/public.pem:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+      organization-service:
+        condition: service_healthy
+      project-service:
+        condition: service_healthy
+    networks:
+      - taskflow-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  api-gateway:
+    build:
+      context: ..
+      dockerfile: services/api-gateway/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      AUTH_SERVICE_URL: http://auth-service:8081
+      ORGANIZATION_SERVICE_URL: http://organization-service:8082
+      PROJECT_SERVICE_URL: http://project-service:8083
+      TASK_SERVICE_URL: http://task-service:8084
+      JWT_PUBLIC_KEY_PATH: /run/taskflow/jwt/public.pem
+    volumes:
+      - ../public.pem:/run/taskflow/jwt/public.pem:ro
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    depends_on:
+      auth-service:
+        condition: service_healthy
+      organization-service:
+        condition: service_healthy
+      project-service:
+        condition: service_healthy
+      task-service:
+        condition: service_healthy
+    networks:
+      - taskflow-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+
+volumes:
+  taskflow_mysql_data:
+
+networks:
+  taskflow-net:
+    name: taskflow-net
+    driver: bridge
