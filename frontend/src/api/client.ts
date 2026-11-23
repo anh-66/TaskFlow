@@ -96,7 +96,7 @@ apiClient.interceptors.response.use(
             processQueue(null, newToken);
           })
           .catch((err) => {
-            useAuthStore.getState().clearAuth();
+            useAuthStore.getState().clearSession();
             window.location.href = "/login";
             processQueue(err, null);
           })
@@ -122,7 +122,7 @@ apiClient.interceptors.response.use(
 
     // 401 từ chính endpoint auth/refresh hoặc refresh thất bại => xóa phiên
     if (error.response?.status === 401) {
-      useAuthStore.getState().clearAuth();
+      useAuthStore.getState().clearSession();
       window.location.href = "/login";
     }
 

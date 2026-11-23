@@ -61,9 +61,16 @@ function mockAuthState(overrides: Partial<AuthState> = {}) {
   const base: AuthState = {
     accessToken: "old-token",
     refreshToken: "refresh-token",
+    user: null,
+    isLoading: false,
     setAccessToken: vi.fn(),
     setRefreshToken: vi.fn(),
-    clearAuth: vi.fn(),
+    setUser: vi.fn(),
+    setSession: vi.fn(),
+    clearSession: vi.fn(),
+    setLoading: vi.fn(),
+    restoreSession: vi.fn(),
+    ...overrides,
   };
   vi.mocked(useAuthStore.getState).mockReturnValue({ ...base, ...overrides });
 }
@@ -144,8 +151,8 @@ describe("apiClient interceptor", () => {
 
   test("refresh thất bại => xóa phiên và chuyển về /login", async () => {
     const instance = (await setupClient()) as AxiosMockInstance;
-    const clearAuth = vi.fn();
-    mockAuthState({ clearAuth });
+    const clearSession = vi.fn();
+    mockAuthState({ clearSession });
 
     const error = build401Error("/tasks/1");
 
@@ -163,7 +170,7 @@ describe("apiClient interceptor", () => {
     try {
       await expect(responseRejected!(error)).rejects.toBeDefined();
 
-      expect(clearAuth).toHaveBeenCalled();
+      expect(clearSession).toHaveBeenCalled();
       expect(locSpy.href).toBe("/login");
     } finally {
       Object.defineProperty(window, "location", {
