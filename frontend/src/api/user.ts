@@ -1,5 +1,5 @@
 import { apiClient } from "./client";
-import type { User } from "../types";
+import type { User, LookupUser } from "../types";
 
 export interface BackendUserResponse {
   id: string;
@@ -29,7 +29,6 @@ export const userApi = {
     const payload = {
       fullName: dto.fullName ?? dto.displayName ?? "",
     };
-    // Backend hỗ trợ PUT /users/me hoặc PATCH /users/me
     const res = await apiClient.put<BackendUserResponse>("/users/me", payload);
     return {
       id: res.data.id,
@@ -38,5 +37,16 @@ export const userApi = {
       active: res.data.active,
       createdAt: res.data.createdAt,
     };
+  },
+  lookupUsers: async (ids: string[]): Promise<LookupUser[]> => {
+    if (!ids || ids.length === 0) return [];
+    const res = await apiClient.post<LookupUser[] | { users: LookupUser[] }>(
+      "/users/lookup",
+      { ids }
+    );
+    if (Array.isArray(res.data)) {
+      return res.data;
+    }
+    return res.data.users || [];
   },
 };

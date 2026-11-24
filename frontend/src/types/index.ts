@@ -32,6 +32,65 @@ export interface CreateOrganizationDto {
   description?: string;
 }
 
+export interface LookupUser {
+  id: string;
+  displayName: string;
+}
+
+export interface LookupUsersResponse {
+  users?: LookupUser[];
+}
+
+export interface OrganizationMember {
+  userId: string;
+  role: "OWNER" | "ADMIN" | "MEMBER" | string;
+  status: string;
+  joinedAt?: string;
+}
+
+export interface MemberPageResponse {
+  content: OrganizationMember[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export interface Invitation {
+  id: string;
+  email: string;
+  role: "OWNER" | "ADMIN" | "MEMBER" | string;
+  status: "PENDING" | "ACCEPTED" | "REJECTED" | "REVOKED" | "EXPIRED" | string;
+  expiresAt: string;
+  invitedBy?: string;
+}
+
+export interface InvitationPageResponse {
+  content: Invitation[];
+  pageable?: unknown;
+  totalElements: number;
+  totalPages: number;
+  size: number;
+  number: number;
+}
+
+export interface InviteMemberDto {
+  email: string;
+  role: "OWNER" | "ADMIN" | "MEMBER" | string;
+}
+
+export interface InvitationResponse {
+  invitationId: string;
+  email: string;
+  role: string;
+  expiresAt: string;
+  token: string;
+}
+
+export interface UpdateMemberRoleDto {
+  role: "OWNER" | "ADMIN" | "MEMBER" | string;
+}
+
 export interface Project {
   id: string;
   orgId: string;

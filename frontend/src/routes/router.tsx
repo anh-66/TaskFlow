@@ -6,6 +6,7 @@ import { LoginPage } from "../pages/auth/LoginPage";
 import { RegisterPage } from "../pages/auth/RegisterPage";
 import { ProfilePage } from "../pages/ProfilePage";
 import { OrganizationsPage } from "../pages/OrganizationsPage";
+import { OrganizationMembersPage } from "../pages/OrganizationMembersPage";
 
 export const router = createBrowserRouter([
   {
@@ -45,6 +46,10 @@ export const router = createBrowserRouter([
             </p>
           </div>
         ),
+      },
+      {
+        path: "orgs/:orgId/members",
+        Component: OrganizationMembersPage,
       },
       {
         path: "orgs/:orgId/projects/:projectId",
