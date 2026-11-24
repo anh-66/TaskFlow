@@ -113,6 +113,26 @@ export interface Project {
   createdAt?: string;
 }
 
+export type ProjectStatus = "ACTIVE" | "ARCHIVED" | "CANCELLED";
+
+export type ProjectStatusFilter = "ALL" | "ACTIVE" | "ARCHIVED";
+
+export interface CreateProjectDto {
+  name: string;
+  description?: string;
+  priority?: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+  startDate?: string;
+  endDate?: string;
+}
+
+export interface UpdateProjectDto {
+  name?: string;
+  description?: string;
+  priority?: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+  startDate?: string;
+  endDate?: string;
+}
+
 export interface PageResponse<T> {
   content: T[];
   totalElements: number;

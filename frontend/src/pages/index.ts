@@ -4,3 +4,4 @@ export * from "./ProfilePage";
 export * from "./OrganizationsPage";
 export * from "./OrganizationMembersPage";
 export * from "./InvitationPage";
+export * from "./ProjectsPage";

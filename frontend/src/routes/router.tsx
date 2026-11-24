@@ -8,6 +8,7 @@ import { ProfilePage } from "../pages/ProfilePage";
 import { OrganizationsPage } from "../pages/OrganizationsPage";
 import { OrganizationMembersPage } from "../pages/OrganizationMembersPage";
 import { InvitationPage } from "../pages/InvitationPage";
+import { ProjectsPage } from "../pages/ProjectsPage";
 
 export const router = createBrowserRouter([
   {
@@ -51,6 +52,10 @@ export const router = createBrowserRouter([
       {
         path: "orgs/:orgId/members",
         Component: OrganizationMembersPage,
+      },
+      {
+        path: "orgs/:orgId/projects",
+        Component: ProjectsPage,
       },
       {
         path: "orgs/:orgId/projects/:projectId",
