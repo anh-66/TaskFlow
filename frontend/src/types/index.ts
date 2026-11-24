@@ -11,15 +11,25 @@ export interface Organization {
   name: string;
   slug?: string;
   description?: string;
-  role?: "OWNER" | "ADMIN" | "MEMBER";
+  status?: string;
+  myRole?: "OWNER" | "ADMIN" | "MEMBER" | string;
+  role?: "OWNER" | "ADMIN" | "MEMBER" | string;
+  createdBy?: string;
   createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface OrganizationPageResponse {
-  items: Organization[];
-  total: number;
+  content: Organization[];
   page: number;
   size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export interface CreateOrganizationDto {
+  name: string;
+  description?: string;
 }
 
 export interface Project {
