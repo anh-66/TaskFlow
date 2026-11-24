@@ -1,5 +1,4 @@
 import { apiClient } from "./client";
-import type { User } from "../store/auth";
 
 export interface RegisterDto {
   email: string;
@@ -18,8 +17,8 @@ export interface AuthResponse {
   expiresIn: number;
 }
 
-export interface MeResponse {
-  user: User;
+export interface RefreshDto {
+  refreshToken: string;
 }
 
 export const authApi = {
@@ -31,8 +30,11 @@ export const authApi = {
     const res = await apiClient.post<AuthResponse>("/auth/login", dto);
     return res.data;
   },
-  me: async (): Promise<MeResponse> => {
-    const res = await apiClient.get<MeResponse>("/users/me");
+  refresh: async (dto: RefreshDto): Promise<AuthResponse> => {
+    const res = await apiClient.post<AuthResponse>("/auth/refresh", dto);
     return res.data;
+  },
+  logout: async (dto: RefreshDto): Promise<void> => {
+    await apiClient.post("/auth/logout", dto);
   },
 };

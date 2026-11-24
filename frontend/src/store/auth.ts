@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { User } from "../types";
 
 const REFRESH_TOKEN_KEY = "taskflow_refresh_token";
 
@@ -6,18 +7,12 @@ const REFRESH_TOKEN_KEY = "taskflow_refresh_token";
 // refreshToken giữ trong localStorage => rủi ro XSS. Sau này cân nhắc chuyển
 // sang cookie httpOnly ở backend và không lưu refreshToken ở frontend.
 
-export interface User {
-  id: string;
-  displayName: string;
-  email?: string;
-}
-
 interface RefreshResponse {
   accessToken: string;
 }
 
 interface MeResponse {
-  user: User;
+  user?: User;
 }
 
 export interface AuthState {
@@ -37,7 +32,7 @@ export interface AuthState {
   setLoading: (loading: boolean) => void;
   restoreSession: (args: {
     refresh: () => Promise<RefreshResponse>;
-    me: () => Promise<MeResponse>;
+    me: () => Promise<MeResponse | User>;
   }) => Promise<void>;
 }
 
@@ -77,7 +72,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
       const { accessToken } = await refresh();
       set({ accessToken });
-      const { user } = await me();
+      const meResult = await me();
+      const user = "user" in meResult && meResult.user ? meResult.user : (meResult as User);
       set({ user, isLoading: false });
     } catch {
       get().clearSession();

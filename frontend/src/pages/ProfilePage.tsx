@@ -1,0 +1,213 @@
+import React, { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { userApi } from "../api/user";
+import { useAuthStore } from "../store/auth";
+import { normalizeError } from "../api/client";
+import type { User } from "../types";
+
+const profileSchema = z.object({
+  displayName: z
+    .string()
+    .min(1, "Tên hiển thị không được để trống")
+    .max(255, "Tên hiển thị không được vượt quá 255 ký tự"),
+});
+
+type ProfileFormValues = z.infer<typeof profileSchema>;
+
+export const ProfilePage: React.FC = () => {
+  const queryClient = useQueryClient();
+  const setUser = useAuthStore((s) => s.setUser);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // Lấy thông tin user hiện tại qua GET /users/me
+  const {
+    data: user,
+    isLoading,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: ["currentUser"],
+    queryFn: () => userApi.getMe(),
+  });
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isDirty },
+  } = useForm<ProfileFormValues>({
+    resolver: zodResolver(profileSchema),
+    defaultValues: {
+      displayName: "",
+    },
+  });
+
+  // Khi tải xong user info, điền vào form và đồng bộ vào auth store
+  useEffect(() => {
+    if (user) {
+      reset({ displayName: user.displayName });
+      setUser(user);
+    }
+  }, [user, reset]);
+
+  // Mutation cập nhật profile qua PUT /users/me
+  const updateMutation = useMutation<User, unknown, ProfileFormValues>({
+    mutationFn: (values: ProfileFormValues) =>
+      userApi.updateProfile({ displayName: values.displayName }),
+    onSuccess: (updatedUser: User) => {
+      setSuccessMessage("Cập nhật hồ sơ thành công!");
+      setErrorMessage(null);
+      setUser(updatedUser);
+      queryClient.setQueryData(["currentUser"], updatedUser);
+      reset({ displayName: updatedUser.displayName });
+    },
+    onError: (err: unknown) => {
+      const normalized = normalizeError(err);
+      setErrorMessage(normalized.message || "Cập nhật hồ sơ thất bại");
+      setSuccessMessage(null);
+    },
+  });
+
+  const onSubmit = (data: ProfileFormValues) => {
+    setSuccessMessage(null);
+    setErrorMessage(null);
+    updateMutation.mutate(data);
+  };
+
+  if (isLoading) {
+    return (
+      <div className="max-w-2xl mx-auto py-8">
+        <div className="bg-white rounded-lg shadow p-6 animate-pulse space-y-4">
+          <div className="h-6 bg-gray-200 rounded w-1/4"></div>
+          <div className="h-10 bg-gray-200 rounded"></div>
+          <div className="h-10 bg-gray-200 rounded"></div>
+        </div>
+      </div>
+    );
+  }
+
+  if (isError) {
+    const normErr = normalizeError(error);
+    return (
+      <div className="max-w-2xl mx-auto py-8">
+        <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-md">
+          <h3 className="font-semibold text-lg mb-1">Không thể tải thông tin hồ sơ</h3>
+          <p className="text-sm">{normErr.message}</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-2xl mx-auto py-4">
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+        {/* Header */}
+        <div className="px-6 py-4 border-b border-gray-200 bg-gray-50/50">
+          <h1 className="text-xl font-bold text-gray-800">Hồ sơ cá nhân</h1>
+          <p className="text-sm text-gray-500 mt-0.5">
+            Xem và cập nhật thông tin tài khoản của bạn
+          </p>
+        </div>
+
+        {/* Form Body */}
+        <div className="p-6">
+          {successMessage && (
+            <div className="mb-6 p-3 bg-green-50 border border-green-200 text-green-700 rounded-md text-sm flex items-center gap-2">
+              <svg className="w-5 h-5 text-green-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              </svg>
+              <span>{successMessage}</span>
+            </div>
+          )}
+
+          {errorMessage && (
+            <div className="mb-6 p-3 bg-red-50 border border-red-200 text-red-600 rounded-md text-sm flex items-center gap-2">
+              <svg className="w-5 h-5 text-red-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+              <span>{errorMessage}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
+            {/* Email (Readonly) */}
+            <div>
+              <label
+                htmlFor="email"
+                className="block text-sm font-medium text-gray-700 mb-1"
+              >
+                Địa chỉ Email
+              </label>
+              <input
+                id="email"
+                type="email"
+                value={user?.email || ""}
+                disabled
+                className="w-full px-3.5 py-2 border border-gray-200 bg-gray-100 text-gray-500 rounded-md cursor-not-allowed text-sm"
+              />
+              <p className="mt-1 text-xs text-gray-500">
+                Email được dùng làm tên đăng nhập và không thể thay đổi
+              </p>
+            </div>
+
+            {/* Display Name */}
+            <div>
+              <label
+                htmlFor="displayName"
+                className="block text-sm font-medium text-gray-700 mb-1"
+              >
+                Tên hiển thị <span className="text-red-500">*</span>
+              </label>
+              <input
+                id="displayName"
+                type="text"
+                {...register("displayName")}
+                className={`w-full px-3.5 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                  errors.displayName ? "border-red-500" : "border-gray-300"
+                }`}
+                disabled={updateMutation.isPending}
+              />
+              {errors.displayName && (
+                <p className="mt-1 text-sm text-red-600">
+                  {errors.displayName.message}
+                </p>
+              )}
+            </div>
+
+            {/* Buttons */}
+            <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
+              <button
+                type="button"
+                onClick={() => reset({ displayName: user?.displayName || "" })}
+                disabled={!isDirty || updateMutation.isPending}
+                className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition"
+              >
+                Hủy bỏ
+              </button>
+
+              <button
+                type="submit"
+                disabled={!isDirty || updateMutation.isPending}
+                className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center gap-2"
+              >
+                {updateMutation.isPending && (
+                  <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+                  </svg>
+                )}
+                {updateMutation.isPending ? "Đang lưu..." : "Lưu thay đổi"}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default ProfilePage;
