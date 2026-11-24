@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useAuthStore } from "../store/auth";
 import { authApi, type RegisterDto, type LoginDto } from "../api/auth";
 import { userApi } from "../api/user";
@@ -6,6 +6,7 @@ import { normalizeError } from "../api/client";
 
 export const useAuth = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { setSession, clearSession, refreshToken } = useAuthStore();
 
   const register = async (dto: RegisterDto) => {
@@ -24,7 +25,8 @@ export const useAuth = () => {
       useAuthStore.getState().setAccessToken(accessToken);
       const user = await userApi.getMe();
       setSession({ accessToken, refreshToken, user });
-      navigate("/");
+      const from = (location.state as { from?: { pathname?: string } })?.from?.pathname || "/";
+      navigate(from, { replace: true });
       return { success: true };
     } catch (err: unknown) {
       return { success: false, error: normalizeError(err) };

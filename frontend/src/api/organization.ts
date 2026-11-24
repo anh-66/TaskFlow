@@ -4,6 +4,7 @@ import type {
   OrganizationPageResponse,
   CreateOrganizationDto,
   MemberPageResponse,
+  MemberResponse,
   UpdateMemberRoleDto,
   InvitationPageResponse,
   InviteMemberDto,
@@ -72,6 +73,36 @@ export const organizationApi = {
     invitationId: string
   ): Promise<void> => {
     await apiClient.delete(`/organizations/${id}/invitations/${invitationId}`);
+  },
+  acceptInvitation: async (token: string): Promise<MemberResponse> => {
+    // API Gateway route: /api/v1/invitations/** -> Organization Service
+    // POST /api/v1/invitations/{token}/accept
+    // Cần fallback thử cả /invitations/... và /organizations/invitations/... nếu backend controller mapping
+    try {
+      const res = await apiClient.post<MemberResponse>(
+        `/invitations/${token}/accept`
+      );
+      return res.data;
+    } catch (err: any) {
+      if (err.status === 404 || err.response?.status === 404) {
+        const res = await apiClient.post<MemberResponse>(
+          `/organizations/invitations/${token}/accept`
+        );
+        return res.data;
+      }
+      throw err;
+    }
+  },
+  rejectInvitation: async (token: string): Promise<void> => {
+    try {
+      await apiClient.post(`/invitations/${token}/reject`);
+    } catch (err: any) {
+      if (err.status === 404 || err.response?.status === 404) {
+        await apiClient.post(`/organizations/invitations/${token}/reject`);
+        return;
+      }
+      throw err;
+    }
   },
 };
 

@@ -91,6 +91,15 @@ export interface UpdateMemberRoleDto {
   role: "OWNER" | "ADMIN" | "MEMBER" | string;
 }
 
+export interface MemberResponse {
+  id: string;
+  organizationId: string;
+  userId: string;
+  role: string;
+  status: string;
+  joinedAt?: string;
+}
+
 export interface Project {
   id: string;
   orgId: string;
