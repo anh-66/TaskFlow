@@ -1,0 +1,251 @@
+export interface User {
+  id: string;
+  email?: string;
+  displayName: string;
+  active?: boolean;
+  createdAt?: string;
+}
+
+export interface Organization {
+  id: string;
+  name: string;
+  slug?: string;
+  description?: string;
+  status?: string;
+  myRole?: "OWNER" | "ADMIN" | "MEMBER" | string;
+  role?: "OWNER" | "ADMIN" | "MEMBER" | string;
+  createdBy?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface OrganizationPageResponse {
+  content: Organization[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export interface CreateOrganizationDto {
+  name: string;
+  description?: string;
+}
+
+export interface LookupUser {
+  id: string;
+  displayName: string;
+}
+
+export interface LookupUsersResponse {
+  users?: LookupUser[];
+}
+
+export interface OrganizationMember {
+  userId: string;
+  role: "OWNER" | "ADMIN" | "MEMBER" | string;
+  status: string;
+  joinedAt?: string;
+}
+
+export interface MemberPageResponse {
+  content: OrganizationMember[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export interface Invitation {
+  id: string;
+  email: string;
+  role: "OWNER" | "ADMIN" | "MEMBER" | string;
+  status: "PENDING" | "ACCEPTED" | "REJECTED" | "REVOKED" | "EXPIRED" | string;
+  expiresAt: string;
+  invitedBy?: string;
+}
+
+export interface InvitationPageResponse {
+  content: Invitation[];
+  pageable?: unknown;
+  totalElements: number;
+  totalPages: number;
+  size: number;
+  number: number;
+}
+
+export interface InviteMemberDto {
+  email: string;
+  role: "OWNER" | "ADMIN" | "MEMBER" | string;
+}
+
+export interface InvitationResponse {
+  invitationId: string;
+  email: string;
+  role: string;
+  expiresAt: string;
+  token: string;
+}
+
+export interface UpdateMemberRoleDto {
+  role: "OWNER" | "ADMIN" | "MEMBER" | string;
+}
+
+export interface MemberResponse {
+  id: string;
+  organizationId: string;
+  userId: string;
+  role: string;
+  status: string;
+  joinedAt?: string;
+}
+
+export type ProjectRole = "PROJECT_MANAGER" | "MEMBER" | "VIEWER";
+
+export interface Project {
+  id: string;
+  orgId?: string;
+  organizationId?: string;
+  name: string;
+  description?: string;
+  priority?: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+  status?: "ACTIVE" | "ARCHIVED" | "CANCELLED";
+  myProjectRole?: ProjectRole | "OWNER" | "ADMIN" | string;
+  startDate?: string;
+  endDate?: string;
+  createdBy?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ProjectMember {
+  userId: string;
+  role: ProjectRole | string;
+  status: "ACTIVE" | "REMOVED" | string;
+  joinedAt?: string;
+}
+
+export interface AddProjectMemberDto {
+  userId: string;
+  role: ProjectRole;
+}
+
+export interface UpdateProjectMemberRoleDto {
+  role: ProjectRole;
+}
+
+export type ProjectStatus = "ACTIVE" | "ARCHIVED" | "CANCELLED";
+
+export type ProjectStatusFilter = "ALL" | "ACTIVE" | "ARCHIVED";
+
+export interface CreateProjectDto {
+  name: string;
+  description?: string;
+  priority?: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+  startDate?: string;
+  endDate?: string;
+}
+
+export interface UpdateProjectDto {
+  name?: string;
+  description?: string;
+  priority?: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+  startDate?: string;
+  endDate?: string;
+}
+
+export interface PageResponse<T> {
+  content: T[];
+  totalElements: number;
+  totalPages: number;
+  size: number;
+  number: number;
+}
+
+export interface ApiErrorResponse {
+  timestamp: string;
+  status: number;
+  error: string;
+  message: string;
+  path: string;
+  fieldErrors?: Record<string, string>;
+}
+
+export type TaskStatus = "TODO" | "IN_PROGRESS" | "REVIEW" | "DONE";
+
+export type TaskPriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+
+export interface BoardTask {
+  id: string;
+  title: string;
+  priority: TaskPriority;
+  dueDate?: string | null;
+  assigneeIds: string[];
+  version: number;
+}
+
+export interface BoardColumn {
+  code: TaskStatus | string;
+  name: string;
+  position: number;
+  isDone: boolean;
+  truncated: boolean;
+  tasks: BoardTask[];
+}
+
+export interface BoardResponse {
+  columns: BoardColumn[];
+}
+
+export interface MoveTaskDto {
+  status: TaskStatus | string;
+  beforeTaskId?: string | null;
+  afterTaskId?: string | null;
+  version: number;
+}
+
+export interface TaskResponse {
+  id: string;
+  projectId: string;
+  title: string;
+  description?: string | null;
+  status: TaskStatus;
+  priority: TaskPriority;
+  startDate?: string | null;
+  dueDate?: string | null;
+  position: number;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+  assigneeIds: string[];
+}
+
+export interface CreateTaskDto {
+  projectId: string;
+  title: string;
+  description?: string;
+  status?: TaskStatus;
+  priority?: TaskPriority;
+  startDate?: string;
+  dueDate?: string;
+  assigneeIds?: string[];
+}
+
+export interface UpdateTaskDto {
+  title?: string;
+  description?: string;
+  priority?: TaskPriority;
+  startDate?: string | null;
+  dueDate?: string | null;
+  version: number;
+}
+
+export interface UpdateTaskStatusDto {
+  status: TaskStatus;
+  version: number;
+}
+
+export interface UpdateTaskAssigneesDto {
+  assigneeIds: string[];
+}
