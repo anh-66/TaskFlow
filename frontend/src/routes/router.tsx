@@ -9,6 +9,7 @@ import { OrganizationsPage } from "../pages/OrganizationsPage";
 import { OrganizationMembersPage } from "../pages/OrganizationMembersPage";
 import { InvitationPage } from "../pages/InvitationPage";
 import { ProjectsPage } from "../pages/ProjectsPage";
+import { ProjectDetailPage } from "../pages/ProjectDetailPage";
 
 export const router = createBrowserRouter([
   {
@@ -58,13 +59,12 @@ export const router = createBrowserRouter([
         Component: ProjectsPage,
       },
       {
+        path: "projects/:projectId",
+        Component: ProjectDetailPage,
+      },
+      {
         path: "orgs/:orgId/projects/:projectId",
-        Component: () => (
-          <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-            <h1 className="text-xl font-bold text-gray-800 mb-2">Dự án</h1>
-            <p className="text-gray-600">Nội dung dự án đang được phát triển.</p>
-          </div>
-        ),
+        Component: ProjectDetailPage,
       },
       {
         path: "profile",

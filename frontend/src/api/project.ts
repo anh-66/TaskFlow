@@ -5,6 +5,9 @@ import type {
   CreateProjectDto,
   UpdateProjectDto,
   ProjectStatusFilter,
+  ProjectMember,
+  AddProjectMemberDto,
+  UpdateProjectMemberRoleDto,
 } from "../types";
 
 export const projectApi = {
@@ -22,6 +25,10 @@ export const projectApi = {
       `/organizations/${orgId}/projects`,
       { params }
     );
+    return res.data;
+  },
+  getById: async (projectId: string): Promise<Project> => {
+    const res = await apiClient.get<Project>(`/projects/${projectId}`);
     return res.data;
   },
   create: async (orgId: string, dto: CreateProjectDto): Promise<Project> => {
@@ -43,5 +50,35 @@ export const projectApi = {
   },
   archive: async (projectId: string): Promise<void> => {
     await apiClient.post(`/projects/${projectId}/archive`);
+  },
+  listMembers: async (projectId: string): Promise<ProjectMember[]> => {
+    const res = await apiClient.get<ProjectMember[]>(
+      `/projects/${projectId}/members`
+    );
+    return res.data;
+  },
+  addMember: async (
+    projectId: string,
+    dto: AddProjectMemberDto
+  ): Promise<ProjectMember> => {
+    const res = await apiClient.post<ProjectMember>(
+      `/projects/${projectId}/members`,
+      dto
+    );
+    return res.data;
+  },
+  updateMemberRole: async (
+    projectId: string,
+    userId: string,
+    dto: UpdateProjectMemberRoleDto
+  ): Promise<ProjectMember> => {
+    const res = await apiClient.patch<ProjectMember>(
+      `/projects/${projectId}/members/${userId}`,
+      dto
+    );
+    return res.data;
+  },
+  removeMember: async (projectId: string, userId: string): Promise<void> => {
+    await apiClient.delete(`/projects/${projectId}/members/${userId}`);
   },
 };

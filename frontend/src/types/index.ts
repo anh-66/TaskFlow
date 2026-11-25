@@ -100,17 +100,38 @@ export interface MemberResponse {
   joinedAt?: string;
 }
 
+export type ProjectRole = "PROJECT_MANAGER" | "MEMBER" | "VIEWER";
+
 export interface Project {
   id: string;
-  orgId: string;
+  orgId?: string;
+  organizationId?: string;
   name: string;
   description?: string;
   priority?: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
   status?: "ACTIVE" | "ARCHIVED" | "CANCELLED";
-  myProjectRole?: "OWNER" | "ADMIN" | "MEMBER";
+  myProjectRole?: ProjectRole | "OWNER" | "ADMIN" | string;
   startDate?: string;
   endDate?: string;
+  createdBy?: string;
   createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ProjectMember {
+  userId: string;
+  role: ProjectRole | string;
+  status: "ACTIVE" | "REMOVED" | string;
+  joinedAt?: string;
+}
+
+export interface AddProjectMemberDto {
+  userId: string;
+  role: ProjectRole;
+}
+
+export interface UpdateProjectMemberRoleDto {
+  role: ProjectRole;
 }
 
 export type ProjectStatus = "ACTIVE" | "ARCHIVED" | "CANCELLED";
