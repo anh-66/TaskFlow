@@ -241,7 +241,11 @@ export const ProjectDetailPage: React.FC = () => {
       {/* Nội dung từng Tab */}
       {activeTab === "board" && (
         <div role="tabpanel" aria-label="Board">
-          <ProjectBoardTab projectId={project.id} />
+          <ProjectBoardTab
+            projectId={project.id}
+            myProjectRole={project.myProjectRole}
+            organizationId={resolvedOrgId}
+          />
         </div>
       )}
 

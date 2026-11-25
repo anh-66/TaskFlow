@@ -196,3 +196,27 @@ export interface BoardColumn {
 export interface BoardResponse {
   columns: BoardColumn[];
 }
+
+export interface MoveTaskDto {
+  status: TaskStatus | string;
+  beforeTaskId?: string | null;
+  afterTaskId?: string | null;
+  version: number;
+}
+
+export interface TaskResponse {
+  id: string;
+  projectId: string;
+  title: string;
+  description?: string | null;
+  status: TaskStatus;
+  priority: TaskPriority;
+  startDate?: string | null;
+  dueDate?: string | null;
+  position: number;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+  assigneeIds: string[];
+}

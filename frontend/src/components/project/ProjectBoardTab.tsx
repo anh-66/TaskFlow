@@ -1,12 +1,48 @@
-import React, { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import React, { useMemo, useState } from "react";
+import {
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  PointerSensor,
+  closestCorners,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { taskApi } from "../../api/task";
+import { organizationApi } from "../../api/organization";
 import { normalizeError } from "../../api/client";
+import { useAuthStore } from "../../store/auth";
 import { useUserNames } from "../../hooks/useUserNames";
-import type { BoardColumn, BoardTask, TaskPriority } from "../../types";
+import {
+  applyOptimisticMove,
+  calculateMoveTarget,
+  canUserDragTask,
+  getColumnDroppableId,
+  type MoveTarget,
+} from "../../utils/boardDnd";
+import type {
+  BoardColumn,
+  BoardResponse,
+  BoardTask,
+  Organization,
+  TaskPriority,
+} from "../../types";
 
 interface ProjectBoardTabProps {
   projectId: string;
+  myProjectRole?: string;
+  organizationId?: string;
 }
 
 const COLUMN_FALLBACK_NAMES: Record<string, string> = {
@@ -72,16 +108,20 @@ const formatDueDate = (dueDate: string): string => {
     : parsed.toLocaleDateString("vi-VN");
 };
 
-interface TaskCardProps {
+interface TaskCardContentProps {
   task: BoardTask;
   isDoneColumn: boolean;
   getName: (userId?: string | null) => string;
+  canDrag: boolean;
+  isDragging?: boolean;
 }
 
-const TaskCard: React.FC<TaskCardProps> = ({
+const TaskCardContent: React.FC<TaskCardContentProps> = ({
   task,
   isDoneColumn,
   getName,
+  canDrag,
+  isDragging = false,
 }) => {
   const overdue = isTaskOverdue(task.dueDate, isDoneColumn);
   const priorityLabel = PRIORITY_LABELS[task.priority] || task.priority;
@@ -92,13 +132,13 @@ const TaskCard: React.FC<TaskCardProps> = ({
     PRIORITY_BORDER_CLASSES[task.priority] || "border-l-gray-300";
 
   return (
-    <article
-      data-testid={`board-task-${task.id}`}
-      className={`rounded-lg bg-white p-3.5 shadow-sm border border-l-4 transition hover:shadow-md ${priorityBorderClass} ${
+    <div
+      className={`rounded-lg bg-white p-3.5 shadow-sm border border-l-4 transition ${priorityBorderClass} ${
         overdue ? "border-red-300 bg-red-50/30" : "border-gray-200"
+      } ${canDrag ? "hover:shadow-md cursor-grab active:cursor-grabbing" : "opacity-95"} ${
+        isDragging ? "shadow-lg ring-2 ring-indigo-400" : ""
       }`}
     >
-      {/* Tiêu đề & Priority */}
       <div className="flex items-start justify-between gap-2">
         <h4 className="text-sm font-medium text-gray-900 leading-snug break-words">
           {task.title}
@@ -139,7 +179,6 @@ const TaskCard: React.FC<TaskCardProps> = ({
         )}
       </div>
 
-      {/* Người được giao */}
       <div className="mt-3 pt-2.5 border-t border-gray-100 flex items-center justify-between gap-2">
         {task.assigneeIds && task.assigneeIds.length > 0 ? (
           <div className="flex flex-wrap items-center gap-1.5">
@@ -162,13 +201,173 @@ const TaskCard: React.FC<TaskCardProps> = ({
           <span className="text-xs text-gray-400 italic">Chưa giao</span>
         )}
       </div>
+    </div>
+  );
+};
+
+interface SortableTaskCardProps {
+  task: BoardTask;
+  isDoneColumn: boolean;
+  getName: (userId?: string | null) => string;
+  canDrag: boolean;
+}
+
+const SortableTaskCard: React.FC<SortableTaskCardProps> = ({
+  task,
+  isDoneColumn,
+  getName,
+  canDrag,
+}) => {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
+    id: task.id,
+    disabled: !canDrag,
+  });
+
+  const style: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.4 : 1,
+  };
+
+  return (
+    <article
+      ref={setNodeRef}
+      style={style}
+      data-testid={`board-task-${task.id}`}
+      data-draggable={canDrag ? "true" : "false"}
+      {...(canDrag ? attributes : {})}
+      {...(canDrag ? listeners : {})}
+    >
+      <TaskCardContent
+        task={task}
+        isDoneColumn={isDoneColumn}
+        getName={getName}
+        canDrag={canDrag}
+      />
     </article>
+  );
+};
+
+interface DroppableColumnProps {
+  column: BoardColumn;
+  getName: (userId?: string | null) => string;
+  currentUserId: string | undefined;
+  canManageAllTasks: boolean;
+}
+
+const DroppableColumn: React.FC<DroppableColumnProps> = ({
+  column,
+  getName,
+  currentUserId,
+  canManageAllTasks,
+}) => {
+  const columnTitle =
+    column.name || COLUMN_FALLBACK_NAMES[column.code] || column.code;
+  const headerAccent =
+    COLUMN_HEADER_ACCENTS[column.code] || "border-t-indigo-500";
+  const tasks = column.tasks || [];
+  const isDoneCol = Boolean(column.isDone || column.code === "DONE");
+
+  const { setNodeRef, isOver } = useDroppable({
+    id: getColumnDroppableId(column.code),
+  });
+
+  return (
+    <section
+      ref={setNodeRef}
+      aria-label={`Cột ${columnTitle}`}
+      className={`rounded-lg border border-gray-200 border-t-4 ${headerAccent} bg-gray-50/80 flex flex-col min-h-[240px] transition ${
+        isOver ? "ring-2 ring-indigo-300 bg-indigo-50/30" : ""
+      }`}
+    >
+      <div className="px-4 py-3 border-b border-gray-200 bg-white/80 rounded-t-md flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-gray-800 truncate">
+          {columnTitle}
+        </h3>
+        <span className="inline-flex items-center justify-center px-2 py-0.5 text-xs font-medium rounded-full bg-gray-200 text-gray-700">
+          {tasks.length}
+        </span>
+      </div>
+
+      {column.truncated && (
+        <div
+          role="status"
+          className="mx-3 mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 flex items-start gap-2"
+        >
+          <svg
+            className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"
+            />
+          </svg>
+          <span>
+            Cột này đang hiển thị số lượng giới hạn (danh sách đã bị rút gọn).
+          </span>
+        </div>
+      )}
+
+      <SortableContext
+        items={tasks.map((t) => t.id)}
+        strategy={verticalListSortingStrategy}
+      >
+        <div className="p-3 space-y-3 flex-1">
+          {tasks.length === 0 ? (
+            <div className="rounded-md border border-dashed border-gray-300 bg-white/50 p-6 text-center text-xs text-gray-400">
+              Chưa có công việc nào
+            </div>
+          ) : (
+            tasks.map((task) => (
+              <SortableTaskCard
+                key={task.id}
+                task={task}
+                isDoneColumn={isDoneCol}
+                getName={getName}
+                canDrag={canUserDragTask(task, currentUserId, canManageAllTasks)}
+              />
+            ))
+          )}
+        </div>
+      </SortableContext>
+    </section>
   );
 };
 
 export const ProjectBoardTab: React.FC<ProjectBoardTabProps> = ({
   projectId,
+  myProjectRole,
+  organizationId,
 }) => {
+  const queryClient = useQueryClient();
+  const currentUser = useAuthStore((s) => s.user);
+  const [activeTask, setActiveTask] = useState<{
+    task: BoardTask;
+    isDoneColumn: boolean;
+  } | null>(null);
+  const [boardError, setBoardError] = useState<string | null>(null);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: 5 },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
+
   const {
     data: board,
     isLoading,
@@ -181,12 +380,23 @@ export const ProjectBoardTab: React.FC<ProjectBoardTabProps> = ({
     enabled: Boolean(projectId),
   });
 
+  const { data: orgData } = useQuery<Organization>({
+    queryKey: ["organization", organizationId],
+    queryFn: () => organizationApi.getById(organizationId!),
+    enabled: Boolean(organizationId),
+  });
+
+  const canManageAllTasks =
+    myProjectRole === "PROJECT_MANAGER" ||
+    myProjectRole === "OWNER" ||
+    orgData?.myRole === "OWNER" ||
+    orgData?.role === "OWNER";
+
   const columns: BoardColumn[] = useMemo(() => {
     if (!board?.columns) return [];
     return [...board.columns].sort((a, b) => a.position - b.position);
   }, [board]);
 
-  // Gom toàn bộ assigneeIds trên tất cả các cột để tra cứu qua /users/lookup một lần duy nhất
   const allAssigneeIds = useMemo(() => {
     const ids: string[] = [];
     for (const col of columns) {
@@ -200,6 +410,107 @@ export const ProjectBoardTab: React.FC<ProjectBoardTabProps> = ({
   }, [columns]);
 
   const { getName } = useUserNames(allAssigneeIds);
+
+  const moveMutation = useMutation({
+    mutationFn: (target: MoveTarget) =>
+      taskApi.moveTask(target.task.id, {
+        status: target.targetStatus,
+        beforeTaskId: target.beforeTaskId,
+        afterTaskId: target.afterTaskId,
+        version: target.task.version,
+      }),
+    onMutate: async (target) => {
+      setBoardError(null);
+      await queryClient.cancelQueries({ queryKey: ["projectBoard", projectId] });
+      const previousBoard = queryClient.getQueryData<BoardResponse>([
+        "projectBoard",
+        projectId,
+      ]);
+      if (previousBoard) {
+        queryClient.setQueryData<BoardResponse>(
+          ["projectBoard", projectId],
+          applyOptimisticMove(
+            previousBoard,
+            target.task.id,
+            target.targetStatus,
+            target.targetIndex
+          )
+        );
+      }
+      return { previousBoard };
+    },
+    onError: (err: unknown, _target, context) => {
+      if (context?.previousBoard) {
+        queryClient.setQueryData(
+          ["projectBoard", projectId],
+          context.previousBoard
+        );
+      }
+      const norm = normalizeError(err);
+      if (norm.status === 403) {
+        setBoardError(
+          "Bạn không có quyền thực hiện thao tác này (không thể chuyển công việc sang Hoàn thành)."
+        );
+      } else if (norm.status === 409) {
+        setBoardError(
+          "Dữ liệu đã thay đổi bởi người khác. Bảng công việc đã được tải lại."
+        );
+        queryClient.invalidateQueries({ queryKey: ["projectBoard", projectId] });
+      } else {
+        setBoardError(norm.message || "Không thể di chuyển công việc.");
+      }
+    },
+    onSuccess: (updatedTask) => {
+      queryClient.setQueryData<BoardResponse>(
+        ["projectBoard", projectId],
+        (current) => {
+          if (!current) return current;
+          return {
+            ...current,
+            columns: current.columns.map((col) => ({
+              ...col,
+              tasks: col.tasks.map((t) =>
+                t.id === updatedTask.id
+                  ? { ...t, version: updatedTask.version }
+                  : t
+              ),
+            })),
+          };
+        }
+      );
+    },
+  });
+
+  const handleDragStart = (event: DragStartEvent) => {
+    const activeId = String(event.active.id);
+    for (const col of columns) {
+      const found = col.tasks.find((t) => t.id === activeId);
+      if (found) {
+        setActiveTask({
+          task: found,
+          isDoneColumn: Boolean(col.isDone || col.code === "DONE"),
+        });
+        break;
+      }
+    }
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    setActiveTask(null);
+    if (!event.over || !board) return;
+
+    const activeId = String(event.active.id);
+    const overId = String(event.over.id);
+
+    const target = calculateMoveTarget(board, activeId, overId);
+    if (!target) return;
+
+    if (!canUserDragTask(target.task, currentUser?.id, canManageAllTasks)) {
+      return;
+    }
+
+    moveMutation.mutate(target);
+  };
 
   if (isLoading) {
     return (
@@ -250,76 +561,54 @@ export const ProjectBoardTab: React.FC<ProjectBoardTabProps> = ({
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
-      {columns.map((column) => {
-        const columnTitle =
-          column.name || COLUMN_FALLBACK_NAMES[column.code] || column.code;
-        const headerAccent =
-          COLUMN_HEADER_ACCENTS[column.code] || "border-t-indigo-500";
-        const tasks = column.tasks || [];
-        const isDoneCol = Boolean(column.isDone || column.code === "DONE");
-
-        return (
-          <section
-            key={column.code}
-            aria-label={`Cột ${columnTitle}`}
-            className={`rounded-lg border border-gray-200 border-t-4 ${headerAccent} bg-gray-50/80 flex flex-col min-h-[240px]`}
+    <div className="space-y-4">
+      {boardError && (
+        <div
+          role="alert"
+          className="p-4 rounded-md border border-red-200 bg-red-50 text-red-700 text-sm flex items-center justify-between"
+        >
+          <span>{boardError}</span>
+          <button
+            type="button"
+            onClick={() => setBoardError(null)}
+            aria-label="Đóng thông báo lỗi"
+            className="text-red-500 hover:text-red-700 font-bold ml-4"
           >
-            {/* Header cột */}
-            <div className="px-4 py-3 border-b border-gray-200 bg-white/80 rounded-t-md flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-gray-800 truncate">
-                {columnTitle}
-              </h3>
-              <span className="inline-flex items-center justify-center px-2 py-0.5 text-xs font-medium rounded-full bg-gray-200 text-gray-700">
-                {tasks.length}
-              </span>
-            </div>
+            &times;
+          </button>
+        </div>
+      )}
 
-            {/* Cảnh báo khi cột bị truncated */}
-            {column.truncated && (
-              <div
-                role="status"
-                className="mx-3 mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 flex items-start gap-2"
-              >
-                <svg
-                  className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"
-                  />
-                </svg>
-                <span>
-                  Cột này đang hiển thị số lượng giới hạn (danh sách đã bị rút gọn).
-                </span>
-              </div>
-            )}
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCorners}
+        onDragStart={handleDragStart}
+        onDragEnd={handleDragEnd}
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
+          {columns.map((column) => (
+            <DroppableColumn
+              key={column.code}
+              column={column}
+              getName={getName}
+              currentUserId={currentUser?.id}
+              canManageAllTasks={canManageAllTasks}
+            />
+          ))}
+        </div>
 
-            {/* Danh sách thẻ task */}
-            <div className="p-3 space-y-3 flex-1">
-              {tasks.length === 0 ? (
-                <div className="rounded-md border border-dashed border-gray-300 bg-white/50 p-6 text-center text-xs text-gray-400">
-                  Chưa có công việc nào
-                </div>
-              ) : (
-                tasks.map((task) => (
-                  <TaskCard
-                    key={task.id}
-                    task={task}
-                    isDoneColumn={isDoneCol}
-                    getName={getName}
-                  />
-                ))
-              )}
-            </div>
-          </section>
-        );
-      })}
+        <DragOverlay>
+          {activeTask ? (
+            <TaskCardContent
+              task={activeTask.task}
+              isDoneColumn={activeTask.isDoneColumn}
+              getName={getName}
+              canDrag
+              isDragging
+            />
+          ) : null}
+        </DragOverlay>
+      </DndContext>
     </div>
   );
 };
