@@ -11,6 +11,9 @@ import { InvitationPage } from "../pages/InvitationPage";
 import { ProjectsPage } from "../pages/ProjectsPage";
 import { ProjectDetailPage } from "../pages/ProjectDetailPage";
 
+import ErrorPage403 from "../components/common/ErrorPage403";
+import ErrorPage404 from "../components/common/ErrorPage404";
+import ErrorPage503 from "../components/common/ErrorPage503";
 export const router = createBrowserRouter([
   {
     path: "/",
@@ -69,6 +72,34 @@ export const router = createBrowserRouter([
       {
         path: "profile",
         Component: ProfilePage,
+      },
+      {
+        path: "403",
+        Component: ErrorPage403,
+      },
+      {
+        path: "404",
+        Component: ErrorPage404,
+      },
+      {
+        path: "503",
+        Component: ErrorPage503,
+      },
+      {
+        path: "*",
+        Component: ErrorPage404,
+      },
+      {
+        path: "404",
+        Component: ErrorPage404,
+      },
+      {
+        path: "503",
+        Component: ErrorPage503,
+      },
+      {
+        path: "*",
+        Component: ErrorPage404,
       },
     ],
   },
