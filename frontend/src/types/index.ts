@@ -170,3 +170,29 @@ export interface ApiErrorResponse {
   path: string;
   fieldErrors?: Record<string, string>;
 }
+
+export type TaskStatus = "TODO" | "IN_PROGRESS" | "REVIEW" | "DONE";
+
+export type TaskPriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+
+export interface BoardTask {
+  id: string;
+  title: string;
+  priority: TaskPriority;
+  dueDate?: string | null;
+  assigneeIds: string[];
+  version: number;
+}
+
+export interface BoardColumn {
+  code: TaskStatus | string;
+  name: string;
+  position: number;
+  isDone: boolean;
+  truncated: boolean;
+  tasks: BoardTask[];
+}
+
+export interface BoardResponse {
+  columns: BoardColumn[];
+}

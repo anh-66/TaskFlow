@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { projectApi } from "../api/project";
 import { normalizeError } from "../api/client";
 import { ProjectMembersTab } from "../components/project/ProjectMembersTab";
+import { ProjectBoardTab } from "../components/project/ProjectBoardTab";
 import { useUserNames } from "../hooks/useUserNames";
 
 type ProjectTabKey = "board" | "members" | "info";
@@ -239,17 +240,8 @@ export const ProjectDetailPage: React.FC = () => {
 
       {/* Nội dung từng Tab */}
       {activeTab === "board" && (
-        <div
-          role="tabpanel"
-          aria-label="Board"
-          className="bg-white p-8 rounded-lg shadow-sm border border-gray-200 text-center space-y-2"
-        >
-          <h2 className="text-lg font-semibold text-gray-800">
-            Bảng công việc (Kanban Board)
-          </h2>
-          <p className="text-sm text-gray-500">
-            Bảng công việc theo trạng thái sẽ được triển khai ở Task 6.11.
-          </p>
+        <div role="tabpanel" aria-label="Board">
+          <ProjectBoardTab projectId={project.id} />
         </div>
       )}
 

@@ -6,6 +6,7 @@ import { ProjectDetailPage } from "./ProjectDetailPage";
 import { projectApi } from "../api/project";
 import { organizationApi } from "../api/organization";
 import { userApi } from "../api/user";
+import { taskApi } from "../api/task";
 
 const mockAuthState = {
   user: { id: "user-pm", displayName: "PM User" },
@@ -37,6 +38,12 @@ vi.mock("../api/organization", () => ({
 vi.mock("../api/user", () => ({
   userApi: {
     lookupUsers: vi.fn(),
+  },
+}));
+
+vi.mock("../api/task", () => ({
+  taskApi: {
+    getBoard: vi.fn(),
   },
 }));
 
@@ -119,6 +126,70 @@ describe("ProjectDetailPage", () => {
       { id: "user-member", displayName: "Trần Thành Viên" },
       { id: "user-candidate", displayName: "Lê Ứng Viên" },
     ]);
+
+    vi.mocked(taskApi.getBoard).mockResolvedValue({
+      columns: [
+        {
+          code: "TODO",
+          name: "Cần làm",
+          position: 0,
+          isDone: false,
+          truncated: false,
+          tasks: [
+            {
+              id: "task-1",
+              title: "Thiết kế giao diện Board",
+              priority: "HIGH",
+              dueDate: "2020-01-15",
+              assigneeIds: ["user-member"],
+              version: 1,
+            },
+          ],
+        },
+        {
+          code: "IN_PROGRESS",
+          name: "Đang thực hiện",
+          position: 1,
+          isDone: false,
+          truncated: true,
+          tasks: [
+            {
+              id: "task-2",
+              title: "Tích hợp API Board",
+              priority: "URGENT",
+              dueDate: "2099-12-31",
+              assigneeIds: [],
+              version: 2,
+            },
+          ],
+        },
+        {
+          code: "REVIEW",
+          name: "Đang duyệt",
+          position: 2,
+          isDone: false,
+          truncated: false,
+          tasks: [],
+        },
+        {
+          code: "DONE",
+          name: "Hoàn thành",
+          position: 3,
+          isDone: true,
+          truncated: false,
+          tasks: [
+            {
+              id: "task-3",
+              title: "Khởi tạo dự án",
+              priority: "LOW",
+              dueDate: "2020-01-10",
+              assigneeIds: ["user-pm"],
+              version: 1,
+            },
+          ],
+        },
+      ],
+    });
   });
 
   it("mặc định hiển thị tab Board và chuyển được sang tab Thành viên, Thông tin", async () => {
@@ -133,9 +204,7 @@ describe("ProjectDetailPage", () => {
     const infoTab = screen.getByRole("tab", { name: "Thông tin" });
 
     expect(boardTab).toHaveAttribute("aria-selected", "true");
-    expect(
-      screen.getByText(/Bảng công việc \(Kanban Board\)/i)
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Thiết kế giao diện Board")).toBeInTheDocument();
 
     fireEvent.click(infoTab);
     expect(infoTab).toHaveAttribute("aria-selected", "true");
@@ -269,6 +338,60 @@ describe("ProjectDetailPage", () => {
 
     expect(
       await screen.findByText("Xung đột phiên bản thành viên")
+    ).toBeInTheDocument();
+  });
+
+  it("tab Board hiển thị 4 cột, lookup tên người được giao gộp một lần, đánh dấu đỏ task quá hạn, cột trống và cảnh báo truncated", async () => {
+    renderProjectDetail("/projects/proj-1");
+
+    expect(
+      await screen.findByText("Thiết kế giao diện Board")
+    ).toBeInTheDocument();
+
+    // 4 cột
+    expect(screen.getByRole("region", { name: "Cột Cần làm" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Cột Đang thực hiện" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Cột Đang duyệt" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Cột Hoàn thành" })
+    ).toBeInTheDocument();
+
+    // Lookup gộp tên người được giao + người tạo project
+    await waitFor(() => {
+      expect(screen.getByText("Trần Thành Viên")).toBeInTheDocument();
+      expect(screen.getByText("Nguyễn Quản Lý")).toBeInTheDocument();
+    });
+    expect(screen.getByText("Chưa giao")).toBeInTheDocument();
+
+    // Task quá hạn ở cột chưa Done được đánh dấu "(Quá hạn)", còn task ở cột Done không bị đánh dấu quá hạn
+    const overdueLabels = screen.getAllByText("(Quá hạn)");
+    expect(overdueLabels).toHaveLength(1);
+
+    // Cột trống
+    expect(screen.getByText("Chưa có công việc nào")).toBeInTheDocument();
+
+    // Cảnh báo truncated ở cột Đang thực hiện
+    expect(
+      screen.getByText(/danh sách đã bị rút gọn/i)
+    ).toBeInTheDocument();
+  });
+
+  it("tab Board hiển thị thông báo lỗi khi gọi API thất bại", async () => {
+    vi.mocked(taskApi.getBoard).mockRejectedValueOnce({
+      status: 403,
+      message: "Forbidden",
+    });
+
+    renderProjectDetail("/projects/proj-1");
+
+    expect(
+      await screen.findByText(
+        "Bạn không có quyền xem bảng công việc của dự án này."
+      )
     ).toBeInTheDocument();
   });
 });
