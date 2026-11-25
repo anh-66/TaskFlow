@@ -220,3 +220,32 @@ export interface TaskResponse {
   version: number;
   assigneeIds: string[];
 }
+
+export interface CreateTaskDto {
+  projectId: string;
+  title: string;
+  description?: string;
+  status?: TaskStatus;
+  priority?: TaskPriority;
+  startDate?: string;
+  dueDate?: string;
+  assigneeIds?: string[];
+}
+
+export interface UpdateTaskDto {
+  title?: string;
+  description?: string;
+  priority?: TaskPriority;
+  startDate?: string | null;
+  dueDate?: string | null;
+  version: number;
+}
+
+export interface UpdateTaskStatusDto {
+  status: TaskStatus;
+  version: number;
+}
+
+export interface UpdateTaskAssigneesDto {
+  assigneeIds: string[];
+}

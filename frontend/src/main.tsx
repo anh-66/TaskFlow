@@ -1,4 +1,4 @@
-import React from "react";
+import { Toaster } from "react-hot-toast";
 import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import App from "./App";

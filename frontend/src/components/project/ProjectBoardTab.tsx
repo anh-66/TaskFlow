@@ -24,6 +24,8 @@ import { organizationApi } from "../../api/organization";
 import { normalizeError } from "../../api/client";
 import { useAuthStore } from "../../store/auth";
 import { useUserNames } from "../../hooks/useUserNames";
+import { CreateTaskModal } from "./CreateTaskModal";
+import { TaskDetailModal } from "./TaskDetailModal";
 import {
   applyOptimisticMove,
   calculateMoveTarget,
@@ -210,6 +212,7 @@ interface SortableTaskCardProps {
   isDoneColumn: boolean;
   getName: (userId?: string | null) => string;
   canDrag: boolean;
+  onSelect: (taskId: string) => void;
 }
 
 const SortableTaskCard: React.FC<SortableTaskCardProps> = ({
@@ -217,6 +220,7 @@ const SortableTaskCard: React.FC<SortableTaskCardProps> = ({
   isDoneColumn,
   getName,
   canDrag,
+  onSelect,
 }) => {
   const {
     attributes,
@@ -242,6 +246,7 @@ const SortableTaskCard: React.FC<SortableTaskCardProps> = ({
       style={style}
       data-testid={`board-task-${task.id}`}
       data-draggable={canDrag ? "true" : "false"}
+      onClick={() => onSelect(task.id)}
       {...(canDrag ? attributes : {})}
       {...(canDrag ? listeners : {})}
     >
@@ -260,6 +265,7 @@ interface DroppableColumnProps {
   getName: (userId?: string | null) => string;
   currentUserId: string | undefined;
   canManageAllTasks: boolean;
+  onSelectTask: (taskId: string) => void;
 }
 
 const DroppableColumn: React.FC<DroppableColumnProps> = ({
@@ -267,6 +273,7 @@ const DroppableColumn: React.FC<DroppableColumnProps> = ({
   getName,
   currentUserId,
   canManageAllTasks,
+  onSelectTask,
 }) => {
   const columnTitle =
     column.name || COLUMN_FALLBACK_NAMES[column.code] || column.code;
@@ -337,6 +344,7 @@ const DroppableColumn: React.FC<DroppableColumnProps> = ({
                 isDoneColumn={isDoneCol}
                 getName={getName}
                 canDrag={canUserDragTask(task, currentUserId, canManageAllTasks)}
+                onSelect={onSelectTask}
               />
             ))
           )}
@@ -358,6 +366,9 @@ export const ProjectBoardTab: React.FC<ProjectBoardTabProps> = ({
     isDoneColumn: boolean;
   } | null>(null);
   const [boardError, setBoardError] = useState<string | null>(null);
+  const [boardSuccess, setBoardSuccess] = useState<string | null>(null);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -562,6 +573,51 @@ export const ProjectBoardTab: React.FC<ProjectBoardTabProps> = ({
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <p className="text-sm text-gray-500">
+          Nhấn vào thẻ công việc để xem chi tiết, hoặc kéo thả để cập nhật trạng thái.
+        </p>
+        {canManageAllTasks && (
+          <button
+            type="button"
+            onClick={() => setIsCreateModalOpen(true)}
+            className="inline-flex items-center justify-center gap-2 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 transition shadow-sm"
+          >
+            <svg
+              className="w-4 h-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M12 4v16m8-8H4"
+              />
+            </svg>
+            Thêm task
+          </button>
+        )}
+      </div>
+
+      {boardSuccess && (
+        <div
+          role="status"
+          className="p-4 rounded-md border border-green-200 bg-green-50 text-green-700 text-sm flex items-center justify-between"
+        >
+          <span>{boardSuccess}</span>
+          <button
+            type="button"
+            onClick={() => setBoardSuccess(null)}
+            aria-label="Đóng thông báo"
+            className="text-green-600 hover:text-green-800 font-bold ml-4"
+          >
+            &times;
+          </button>
+        </div>
+      )}
+
       {boardError && (
         <div
           role="alert"
@@ -593,6 +649,7 @@ export const ProjectBoardTab: React.FC<ProjectBoardTabProps> = ({
               getName={getName}
               currentUserId={currentUser?.id}
               canManageAllTasks={canManageAllTasks}
+              onSelectTask={(id) => setSelectedTaskId(id)}
             />
           ))}
         </div>
@@ -609,6 +666,21 @@ export const ProjectBoardTab: React.FC<ProjectBoardTabProps> = ({
           ) : null}
         </DragOverlay>
       </DndContext>
+
+      <CreateTaskModal
+        isOpen={isCreateModalOpen}
+        projectId={projectId}
+        onClose={() => setIsCreateModalOpen(false)}
+        onSuccess={(msg) => setBoardSuccess(msg)}
+      />
+
+      <TaskDetailModal
+        taskId={selectedTaskId}
+        projectId={projectId}
+        canManageAllTasks={canManageAllTasks}
+        onClose={() => setSelectedTaskId(null)}
+        onSuccess={(msg) => setBoardSuccess(msg)}
+      />
     </div>
   );
 };
