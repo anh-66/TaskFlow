@@ -124,7 +124,9 @@ describe("ProjectDetailPage", () => {
   it("mặc định hiển thị tab Board và chuyển được sang tab Thành viên, Thông tin", async () => {
     renderProjectDetail();
 
-    expect(await screen.findByText("Dự án Alpha")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Dự án Alpha" })
+    ).toBeInTheDocument();
 
     const boardTab = screen.getByRole("tab", { name: "Board" });
     const membersTab = screen.getByRole("tab", { name: "Thành viên" });

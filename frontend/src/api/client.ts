@@ -30,6 +30,17 @@ apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 
 // ---------- Error normalization ----------
 export function normalizeError(error: unknown): ApiError {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "status" in error &&
+    "message" in error &&
+    typeof (error as ApiError).status === "number" &&
+    typeof (error as ApiError).message === "string" &&
+    !axios.isAxiosError(error)
+  ) {
+    return error as ApiError;
+  }
   if (axios.isAxiosError(error)) {
     const response = error.response;
     return {
