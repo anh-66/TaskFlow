@@ -116,35 +116,25 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
         dueDate: values.dueDate || undefined,
         assigneeIds: values.assigneeId ? [values.assigneeId] : [],
       }),
-    onSuccess: () => {\n        toast.success(\'Đã tạo công việc mới thành công.\');\n        queryClient.invalidateQueries({ queryKey: [\"projectBoard\", projectId] });\n        onSuccess?.(\"Đã tạo công việc mới thành công.\");\n        onClose();\n      }
+    onSuccess: () => {
+      toast.success("Đã tạo công việc mới thành công.");
       queryClient.invalidateQueries({ queryKey: ["projectBoard", projectId] });
       onSuccess?.("Đã tạo công việc mới thành công.");
       onClose();
     },
     onError: (err: unknown) => {
-        const norm = normalizeError(err);
-        if (norm.status === 403) {
-          setServerError("Bạn không có quyền tạo công việc trong dự án này.");
-          toast.error('Không có quyền tạo công việc.');
-        } else if (norm.status === 422) {
-          setServerError(
-            norm.message || "Không thể tạo công việc (kiểm tra trạng thái dự án hoặc người được giao)."
-          );
-          toast.error(norm.message || 'Lỗi tạo công việc.');
-        } else {
-          setServerError(norm.message || "Không thể tạo công việc mới.");
-          toast.error(norm.message || 'Không thể tạo công việc.');
-        }
-      }
       const norm = normalizeError(err);
       if (norm.status === 403) {
         setServerError("Bạn không có quyền tạo công việc trong dự án này.");
+        toast.error("Không có quyền tạo công việc.");
       } else if (norm.status === 422) {
         setServerError(
           norm.message || "Không thể tạo công việc (kiểm tra trạng thái dự án hoặc người được giao)."
         );
+        toast.error(norm.message || "Lỗi tạo công việc.");
       } else {
         setServerError(norm.message || "Không thể tạo công việc mới.");
+        toast.error(norm.message || "Không thể tạo công việc.");
       }
     },
   });

@@ -1,4 +1,4 @@
-import React, { Component, ErrorInfo, ReactNode } from 'react';
+import { Component, ErrorInfo, ReactNode } from 'react';
 import ErrorPage503 from './ErrorPage503';
 
 interface Props {
@@ -21,13 +21,13 @@ class ErrorBoundary extends Component<Props, State> {
     return { hasError: true };
   }
 
-  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+  override componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     // You can log error to an error reporting service
     console.error('ErrorBoundary caught an error', error, errorInfo);
     this.setState({ errorInfo });
   }
 
-  render() {
+  override render() {
     if (this.state.hasError) {
       // Render fallback UI (503 page)
       return <ErrorPage503 />;

@@ -215,20 +215,6 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
         version: currentVersion,
       }),
     onSuccess: (updated) => {
-        setCurrentVersion(updated.version);
-        reset(toFormValues(updated));
-        queryClient.setQueryData(["task", taskId], updated);
-        queryClient.invalidateQueries({ queryKey: ["projectBoard", projectId] });
-        setFeedback({ type: "success", message: "Đã cập nhật thông tin công việc." });
-        toast.success('Cập nhật công việc thành công.');
-      }
-        setCurrentVersion(updated.version);
-        reset(toFormValues(updated));
-        queryClient.setQueryData(["task", taskId], updated);
-        queryClient.invalidateQueries({ queryKey: ["projectBoard", projectId] });
-        setFeedback({ type: "success", message: "Đã cập nhật thông tin công việc." });
-        toast.success('Cập nhật công việc thành công.');
-      }
       setCurrentVersion(updated.version);
       reset(toFormValues(updated));
       queryClient.setQueryData(["task", taskId], updated);
@@ -237,90 +223,36 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
         type: "success",
         message: "Đã cập nhật thông tin công việc.",
       });
+      toast.success("Cập nhật công việc thành công.");
     },
     onError: async (err: unknown) => {
-        const norm = normalizeError(err);
-        if (norm.status === 409) {
-          await reloadLatestOnConflict();
-          toast.error('Dữ liệu đã thay đổi, đã tải lại.');
-        } else if (norm.status === 403) {
-          setFeedback({
-            type: "error",
-            message: "Bạn không có quyền chỉnh sửa công việc này.",
-          });
-          toast.error('Không có quyền chỉnh sửa công việc.');
-        } else {
-          setFeedback({
-            type: "error",
-            message: norm.message || "Không thể cập nhật công việc.",
-          });
-          toast.error(norm.message || 'Không thể cập nhật công việc.');
-        }
-      }
       const norm = normalizeError(err);
       if (norm.status === 409) {
         await reloadLatestOnConflict();
+        toast.error("Dữ liệu đã thay đổi, đã tải lại.");
       } else if (norm.status === 403) {
         setFeedback({
           type: "error",
           message: "Bạn không có quyền chỉnh sửa công việc này.",
         });
+        toast.error("Không có quyền chỉnh sửa công việc.");
       } else {
         setFeedback({
           type: "error",
           message: norm.message || "Không thể cập nhật công việc.",
         });
+        toast.error(norm.message || "Không thể cập nhật công việc.");
       }
     },
   });
 
   const updateStatusMutation = useMutation({
-      mutationFn: (nextStatus: TaskStatus) =>
-        taskApi.updateTaskStatus(taskId!, { status: nextStatus, version: currentVersion }),
-      onSuccess: (updated) => {
-        setCurrentVersion(updated.version);
-        setSelectedStatus(updated.status);
-        queryClient.setQueryData(["task", taskId], updated);
-        queryClient.invalidateQueries({ queryKey: ["projectBoard", projectId] });
-        setFeedback({ type: "success", message: "Đã cập nhật trạng thái công việc." });
-        toast.success('Cập nhật trạng thái thành công.');
-      },
-      onError: async (err: unknown) => {
-        const norm = normalizeError(err);
-        if (norm.status === 409) {
-          await reloadLatestOnConflict();
-          toast.error('Dữ liệu đã thay đổi, đã tải lại.');
-        } else if (norm.status === 403) {
-          if (task) setSelectedStatus(task.status);
-          setFeedback({ type: "error", message: "Bạn không có quyền chuyển công việc sang trạng thái này." });
-          toast.error('Không có quyền chuyển trạng thái.');
-        } else {
-          if (task) setSelectedStatus(task.status);
-          setFeedback({ type: "error", message: norm.message || "Không thể đổi trạng thái công việc." });
-          toast.error(norm.message || 'Không thể đổi trạng thái công việc.');
-        }
-      },
-    });
     mutationFn: (nextStatus: TaskStatus) =>
       taskApi.updateTaskStatus(taskId!, {
         status: nextStatus,
         version: currentVersion,
       }),
     onSuccess: (updated) => {
-        setCurrentVersion(updated.version);
-        reset(toFormValues(updated));
-        queryClient.setQueryData(["task", taskId], updated);
-        queryClient.invalidateQueries({ queryKey: ["projectBoard", projectId] });
-        setFeedback({ type: "success", message: "Đã cập nhật thông tin công việc." });
-        toast.success('Cập nhật công việc thành công.');
-      }
-        setCurrentVersion(updated.version);
-        reset(toFormValues(updated));
-        queryClient.setQueryData(["task", taskId], updated);
-        queryClient.invalidateQueries({ queryKey: ["projectBoard", projectId] });
-        setFeedback({ type: "success", message: "Đã cập nhật thông tin công việc." });
-        toast.success('Cập nhật công việc thành công.');
-      }
       setCurrentVersion(updated.version);
       setSelectedStatus(updated.status);
       queryClient.setQueryData(["task", taskId], updated);
@@ -331,27 +263,10 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
       });
     },
     onError: async (err: unknown) => {
-        const norm = normalizeError(err);
-        if (norm.status === 409) {
-          await reloadLatestOnConflict();
-          toast.error('Dữ liệu đã thay đổi, đã tải lại.');
-        } else if (norm.status === 403) {
-          setFeedback({
-            type: "error",
-            message: "Bạn không có quyền chỉnh sửa công việc này.",
-          });
-          toast.error('Không có quyền chỉnh sửa công việc.');
-        } else {
-          setFeedback({
-            type: "error",
-            message: norm.message || "Không thể cập nhật công việc.",
-          });
-          toast.error(norm.message || 'Không thể cập nhật công việc.');
-        }
-      }
       const norm = normalizeError(err);
       if (norm.status === 409) {
         await reloadLatestOnConflict();
+        toast.error("Dữ liệu đã thay đổi, đã tải lại.");
       } else if (norm.status === 403) {
         if (task) setSelectedStatus(task.status);
         setFeedback({
@@ -359,12 +274,14 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
           message:
             "Bạn không có quyền chuyển công việc sang trạng thái này.",
         });
+        toast.error("Không có quyền chuyển trạng thái.");
       } else {
         if (task) setSelectedStatus(task.status);
         setFeedback({
           type: "error",
           message: norm.message || "Không thể đổi trạng thái công việc.",
         });
+        toast.error(norm.message || "Không thể đổi trạng thái công việc.");
       }
     },
   });
@@ -375,20 +292,6 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
         assigneeIds: assigneeId ? [assigneeId] : [],
       }),
     onSuccess: (updated) => {
-        setCurrentVersion(updated.version);
-        reset(toFormValues(updated));
-        queryClient.setQueryData(["task", taskId], updated);
-        queryClient.invalidateQueries({ queryKey: ["projectBoard", projectId] });
-        setFeedback({ type: "success", message: "Đã cập nhật thông tin công việc." });
-        toast.success('Cập nhật công việc thành công.');
-      }
-        setCurrentVersion(updated.version);
-        reset(toFormValues(updated));
-        queryClient.setQueryData(["task", taskId], updated);
-        queryClient.invalidateQueries({ queryKey: ["projectBoard", projectId] });
-        setFeedback({ type: "success", message: "Đã cập nhật thông tin công việc." });
-        toast.success('Cập nhật công việc thành công.');
-      }
       setCurrentVersion(updated.version);
       setSelectedAssigneeId(updated.assigneeIds?.[0] || "");
       queryClient.setQueryData(["task", taskId], updated);
