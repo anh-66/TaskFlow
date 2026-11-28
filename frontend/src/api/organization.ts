@@ -9,18 +9,35 @@ import type {
   InvitationPageResponse,
   InviteMemberDto,
   InvitationResponse,
+  ReceivedInvitation,
 } from "../types";
+
+const normalizeOrganizationRole = (role?: string): string | undefined => {
+  if (role === "ORGANIZATION_OWNER") return "OWNER";
+  if (role === "ADMIN") return "ADMIN";
+  if (role === "MEMBER") return "MEMBER";
+  return role;
+};
+
+const normalizeOrganization = (organization: Organization): Organization => ({
+  ...organization,
+  myRole: normalizeOrganizationRole(organization.myRole),
+  role: normalizeOrganizationRole(organization.role),
+});
 
 export const organizationApi = {
   list: async (page = 0, size = 10): Promise<OrganizationPageResponse> => {
     const res = await apiClient.get<OrganizationPageResponse>("/organizations", {
       params: { page, size },
     });
-    return res.data;
+    return {
+      ...res.data,
+      content: res.data.content.map(normalizeOrganization),
+    };
   },
   getById: async (id: string): Promise<Organization> => {
     const res = await apiClient.get<Organization>(`/organizations/${id}`);
-    return res.data;
+    return normalizeOrganization(res.data);
   },
   create: async (dto: CreateOrganizationDto): Promise<Organization> => {
     const res = await apiClient.post<Organization>("/organizations", dto);
@@ -35,14 +52,28 @@ export const organizationApi = {
       `/organizations/${id}/members`,
       { params: { page, size } }
     );
-    return res.data;
+    return {
+      ...res.data,
+      content: res.data.content.map((member) => ({
+        ...member,
+        role: normalizeOrganizationRole(member.role) ?? "MEMBER",
+      })),
+    };
   },
   updateMemberRole: async (
     id: string,
     userId: string,
     dto: UpdateMemberRoleDto
   ): Promise<void> => {
-    await apiClient.patch(`/organizations/${id}/members/${userId}`, dto);
+    const backendRole =
+      dto.role === "OWNER"
+        ? "ORGANIZATION_OWNER"
+        : dto.role === "ADMIN"
+        ? "MEMBER"
+        : dto.role;
+    await apiClient.patch(`/organizations/${id}/members/${userId}`, {
+      role: backendRole,
+    });
   },
   removeMember: async (id: string, userId: string): Promise<void> => {
     await apiClient.delete(`/organizations/${id}/members/${userId}`);
@@ -68,6 +99,19 @@ export const organizationApi = {
     );
     return res.data;
   },
+  listReceivedInvitations: async (): Promise<ReceivedInvitation[]> => {
+    const res = await apiClient.get<ReceivedInvitation[]>("/invitations/received");
+    return res.data;
+  },
+  acceptReceivedInvitation: async (invitationId: string): Promise<MemberResponse> => {
+    const res = await apiClient.post<MemberResponse>(
+      `/invitations/${invitationId}/accept`
+    );
+    return res.data;
+  },
+  rejectReceivedInvitation: async (invitationId: string): Promise<void> => {
+    await apiClient.post(`/invitations/${invitationId}/reject`);
+  },
   revokeInvitation: async (
     id: string,
     invitationId: string
@@ -75,34 +119,13 @@ export const organizationApi = {
     await apiClient.delete(`/organizations/${id}/invitations/${invitationId}`);
   },
   acceptInvitation: async (token: string): Promise<MemberResponse> => {
-    // API Gateway route: /api/v1/invitations/** -> Organization Service
-    // POST /api/v1/invitations/{token}/accept
-    // Cần fallback thử cả /invitations/... và /organizations/invitations/... nếu backend controller mapping
-    try {
-      const res = await apiClient.post<MemberResponse>(
-        `/invitations/${token}/accept`
-      );
-      return res.data;
-    } catch (err: any) {
-      if (err.status === 404 || err.response?.status === 404) {
-        const res = await apiClient.post<MemberResponse>(
-          `/organizations/invitations/${token}/accept`
-        );
-        return res.data;
-      }
-      throw err;
-    }
+    const res = await apiClient.post<MemberResponse>(
+      `/organizations/invitations/${token}/accept`
+    );
+    return res.data;
   },
   rejectInvitation: async (token: string): Promise<void> => {
-    try {
-      await apiClient.post(`/invitations/${token}/reject`);
-    } catch (err: any) {
-      if (err.status === 404 || err.response?.status === 404) {
-        await apiClient.post(`/organizations/invitations/${token}/reject`);
-        return;
-      }
-      throw err;
-    }
+    await apiClient.post(`/organizations/invitations/${token}/reject`);
   },
 };
 

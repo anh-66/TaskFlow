@@ -15,6 +15,7 @@ import com.taskflow.task.dto.TaskAssigneeRequest;
 import com.taskflow.task.dto.TaskMoveRequest;
 import com.taskflow.task.dto.TaskRequest;
 import com.taskflow.task.dto.TaskStatusRequest;
+import com.taskflow.task.client.NotificationClient;
 import com.taskflow.task.entity.TaskPriority;
 import com.taskflow.task.entity.TaskStatus;
 import com.taskflow.task.repository.TaskRepository;
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -96,6 +98,7 @@ public class TaskServiceIntegrationTest {
     @Autowired private ObjectMapper objectMapper;
     @Autowired private TaskRepository taskRepository;
     @Autowired private WorkflowColumnRepository workflowColumnRepository;
+    @MockBean private NotificationClient notificationClient;
 
     @BeforeAll
     static void startWireMock() {

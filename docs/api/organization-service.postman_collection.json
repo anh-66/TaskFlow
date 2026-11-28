@@ -14,6 +14,7 @@
     { "key": "memberUserId", "value": "" },
     { "key": "inviteeEmail", "value": "member@example.com" },
     { "key": "invitationToken", "value": "" },
+    { "key": "receivedInvitationId", "value": "" },
     { "key": "internalApiToken", "value": "" }
   ],
   "item": [
@@ -97,6 +98,38 @@
           "request": {
             "method": "POST",
             "url": "{{baseUrl}}/api/v1/organizations/invitations/{{invitationToken}}/accept",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{inviteeAccessToken}}", "type": "string" }] }
+          }
+        },
+        {
+          "name": "List invitations received by my account",
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Received invitations loaded', () => pm.response.to.have.status(200));",
+              "const invitations = pm.response.json();",
+              "if (invitations.length) pm.collectionVariables.set('receivedInvitationId', invitations[0].id);"
+            ] }
+          }],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/invitations/received",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{inviteeAccessToken}}", "type": "string" }] }
+          }
+        },
+        {
+          "name": "Accept received invitation",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/invitations/{{receivedInvitationId}}/accept",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{inviteeAccessToken}}", "type": "string" }] }
+          }
+        },
+        {
+          "name": "Reject received invitation",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/invitations/{{receivedInvitationId}}/reject",
             "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{inviteeAccessToken}}", "type": "string" }] }
           }
         },

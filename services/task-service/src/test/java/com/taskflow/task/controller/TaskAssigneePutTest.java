@@ -11,6 +11,8 @@ import com.taskflow.task.dto.ProjectAccess;
 import com.taskflow.task.dto.ProjectMemberResponse;
 import com.taskflow.task.dto.TaskAssigneeRequest;
 import com.taskflow.task.dto.TaskRequest;
+import com.taskflow.task.dto.TaskAssignedNotificationRequest;
+import com.taskflow.task.client.NotificationClient;
 import com.taskflow.task.entity.Task;
 import com.taskflow.task.entity.TaskPriority;
 import com.taskflow.task.entity.TaskStatus;
@@ -44,6 +46,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -103,12 +106,14 @@ class TaskAssigneePutTest {
 
     @MockBean TaskAccessService taskAccessService;
     @MockBean ProjectClient projectClient;
+    @MockBean NotificationClient notificationClient;
 
     // ── Du lieu dung chung ────────────────────────────────────────────────────
     final UUID managerId  = UUID.randomUUID();
     final UUID memberId   = UUID.randomUUID();
     final UUID outsiderId = UUID.randomUUID();
     final UUID projectId  = UUID.randomUUID();
+    final UUID organizationId = UUID.randomUUID();
     String taskId;
 
     @BeforeEach
@@ -129,7 +134,7 @@ class TaskAssigneePutTest {
         taskId = taskRepository.save(task).getId();
 
         // Manager: co quyen manage
-        ProjectAccess managerAccess = new ProjectAccess(null, "ACTIVE", "MEMBER", "PROJECT_MANAGER");
+        ProjectAccess managerAccess = new ProjectAccess(organizationId, "ACTIVE", "MEMBER", "PROJECT_MANAGER");
         when(taskAccessService.requireTaskAccess(taskId, managerId)).thenReturn(managerAccess);
         when(taskAccessService.canManage(managerAccess)).thenReturn(true);
 
@@ -177,6 +182,21 @@ class TaskAssigneePutTest {
                         .content(body(List.of(memberId))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.assigneeIds[0]").value(memberId.toString()));
+
+        verify(notificationClient).createTaskAssigned(new TaskAssignedNotificationRequest(
+                memberId,
+                UUID.fromString(taskId),
+                "Test Task",
+                projectId,
+                organizationId));
+
+        mockMvc.perform(put("/api/v1/tasks/" + taskId + "/assignees")
+                        .header("Authorization", "Bearer " + token(managerId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(List.of(memberId))))
+                .andExpect(status().isOk());
+
+        verify(notificationClient, org.mockito.Mockito.times(1)).createTaskAssigned(any());
     }
 
     @Test

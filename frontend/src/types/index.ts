@@ -12,8 +12,8 @@ export interface Organization {
   slug?: string;
   description?: string;
   status?: string;
-  myRole?: "OWNER" | "ADMIN" | "MEMBER" | string;
-  role?: "OWNER" | "ADMIN" | "MEMBER" | string;
+  myRole?: "OWNER" | "ORGANIZATION_OWNER" | "ADMIN" | "MEMBER" | string;
+  role?: "OWNER" | "ORGANIZATION_OWNER" | "ADMIN" | "MEMBER" | string;
   createdBy?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -62,6 +62,17 @@ export interface Invitation {
   role: "OWNER" | "ADMIN" | "MEMBER" | string;
   status: "PENDING" | "ACCEPTED" | "REJECTED" | "REVOKED" | "EXPIRED" | string;
   expiresAt: string;
+  invitedBy?: string;
+}
+
+export interface ReceivedInvitation {
+  id: string;
+  organizationId: string;
+  organizationName: string;
+  email: string;
+  role: string;
+  expiresAt: string;
+  createdAt: string;
   invitedBy?: string;
 }
 
@@ -141,9 +152,9 @@ export type ProjectStatusFilter = "ALL" | "ACTIVE" | "ARCHIVED";
 export interface CreateProjectDto {
   name: string;
   description?: string;
-  priority?: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
-  startDate?: string;
-  endDate?: string;
+  priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+  startDate: string;
+  endDate: string;
 }
 
 export interface UpdateProjectDto {

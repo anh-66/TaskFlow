@@ -81,7 +81,11 @@ export const ProjectMembersTab: React.FC<ProjectMembersTabProps> = ({
   const isProjectManager =
     project.myProjectRole === "PROJECT_MANAGER" ||
     myMembership?.role === "PROJECT_MANAGER";
-  const isOrgOwner = orgData?.myRole === "OWNER" || orgData?.role === "OWNER";
+  const isOrgOwner =
+    orgData?.myRole === "OWNER" ||
+    orgData?.myRole === "ORGANIZATION_OWNER" ||
+    orgData?.role === "OWNER" ||
+    orgData?.role === "ORGANIZATION_OWNER";
   const canManageMembers = Boolean(isProjectManager || isOrgOwner);
 
   // Mutation đổi role

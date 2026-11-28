@@ -67,6 +67,45 @@ const ROLE_LABELS: Record<string, string> = {
 const isPmOrOwner = (role?: string): boolean =>
   role === "OWNER" || role === "ADMIN";
 
+const toLocalDateTime = (date: string): string => `${date}T00:00:00`;
+
+const getCreateProjectDates = (startDate?: string, endDate?: string) => {
+  const tomorrow = new Date();
+  tomorrow.setHours(9, 0, 0, 0);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+
+  let resolvedStart = startDate
+    ? new Date(`${startDate}T09:00:00`)
+    : tomorrow;
+
+  if (resolvedStart <= new Date()) {
+    resolvedStart = new Date();
+    resolvedStart.setSeconds(0, 0);
+    resolvedStart.setDate(resolvedStart.getDate() + 1);
+    resolvedStart.setHours(9, 0, 0, 0);
+  }
+
+  const resolvedEnd = endDate
+    ? new Date(`${endDate}T09:00:00`)
+    : new Date(resolvedStart);
+
+  if (!endDate) {
+    resolvedEnd.setDate(resolvedEnd.getDate() + 7);
+  }
+
+  const formatDate = (date: Date) => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  };
+
+  return {
+    startDate: toLocalDateTime(formatDate(resolvedStart)),
+    endDate: toLocalDateTime(formatDate(resolvedEnd)),
+  };
+};
+
 export const ProjectsPage: React.FC = () => {
   const { orgId } = useParams<{ orgId: string }>();
   const queryClient = useQueryClient();
@@ -96,15 +135,17 @@ export const ProjectsPage: React.FC = () => {
 
   const projects: Project[] = projectPage?.content || [];
   const totalPages = projectPage?.totalPages || 0;
-  const totalElements = projectPage?.totalElements || 0;  const createMutation = useMutation({
-    mutationFn: (data: CreateProjectFormValues) =>
-      projectApi.create(orgId!, {
+  const totalElements = projectPage?.totalElements || 0;    const createMutation = useMutation({
+    mutationFn: (data: CreateProjectFormValues) => {
+      const dates = getCreateProjectDates(data.startDate, data.endDate);
+      return projectApi.create(orgId!, {
         name: data.name.trim(),
         description: data.description?.trim() || undefined,
-        priority: data.priority,
-        startDate: data.startDate || undefined,
-        endDate: data.endDate || undefined,
-      }),
+        priority: data.priority ?? "MEDIUM",
+        startDate: dates.startDate,
+        endDate: dates.endDate,
+      });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["projects", orgId] });
       setNotification({ type: "success", message: "Tạo dự án thành công!" });
@@ -469,22 +510,25 @@ function ProjectModal({
   const schema =
     mode === "create" ? createProjectSchema : updateProjectSchema;
 
-  const defaultValues: CreateProjectFormValues =
-    mode === "create"
-      ? {
-          name: "",
-          description: "",
-          priority: "MEDIUM",
-          startDate: "",
-          endDate: "",
-        }
-      : {
-          name: project?.name ?? "",
-          description: project?.description ?? "",
-          priority: project?.priority ?? "MEDIUM",
-          startDate: project?.startDate ?? "",
-          endDate: project?.endDate ?? "",
-        };
+  const defaultValues = React.useMemo<CreateProjectFormValues>(
+    () =>
+      mode === "create"
+        ? {
+            name: "",
+            description: "",
+            priority: "MEDIUM",
+            startDate: "",
+            endDate: "",
+          }
+        : {
+            name: project?.name ?? "",
+            description: project?.description ?? "",
+            priority: project?.priority ?? "MEDIUM",
+            startDate: project?.startDate ?? "",
+            endDate: project?.endDate ?? "",
+          },
+    [mode, project]
+  );
 
   const {
     register,

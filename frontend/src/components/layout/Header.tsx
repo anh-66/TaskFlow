@@ -1,5 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { organizationApi } from "../../api/organization";
+import { notificationApi } from "../../api/notifications";
+import { projectApi } from "../../api/project";
+import { normalizeError } from "../../api/client";
 import { useAuthStore } from "../../store/auth";
 import { useAuth } from "../../hooks/useAuth";
 
@@ -10,16 +15,100 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
   const { user } = useAuthStore();
   const { logout } = useAuth();
+  const queryClient = useQueryClient();
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [invitationMessage, setInvitationMessage] = useState<string | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const notificationsRef = useRef<HTMLDivElement>(null);
+
+  const {
+    data: invitations = [],
+    isLoading: isInvitationsLoading,
+    isError: isInvitationsError,
+    error: invitationsError,
+    refetch: refetchInvitations,
+  } = useQuery({
+    queryKey: ["receivedInvitations", user?.id],
+    queryFn: organizationApi.listReceivedInvitations,
+    enabled: Boolean(user?.email),
+    refetchInterval: 30_000,
+  });
+
+  const {
+    data: notifications = [],
+    isLoading: isNotificationsLoading,
+    isError: isNotificationsError,
+    error: notificationsError,
+    refetch: refetchNotifications,
+  } = useQuery({
+    queryKey: ["notifications", user?.id],
+    queryFn: notificationApi.list,
+    enabled: Boolean(user?.id),
+    refetchInterval: 30_000,
+  });
+
+  const projectQueries = useQueries({
+    queries: notifications.map((notification) => ({
+      queryKey: ["project", notification.projectId],
+      queryFn: () => projectApi.getById(notification.projectId),
+      enabled: notificationsOpen,
+      staleTime: 60_000,
+    })),
+  });
+  const organizationQueries = useQueries({
+    queries: notifications.map((notification) => ({
+      queryKey: ["organization", notification.organizationId],
+      queryFn: () => organizationApi.getById(notification.organizationId),
+      enabled: notificationsOpen,
+      staleTime: 60_000,
+    })),
+  });
+
+  const markNotificationReadMutation = useMutation({
+    mutationFn: notificationApi.markAsRead,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["notifications", user?.id] });
+    },
+  });
+
+  const acceptInvitationMutation = useMutation({
+    mutationFn: (invitationId: string) =>
+      organizationApi.acceptReceivedInvitation(invitationId),
+    onSuccess: async () => {
+      setInvitationMessage("Đã chấp nhận lời mời tham gia tổ chức.");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["receivedInvitations", user?.id] }),
+        queryClient.invalidateQueries({ queryKey: ["organizations"] }),
+      ]);
+    },
+    onError: (error: unknown) => {
+      setInvitationMessage(normalizeError(error).message || "Không thể chấp nhận lời mời.");
+    },
+  });
+
+  const rejectInvitationMutation = useMutation({
+    mutationFn: (invitationId: string) =>
+      organizationApi.rejectReceivedInvitation(invitationId),
+    onSuccess: async () => {
+      setInvitationMessage("Đã từ chối lời mời.");
+      await queryClient.invalidateQueries({
+        queryKey: ["receivedInvitations", user?.id],
+      });
+    },
+    onError: (error: unknown) => {
+      setInvitationMessage(normalizeError(error).message || "Không thể từ chối lời mời.");
+    },
+  });
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node)
-      ) {
+      const target = event.target as Node;
+      if (dropdownRef.current && !dropdownRef.current.contains(target)) {
         setDropdownOpen(false);
+      }
+      if (notificationsRef.current && !notificationsRef.current.contains(target)) {
+        setNotificationsOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -30,6 +119,8 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
     setDropdownOpen(false);
     await logout();
   };
+  const unreadCount =
+    invitations.length + notifications.filter((notification) => !notification.readAt).length;
 
   return (
     <header className="h-16 bg-white border-b border-gray-200 px-4 flex items-center justify-between sticky top-0 z-30">
@@ -61,8 +152,133 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
         </span>
       </div>
 
-      {/* User menu */}
-      <div className="relative" ref={dropdownRef}>
+      <div className="flex items-center gap-2">
+        <div className="relative" ref={notificationsRef}>
+          <button
+            type="button"
+            onClick={() => {
+              setNotificationsOpen((open) => !open);
+              setInvitationMessage(null);
+            }}
+            aria-label={`Thông báo${unreadCount ? ` (${unreadCount})` : ""}`}
+            aria-expanded={notificationsOpen}
+            className="relative rounded-full p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+            <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 00-4.5-5.8V4a1.5 1.5 0 00-3 0v1.2A6 6 0 006 11v3.2a2 2 0 01-.6 1.4L4 17h5m6 0v1a3 3 0 01-6 0v-1m6 0H9" />
+            </svg>
+            {unreadCount > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
+            )}
+          </button>
+          {notificationsOpen && (
+            <div className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-gray-200 bg-white shadow-xl sm:w-96">
+              <div className="border-b border-gray-100 px-4 py-3">
+                <h2 className="font-semibold text-gray-900">Thông báo</h2>
+                <p className="text-xs text-gray-500">Lời mời và cập nhật công việc dành cho bạn</p>
+              </div>
+              {invitationMessage && (
+                <p role="status" className="border-b border-green-100 bg-green-50 px-4 py-2 text-sm text-green-700">
+                  {invitationMessage}
+                </p>
+              )}
+              {isInvitationsLoading || isNotificationsLoading ? (
+                <p className="px-4 py-6 text-center text-sm text-gray-500">Đang tải thông báo...</p>
+              ) : (
+                <div className="max-h-96 divide-y divide-gray-100 overflow-y-auto">
+                  {(isInvitationsError || isNotificationsError) && (
+                    <div role="alert" className="border-b border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
+                      <p>
+                        {isInvitationsError
+                          ? `Không thể tải lời mời: ${normalizeError(invitationsError).message}`
+                          : `Không thể tải thông báo: ${normalizeError(notificationsError).message}`}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isInvitationsError) void refetchInvitations();
+                          if (isNotificationsError) void refetchNotifications();
+                        }}
+                        className="mt-2 font-medium underline"
+                      >
+                        Thử tải lại
+                      </button>
+                    </div>
+                  )}
+                  {notifications.map((notification, index) => {
+                    const project = projectQueries[index]?.data;
+                    const organization = organizationQueries[index]?.data;
+                    return (
+                      <div key={notification.id} className="px-4 py-3">
+                        <p className="text-sm text-gray-800">
+                          Bạn được giao task <strong>{notification.taskName}</strong> trong dự án{" "}
+                          <strong>{project?.name ?? "đang tải..."}</strong> thuộc tổ chức{" "}
+                          <strong>{organization?.name ?? "đang tải..."}</strong>.
+                        </p>
+                        <p className="mt-1 text-xs text-gray-500">
+                          {new Date(notification.createdAt).toLocaleString("vi-VN")}
+                          {notification.readAt ? " · Đã đọc" : " · Chưa đọc"}
+                        </p>
+                        {!notification.readAt && (
+                          <button
+                            type="button"
+                            onClick={() => markNotificationReadMutation.mutate(notification.id)}
+                            disabled={markNotificationReadMutation.isPending}
+                            className="mt-2 text-xs font-medium text-indigo-600 hover:text-indigo-800 disabled:opacity-50"
+                          >
+                            Đánh dấu đã đọc
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {invitations.map((invitation) => (
+                    <div key={invitation.id} className="px-4 py-3">
+                      <p className="text-sm text-gray-800">
+                        Bạn được mời tham gia <strong>{invitation.organizationName}</strong> với vai trò{" "}
+                        <strong>{invitation.role === "MEMBER" ? "Thành viên" : invitation.role}</strong>.
+                      </p>
+                      <p className="mt-1 text-xs text-gray-500">
+                        Hết hạn: {new Date(invitation.expiresAt).toLocaleDateString("vi-VN")}
+                      </p>
+                      <div className="mt-3 flex justify-end gap-2">
+                        <button
+                          type="button"
+                          disabled={acceptInvitationMutation.isPending || rejectInvitationMutation.isPending}
+                          onClick={() => acceptInvitationMutation.mutate(invitation.id)}
+                          className="rounded bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+                        >
+                          Chấp nhận
+                        </button>
+                        <button
+                          type="button"
+                          disabled={acceptInvitationMutation.isPending || rejectInvitationMutation.isPending}
+                          onClick={() => rejectInvitationMutation.mutate(invitation.id)}
+                          className="rounded border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                        >
+                          Từ chối
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  {!isInvitationsError &&
+                    !isNotificationsError &&
+                    invitations.length === 0 &&
+                    notifications.length === 0 && (
+                      <p className="px-4 py-6 text-center text-sm text-gray-500">
+                        Bạn chưa có thông báo mới.
+                      </p>
+                    )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* User menu */}
+        <div className="relative" ref={dropdownRef}>
         <button
           type="button"
           onClick={() => setDropdownOpen((prev) => !prev)}
@@ -120,6 +336,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
             </button>
           </div>
         )}
+      </div>
       </div>
     </header>
   );

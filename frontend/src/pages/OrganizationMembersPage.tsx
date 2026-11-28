@@ -45,10 +45,12 @@ export const OrganizationMembersPage: React.FC = () => {
   // Xác định vai trò của user hiện tại trong org này
   // Ưu tiên: từ danh sách members -> từ orgData.myRole
   const myMembership = members.find((m) => m.userId === currentUser?.id);
+  const isOwnerRole = (role?: string) =>
+    role === "OWNER" || role === "ORGANIZATION_OWNER";
   const isOwner =
-    myMembership?.role === "OWNER" ||
-    orgData?.myRole === "OWNER" ||
-    orgData?.role === "OWNER";
+    isOwnerRole(myMembership?.role) ||
+    isOwnerRole(orgData?.myRole) ||
+    isOwnerRole(orgData?.role);
 
   // 3. Lấy danh sách lời mời (Chỉ thực hiện nếu là Owner)
   const {
@@ -304,20 +306,19 @@ export const OrganizationMembersPage: React.FC = () => {
                             className="bg-white border border-gray-300 rounded px-2.5 py-1 text-xs font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
                           >
                             <option value="MEMBER">Thành viên (Member)</option>
-                            <option value="ADMIN">Quản trị viên (Admin)</option>
                             <option value="OWNER">Chủ sở hữu (Owner)</option>
                           </select>
                         ) : (
                           <span
                             className={`inline-flex px-2 py-0.5 rounded text-xs font-semibold ${
-                              member.role === "OWNER"
+                              isOwnerRole(member.role)
                                 ? "bg-purple-100 text-purple-800"
                                 : member.role === "ADMIN"
                                 ? "bg-blue-100 text-blue-800"
                                 : "bg-gray-100 text-gray-800"
                             }`}
                           >
-                            {member.role === "OWNER"
+                            {isOwnerRole(member.role)
                               ? "Chủ sở hữu"
                               : member.role === "ADMIN"
                               ? "Quản trị viên"

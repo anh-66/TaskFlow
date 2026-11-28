@@ -26,6 +26,10 @@ spring:
               uri: ${ORGANIZATION_SERVICE_URL:http://localhost:8082}
               predicates:
                 - Path=/api/v1/organizations/**, /api/v1/invitations/**
+            - id: notification-service
+              uri: ${NOTIFICATION_SERVICE_URL:http://localhost:8086}
+              predicates:
+                - Path=/api/v1/notifications/**
             - id: project-tasks-board
               uri: ${TASK_SERVICE_URL:http://localhost:8084}
               predicates:

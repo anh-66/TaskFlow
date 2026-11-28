@@ -126,6 +126,7 @@ services:
       TASKFLOW_INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?Set INTERNAL_API_TOKEN in .env}
       ORGANIZATION_SERVICE_URL: http://organization-service:8082
       PROJECT_SERVICE_URL: http://project-service:8083
+      NOTIFICATION_SERVICE_URL: http://notification-service:8086
     volumes:
       - ../public.pem:/run/taskflow/jwt/public.pem:ro
     depends_on:
@@ -135,10 +136,41 @@ services:
         condition: service_healthy
       project-service:
         condition: service_healthy
+      notification-service:
+        condition: service_healthy
     networks:
       - taskflow-net
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8084/actuator/health > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  notification-service:
+    build:
+      context: ..
+      dockerfile: services/notification-service/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      NOTIF_SERVICE_PORT: ${NOTIF_SERVICE_PORT:-8086}
+      NOTIF_DB_URL: jdbc:mysql://mysql:3306/notification_db?useSSL=false&allowPublicKeyRetrieval=true
+      NOTIF_DB_USERNAME: ${NOTIF_DB_USERNAME:?Set NOTIF_DB_USERNAME in .env}
+      NOTIF_DB_PASSWORD: ${NOTIF_DB_PASSWORD:?Set NOTIF_DB_PASSWORD in .env}
+      JWT_PUBLIC_KEY_PATH: /run/taskflow/jwt/public.pem
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?Set INTERNAL_API_TOKEN in .env}
+      TASKFLOW_INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?Set INTERNAL_API_TOKEN in .env}
+    volumes:
+      - ../public.pem:/run/taskflow/jwt/public.pem:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - taskflow-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8086/actuator/health > /dev/null || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -156,6 +188,7 @@ services:
       ORGANIZATION_SERVICE_URL: http://organization-service:8082
       PROJECT_SERVICE_URL: http://project-service:8083
       TASK_SERVICE_URL: http://task-service:8084
+      NOTIFICATION_SERVICE_URL: http://notification-service:8086
       JWT_PUBLIC_KEY_PATH: /run/taskflow/jwt/public.pem
     volumes:
       - ../public.pem:/run/taskflow/jwt/public.pem:ro
@@ -169,6 +202,8 @@ services:
       project-service:
         condition: service_healthy
       task-service:
+        condition: service_healthy
+      notification-service:
         condition: service_healthy
     networks:
       - taskflow-net

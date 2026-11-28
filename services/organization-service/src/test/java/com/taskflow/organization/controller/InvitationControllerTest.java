@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.taskflow.organization.dto.InviteMemberRequest;
 import com.taskflow.organization.dto.InvitationResponse;
 import com.taskflow.organization.dto.MemberResponse;
+import com.taskflow.organization.dto.ReceivedInvitationResponse;
 import com.taskflow.common.exception.GlobalExceptionHandler;
 import com.taskflow.organization.exception.AccessDeniedException;
 import com.taskflow.organization.exception.InsufficientOrgRoleException;
@@ -30,6 +31,7 @@ import org.springframework.web.method.support.ModelAndViewContainer;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
+import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -53,7 +55,8 @@ class InvitationControllerTest {
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(controller)
+        mockMvc = MockMvcBuilders.standaloneSetup(
+                        controller, new ReceivedInvitationController(invitationService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setCustomArgumentResolvers(new HandlerMethodArgumentResolver() {
                     @Override
@@ -166,6 +169,48 @@ class InvitationControllerTest {
                 .andExpect(jsonPath("$.error").value("Forbidden"));
 
         verify(invitationService).reject("valid-token", USER_ID, "test@example.com");
+    }
+
+    @Test
+    void listReceivedInvitations_usesAuthenticatedEmail() throws Exception {
+        given(invitationService.listReceivedInvitations("test@example.com"))
+                .willReturn(List.of(new ReceivedInvitationResponse(
+                        UUID.randomUUID(), ORG_ID, "TaskFlow", "test@example.com",
+                        "MEMBER", NOW.plusDays(7), NOW, ACTOR_ID)));
+
+        mockMvc.perform(get("/api/v1/invitations/received")
+                        .with(principalAuthentication(USER_ID)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].organizationName").value("TaskFlow"))
+                .andExpect(jsonPath("$[0].email").value("test@example.com"));
+
+        verify(invitationService).listReceivedInvitations("test@example.com");
+    }
+
+    @Test
+    void acceptReceivedInvitation_usesAccountEmailAndInvitationId() throws Exception {
+        UUID invitationId = UUID.randomUUID();
+        given(invitationService.accept(eq(invitationId), eq(USER_ID), eq("test@example.com")))
+                .willReturn(new MemberResponse(
+                        UUID.randomUUID(), ORG_ID, USER_ID, "MEMBER", "ACTIVE", NOW));
+
+        mockMvc.perform(post("/api/v1/invitations/{id}/accept", invitationId)
+                        .with(principalAuthentication(USER_ID)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.organizationId").value(ORG_ID.toString()));
+
+        verify(invitationService).accept(invitationId, USER_ID, "test@example.com");
+    }
+
+    @Test
+    void rejectReceivedInvitation_usesAccountEmailAndInvitationId() throws Exception {
+        UUID invitationId = UUID.randomUUID();
+
+        mockMvc.perform(post("/api/v1/invitations/{id}/reject", invitationId)
+                        .with(principalAuthentication(USER_ID)))
+                .andExpect(status().isNoContent());
+
+        verify(invitationService).reject(invitationId, USER_ID, "test@example.com");
     }
 
     private JwtAuthenticationToken auth(UUID userId) {

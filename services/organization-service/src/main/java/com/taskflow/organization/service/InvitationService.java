@@ -4,6 +4,7 @@ import com.taskflow.organization.dto.InvitationListResponse;
 import com.taskflow.organization.dto.InvitationResponse;
 import com.taskflow.organization.dto.InviteMemberRequest;
 import com.taskflow.organization.dto.MemberResponse;
+import com.taskflow.organization.dto.ReceivedInvitationResponse;
 import com.taskflow.organization.entity.*;
 import com.taskflow.organization.exception.AccessDeniedException;
 import com.taskflow.organization.exception.ResourceConflictException;
@@ -31,6 +32,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -103,16 +105,17 @@ public class InvitationService {
     // ── ORG-05: Accept Invitation ────────────────────────────────────────
     @Transactional
     public MemberResponse accept(String rawToken, UUID userId, String email) {
-        Invitation invitation = findValidInvitation(rawToken);
+        return acceptInvitation(findValidInvitation(rawToken), userId, email);
+    }
+
+    @Transactional
+    public MemberResponse accept(UUID invitationId, UUID userId, String email) {
+        return acceptInvitation(findValidInvitation(invitationId), userId, email);
+    }
+
+    private MemberResponse acceptInvitation(Invitation invitation, UUID userId, String email) {
+        requireRecipientEmail(invitation, email);
         Organization org = invitation.getOrganization();
-
-        // Email trong JWT phải khớp email lời mời (không phân biệt hoa thường).
-        String invitedEmail = invitation.getEmail().trim().toLowerCase(Locale.ROOT);
-        String claimEmail = (email == null ? "" : email.trim().toLowerCase(Locale.ROOT));
-        if (!invitedEmail.equals(claimEmail)) {
-            throw new AccessDeniedException("This invitation was not sent to your email address");
-        }
-
         // Kiểm tra thành viên đã tồn tại trong tổ chức (bất kỳ trạng thái nào).
         OrganizationMember existing = memberRepository.findByOrganization_IdAndUserId(org.getId(), userId)
                 .orElse(null);
@@ -154,17 +157,31 @@ public class InvitationService {
     // ── ORG-06: Reject Invitation ────────────────────────────────────────
     @Transactional
     public void reject(String rawToken, UUID userId, String email) {
-        Invitation invitation = findValidInvitation(rawToken);
+        rejectInvitation(findValidInvitation(rawToken), email);
+    }
 
-        // Email trong JWT phải khớp email lời mời (không phân biệt hoa thường).
-        String invitedEmail = invitation.getEmail().trim().toLowerCase(Locale.ROOT);
-        String claimEmail = (email == null ? "" : email.trim().toLowerCase(Locale.ROOT));
-        if (!invitedEmail.equals(claimEmail)) {
-            throw new AccessDeniedException("This invitation was not sent to your email address");
-        }
+    @Transactional
+    public void reject(UUID invitationId, UUID userId, String email) {
+        rejectInvitation(findValidInvitation(invitationId), email);
+    }
 
+    private void rejectInvitation(Invitation invitation, String email) {
+        requireRecipientEmail(invitation, email);
         invitation.setStatus(InvitationStatus.REJECTED);
         invitationRepository.save(invitation);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ReceivedInvitationResponse> listReceivedInvitations(String email) {
+        if (email == null || email.isBlank()) {
+            throw new AccessDeniedException("An account email is required to view invitations");
+        }
+        return invitationRepository
+                .findByEmailIgnoreCaseAndStatusAndExpiresAtAfterOrderByCreatedAtDesc(
+                        email.trim(), InvitationStatus.PENDING, nowUtc())
+                .stream()
+                .map(ReceivedInvitationResponse::from)
+                .toList();
     }
 
     // ── ORG-10: List invitations (Owner only) ────────────────────────────
@@ -230,6 +247,18 @@ public class InvitationService {
         Invitation invitation = invitationRepository.findByTokenHash(hashToken(rawToken))
                 .orElseThrow(() -> new UnprocessableEntityException("Invitation not found or invalid"));
 
+        validatePendingInvitation(invitation);
+        return invitation;
+    }
+
+    private Invitation findValidInvitation(UUID invitationId) {
+        Invitation invitation = invitationRepository.findById(invitationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Invitation not found"));
+        validatePendingInvitation(invitation);
+        return invitation;
+    }
+
+    private void validatePendingInvitation(Invitation invitation) {
         if (invitation.getStatus() != InvitationStatus.PENDING) {
             throw new UnprocessableEntityException(
                     "This invitation has already been " + invitation.getStatus().name().toLowerCase(Locale.ROOT));
@@ -240,8 +269,14 @@ public class InvitationService {
             invitationRepository.save(invitation);
             throw new UnprocessableEntityException("This invitation has expired");
         }
+    }
 
-        return invitation;
+    private void requireRecipientEmail(Invitation invitation, String email) {
+        String invitedEmail = invitation.getEmail().trim().toLowerCase(Locale.ROOT);
+        String claimEmail = (email == null ? "" : email.trim().toLowerCase(Locale.ROOT));
+        if (!invitedEmail.equals(claimEmail)) {
+            throw new AccessDeniedException("This invitation was not sent to your email address");
+        }
     }
 
     private static OrgRole parseInvitableRole(String rawRole) {

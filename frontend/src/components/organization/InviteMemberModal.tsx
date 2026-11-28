@@ -28,8 +28,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
 }) => {
   const queryClient = useQueryClient();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [invitationLink, setInvitationLink] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [invitedEmail, setInvitedEmail] = useState<string | null>(null);
 
   const {
     register,
@@ -53,10 +52,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
     onSuccess: (data) => {
       // Invalidate danh sách lời mời
       queryClient.invalidateQueries({ queryKey: ["orgInvitations", orgId] });
-      // Lấy token và tạo link gửi thủ công (MVP)
-      const token = data.token;
-      const fullUrl = `${window.location.origin}/invitations/${token}`;
-      setInvitationLink(fullUrl);
+      setInvitedEmail(data.email);
       reset();
       setErrorMessage(null);
     },
@@ -78,23 +74,14 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
     if (!inviteMutation.isPending) {
       reset();
       setErrorMessage(null);
-      setInvitationLink(null);
-      setCopied(false);
+      setInvitedEmail(null);
       onClose();
-    }
-  };
-
-  const handleCopyLink = async () => {
-    if (invitationLink) {
-      await navigator.clipboard.writeText(invitationLink);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
     }
   };
 
   const onSubmit = (data: InviteFormValues) => {
     setErrorMessage(null);
-    setInvitationLink(null);
+    setInvitedEmail(null);
     inviteMutation.mutate(data);
   };
 
@@ -135,8 +122,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
             </button>
           </div>
 
-          {/* Success MVP Token Alert */}
-          {invitationLink ? (
+          {invitedEmail ? (
             <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded-md">
               <div className="flex items-center gap-2 text-green-800 font-semibold mb-1">
                 <svg className="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -145,23 +131,10 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
                 <span>Tạo lời mời thành công!</span>
               </div>
               <p className="text-xs text-green-700 mb-3">
-                Do hệ thống đang trong giai đoạn MVP chưa kích hoạt dịch vụ email, vui lòng sao chép liên kết dưới đây và gửi thủ công cho người nhận:
+                Lời mời đã được tạo cho email <strong>{invitedEmail}</strong>. Nếu email
+                này có tài khoản TaskFlow, người nhận có thể mở chuông thông báo để chấp
+                nhận hoặc từ chối.
               </p>
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  readOnly
-                  value={invitationLink}
-                  className="w-full px-2.5 py-1.5 text-xs bg-white border border-green-300 rounded font-mono text-gray-700 select-all"
-                />
-                <button
-                  type="button"
-                  onClick={handleCopyLink}
-                  className="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white text-xs font-medium rounded transition flex-shrink-0"
-                >
-                  {copied ? "Đã sao chép!" : "Sao chép"}
-                </button>
-              </div>
 
               <div className="mt-4 flex justify-end">
                 <button
@@ -219,7 +192,6 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
                   disabled={inviteMutation.isPending}
                 >
                   <option value="MEMBER">Thành viên (Member)</option>
-                  <option value="ADMIN">Quản trị viên (Admin)</option>
                 </select>
                 {errors.role && (
                   <p className="mt-1 text-sm text-red-600">{errors.role.message}</p>

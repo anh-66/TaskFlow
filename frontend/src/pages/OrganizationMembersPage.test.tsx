@@ -57,7 +57,7 @@ describe("OrganizationMembersPage", () => {
     vi.mocked(organizationApi.getById).mockResolvedValue({
       id: "org-123",
       name: "Tổ chức Demo",
-      myRole: "OWNER",
+      myRole: "ORGANIZATION_OWNER",
     });
 
     vi.mocked(userApi.lookupUsers).mockResolvedValue([
@@ -69,7 +69,7 @@ describe("OrganizationMembersPage", () => {
       content: [
         {
           userId: "user-owner",
-          role: "OWNER",
+          role: "ORGANIZATION_OWNER",
           status: "ACTIVE",
         },
         {
@@ -118,13 +118,13 @@ describe("OrganizationMembersPage", () => {
     const selects = await screen.findAllByRole("combobox");
     expect(selects.length).toBeGreaterThan(0);
 
-    fireEvent.change(selects[0], { target: { value: "ADMIN" } });
+    fireEvent.change(selects[0], { target: { value: "OWNER" } });
 
     await waitFor(() => {
       expect(organizationApi.updateMemberRole).toHaveBeenCalledWith(
         "org-123",
         "user-member",
-        { role: "ADMIN" }
+        { role: "OWNER" }
       );
     });
   });

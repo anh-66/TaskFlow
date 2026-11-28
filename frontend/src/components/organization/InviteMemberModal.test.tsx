@@ -27,7 +27,7 @@ describe("InviteMemberModal", () => {
     vi.clearAllMocks();
   });
 
-  it("mời thành viên thành công và hiển thị link token để sao chép", async () => {
+  it("mời thành viên thành công và hướng dẫn người nhận dùng chuông thông báo", async () => {
     vi.mocked(organizationApi.inviteMember).mockResolvedValueOnce({
       invitationId: "inv-1",
       email: "colleague@example.com",
@@ -53,9 +53,9 @@ describe("InviteMemberModal", () => {
         role: "MEMBER",
       });
       expect(screen.getByText("Tạo lời mời thành công!")).toBeInTheDocument();
-      expect(
-        screen.getByDisplayValue(/invitations\/secret-token-123/)
-      ).toBeInTheDocument();
+      expect(screen.getByText(/colleague@example.com/)).toBeInTheDocument();
+      expect(screen.getByText(/chuông thông báo/)).toBeInTheDocument();
+      expect(screen.queryByDisplayValue(/secret-token-123/)).not.toBeInTheDocument();
     });
   });
 });

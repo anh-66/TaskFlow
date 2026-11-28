@@ -1,6 +1,7 @@
 package com.taskflow.task.service;
 
 import com.taskflow.task.client.ProjectClient;
+import com.taskflow.task.client.NotificationClient;
 import com.taskflow.common.exception.ServiceUnavailableException;
 import com.taskflow.task.dto.BoardColumnResponse;
 import com.taskflow.task.dto.BoardResponse;
@@ -9,6 +10,7 @@ import com.taskflow.task.dto.ProjectAccess;
 import com.taskflow.task.dto.TaskAssigneeRequest;
 import com.taskflow.task.dto.TaskRequest;
 import com.taskflow.task.dto.TaskResponse;
+import com.taskflow.task.dto.TaskAssignedNotificationRequest;
 import com.taskflow.task.entity.Task;
 import com.taskflow.task.entity.TaskAssignee;
 import com.taskflow.task.entity.TaskStatus;
@@ -28,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -44,6 +47,7 @@ public class TaskService {
     private final TaskMapper taskMapper;
     private final TaskAccessService taskAccessService;
     private final ProjectClient projectClient;
+    private final NotificationClient notificationClient;
     private final WorkflowColumnService workflowColumnService;
     private final WorkflowColumnRepository workflowColumnRepository;
 
@@ -51,12 +55,14 @@ public class TaskService {
                        TaskMapper taskMapper,
                        TaskAccessService taskAccessService,
                        ProjectClient projectClient,
+                       NotificationClient notificationClient,
                        WorkflowColumnService workflowColumnService,
                        WorkflowColumnRepository workflowColumnRepository) {
         this.taskRepository = taskRepository;
         this.taskMapper = taskMapper;
         this.taskAccessService = taskAccessService;
         this.projectClient = projectClient;
+        this.notificationClient = notificationClient;
         this.workflowColumnService = workflowColumnService;
         this.workflowColumnRepository = workflowColumnRepository;
     }
@@ -246,6 +252,10 @@ public class TaskService {
             }
         }
 
+        Set<String> previousAssignees = task.getAssignees().stream()
+                .map(TaskAssignee::getUserId)
+                .collect(Collectors.toSet());
+
         // 6. Thay the danh sach assignee (orphanRemoval = true tu dong xoa ban cu)
         task.getAssignees().clear();
         for (UUID assigneeId : assigneeIds) {
@@ -254,18 +264,26 @@ public class TaskService {
 
         Task saved = taskRepository.save(task);
 
-        // 7. Hook cho su kien TaskAssigned – chua dung RabbitMQ (MVP placeholder)
-        publishTaskAssignedEvent(saved);
+        for (UUID assigneeId : assigneeIds) {
+            if (!previousAssignees.contains(assigneeId.toString())) {
+                publishTaskAssignedEvent(saved, assigneeId, access.organizationId());
+            }
+        }
 
         return taskMapper.toResponse(saved);
     }
 
-    /**
-     * Placeholder cho su kien TaskAssigned.
-     * TODO: publish event qua RabbitMQ sau MVP.
-     */
-    protected void publishTaskAssignedEvent(Task task) {
-        // No-op – se implement khi tich hop message broker
+    private void publishTaskAssignedEvent(Task task, UUID assigneeId, UUID organizationId) {
+        try {
+            notificationClient.createTaskAssigned(new TaskAssignedNotificationRequest(
+                    assigneeId,
+                    UUID.fromString(task.getId()),
+                    task.getTitle(),
+                    UUID.fromString(task.getProjectId()),
+                    organizationId));
+        } catch (feign.RetryableException exception) {
+            throw new ServiceUnavailableException("Notification service is unavailable", exception);
+        }
     }
 
 

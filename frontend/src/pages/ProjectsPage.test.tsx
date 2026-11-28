@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { ProjectsPage } from "./ProjectsPage";
@@ -134,19 +134,32 @@ describe("ProjectsPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Tạo dự án/i }));
 
-    await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
 
-    fireEvent.change(screen.getByLabelText(/Tên dự án/i), {
+    fireEvent.change(within(dialog).getByLabelText(/Tên dự án/i), {
       target: { value: "Dự án mới" },
     });
-    fireEvent.change(screen.getByLabelText(/Độ ưu tiên/i), {
+    fireEvent.change(within(dialog).getByLabelText(/Mô tả/i), {
+      target: { value: "Mô tả dự án mới" },
+    });
+    fireEvent.change(within(dialog).getByLabelText(/Độ ưu tiên/i), {
       target: { value: "HIGH" },
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /Tạo dự án/i }));
+    fireEvent.click(within(dialog).getByRole("button", { name: /Tạo dự án/i }));
 
     await screen.findByText("Tạo dự án thành công!");
     expect(projectApi.create).toHaveBeenCalledTimes(1);
+    expect(projectApi.create).toHaveBeenCalledWith(
+      "org-1",
+      expect.objectContaining({
+        name: "Dự án mới",
+        description: "Mô tả dự án mới",
+        priority: "HIGH",
+        startDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/),
+        endDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/),
+      })
+    );
   });
 
   it("mở modal sửa dự án và submit thành công", async () => {

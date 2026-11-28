@@ -401,7 +401,9 @@ export const ProjectBoardTab: React.FC<ProjectBoardTabProps> = ({
     myProjectRole === "PROJECT_MANAGER" ||
     myProjectRole === "OWNER" ||
     orgData?.myRole === "OWNER" ||
-    orgData?.role === "OWNER";
+    orgData?.myRole === "ORGANIZATION_OWNER" ||
+    orgData?.role === "OWNER" ||
+    orgData?.role === "ORGANIZATION_OWNER";
 
   const columns: BoardColumn[] = useMemo(() => {
     if (!board?.columns) return [];
