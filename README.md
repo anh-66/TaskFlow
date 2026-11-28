@@ -8,6 +8,42 @@ TaskFlow là một nền tảng quản lý dự án SaaS đa sở nhân (multi-t
 
 TaskFlow sử dụng kiến trúc microservices. Mỗi dịch vụ backend là một ứng dụng độc lập với trách nhiệm tập trung. API Gateway cung cấp điểm vào cho frontend và định tuyến các yêu cầu đến các dịch vụ phù hợp.
 
+## Khởi động và dừng dự án trên Windows
+
+### Yêu cầu
+
+- Docker Desktop đang chạy.
+- Node.js và npm đã cài đặt.
+- Có file `.env` ở thư mục gốc. Nếu chưa có, sao chép `.env.example` thành `.env` và điền các giá trị cần thiết.
+
+### Khởi động
+
+Mở PowerShell tại thư mục gốc của repository và khởi động backend:
+
+```powershell
+docker compose --env-file .env -p taskflow -f docker-compose.yml -f infrastructure/docker-compose.dev.yml up -d
+```
+
+Sau đó mở terminal khác để chạy frontend:
+
+```powershell
+cd frontend
+npm run dev
+```
+
+Mở địa chỉ Vite hiển thị trong terminal (thường là `http://localhost:5173`).
+
+### Dừng dự án
+
+- Dừng frontend bằng `Ctrl+C` trong terminal đang chạy `npm run dev`.
+- Tại thư mục gốc, dừng backend và gỡ các container của dự án:
+
+```powershell
+docker compose --env-file .env -p taskflow -f docker-compose.yml -f infrastructure/docker-compose.dev.yml down
+```
+
+Lệnh trên giữ lại volume MySQL và dữ liệu. Không thêm `-v` nếu bạn muốn giữ dữ liệu database. Khi cần chạy lại, thực hiện lại các lệnh trong mục **Khởi động**.
+
 ## Công nghệ Sử dụng
 
 - **Backend:** Java 25 (LTS), Spring Boot 3.5, Maven
