@@ -39,4 +39,12 @@ public class InternalOrganizationController {
                                             @PathVariable UUID userId) {
         return organizationService.getInternalMember(orgId, userId);
     }
+
+    @GetMapping("/members/shared")
+    @Operation(summary = "Check whether two users share an active organization")
+    public boolean shareActiveOrganization(
+            @RequestParam UUID firstUserId,
+            @RequestParam UUID secondUserId) {
+        return organizationService.shareActiveOrganization(firstUserId, secondUserId);
+    }
 }

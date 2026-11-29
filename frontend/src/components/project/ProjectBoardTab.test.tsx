@@ -36,6 +36,21 @@ vi.mock("../../api/user", () => ({
   },
 }));
 
+vi.mock("./TaskDetailModal", () => ({
+  TaskDetailModal: ({
+    taskId,
+    onClose,
+  }: {
+    taskId: string | null;
+    onClose: () => void;
+  }) =>
+    taskId ? (
+      <section role="dialog" aria-label={`Task detail ${taskId}`}>
+        <button type="button" onClick={onClose}>Đóng task</button>
+      </section>
+    ) : null,
+}));
+
 // Mock @dnd-kit/core để có thể kích hoạt onDragEnd trực tiếp trong jsdom
 vi.mock("@dnd-kit/core", async () => {
   const actual = await vi.importActual<typeof import("@dnd-kit/core")>(
@@ -69,7 +84,11 @@ vi.mock("@dnd-kit/core", async () => {
   };
 });
 
-const renderBoardTab = (myProjectRole = "MEMBER") => {
+const renderBoardTab = (
+  myProjectRole = "MEMBER",
+  initialTaskId?: string | null,
+  onTaskClose?: () => void
+) => {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: { retry: false },
@@ -83,6 +102,8 @@ const renderBoardTab = (myProjectRole = "MEMBER") => {
         projectId="proj-1"
         myProjectRole={myProjectRole}
         organizationId="org-1"
+        initialTaskId={initialTaskId}
+        onTaskClose={onTaskClose}
       />
     </QueryClientProvider>
   );
@@ -157,6 +178,19 @@ describe("ProjectBoardTab DnD & Rollback", () => {
         },
       ],
     });
+  });
+
+  it("opens a task detail selected from a notification and calls close handler", async () => {
+    const onTaskClose = vi.fn();
+    renderBoardTab("MEMBER", "task-from-notification", onTaskClose);
+
+    expect(
+      await screen.findByRole("dialog", { name: "Task detail task-from-notification" })
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Đóng task" }));
+    expect(onTaskClose).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("Member chỉ được bật kéo với task được giao cho mình; PM kéo được mọi task", async () => {

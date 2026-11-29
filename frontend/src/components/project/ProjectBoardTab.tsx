@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -45,6 +45,8 @@ interface ProjectBoardTabProps {
   projectId: string;
   myProjectRole?: string;
   organizationId?: string;
+  initialTaskId?: string | null;
+  onTaskClose?: () => void;
 }
 
 const COLUMN_FALLBACK_NAMES: Record<string, string> = {
@@ -358,6 +360,8 @@ export const ProjectBoardTab: React.FC<ProjectBoardTabProps> = ({
   projectId,
   myProjectRole,
   organizationId,
+  initialTaskId,
+  onTaskClose,
 }) => {
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((s) => s.user);
@@ -368,7 +372,13 @@ export const ProjectBoardTab: React.FC<ProjectBoardTabProps> = ({
   const [boardError, setBoardError] = useState<string | null>(null);
   const [boardSuccess, setBoardSuccess] = useState<string | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(
+    initialTaskId ?? null
+  );
+
+  useEffect(() => {
+    setSelectedTaskId(initialTaskId ?? null);
+  }, [initialTaskId, projectId]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -680,7 +690,10 @@ export const ProjectBoardTab: React.FC<ProjectBoardTabProps> = ({
         taskId={selectedTaskId}
         projectId={projectId}
         canManageAllTasks={canManageAllTasks}
-        onClose={() => setSelectedTaskId(null)}
+        onClose={() => {
+          setSelectedTaskId(null);
+          onTaskClose?.();
+        }}
         onSuccess={(msg) => setBoardSuccess(msg)}
       />
     </div>

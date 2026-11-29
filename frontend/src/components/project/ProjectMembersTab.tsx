@@ -6,6 +6,7 @@ import { normalizeError } from "../../api/client";
 import { useAuthStore } from "../../store/auth";
 import { useUserNames } from "../../hooks/useUserNames";
 import { ConfirmDialog } from "../common/ConfirmDialog";
+import { MemberChatLauncher } from "../chat/MemberChatLauncher";
 import { AddProjectMemberModal } from "./AddProjectMemberModal";
 import type { Organization, Project, ProjectMember, ProjectRole } from "../../types";
 
@@ -297,9 +298,10 @@ export const ProjectMembersTab: React.FC<ProjectMembersTabProps> = ({
                     <tr key={member.userId} className="hover:bg-gray-50">
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex items-center gap-3">
-                          <div className="h-8 w-8 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-semibold text-xs flex-shrink-0">
-                            {displayName.charAt(0).toUpperCase()}
-                          </div>
+                          <MemberChatLauncher
+                            userId={member.userId}
+                            displayName={displayName}
+                          />
                           <div>
                             <div className="font-medium text-gray-900">
                               {displayName}

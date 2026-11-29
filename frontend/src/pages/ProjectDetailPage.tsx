@@ -58,6 +58,14 @@ export const ProjectDetailPage: React.FC = () => {
   }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = parseTab(searchParams.get("tab"));
+  const taskIdFromNotification = searchParams.get("taskId");
+
+  const handleNotificationTaskClose = () => {
+    if (!searchParams.has("taskId")) return;
+    const nextSearchParams = new URLSearchParams(searchParams);
+    nextSearchParams.delete("taskId");
+    setSearchParams(nextSearchParams, { replace: true });
+  };
 
   const {
     data: project,
@@ -245,6 +253,8 @@ export const ProjectDetailPage: React.FC = () => {
             projectId={project.id}
             myProjectRole={project.myProjectRole}
             organizationId={resolvedOrgId}
+            initialTaskId={taskIdFromNotification}
+            onTaskClose={handleNotificationTaskClose}
           />
         </div>
       )}

@@ -11,6 +11,8 @@ public record NotificationResponse(
         UUID projectId,
         UUID organizationId,
         LocalDateTime createdAt,
-        LocalDateTime readAt
+        LocalDateTime readAt,
+        UUID conversationId,
+        UUID senderUserId
 ) {
 }

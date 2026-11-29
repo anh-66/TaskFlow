@@ -177,6 +177,15 @@ public class OrganizationService {
         return InternalMemberResponse.from(member);
     }
 
+    @Transactional(readOnly = true)
+    public boolean shareActiveOrganization(UUID firstUserId, UUID secondUserId) {
+        return memberRepository.existsSharedActiveOrganization(
+                firstUserId,
+                secondUserId,
+                MemberStatus.ACTIVE,
+                OrganizationStatus.ACTIVE);
+    }
+
     // ── Helper methods ───────────────────────────────────────────────────
 
     private String generateSlug(String name) {

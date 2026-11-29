@@ -30,6 +30,10 @@ spring:
               uri: ${NOTIFICATION_SERVICE_URL:http://localhost:8086}
               predicates:
                 - Path=/api/v1/notifications/**
+            - id: collaboration-service
+              uri: ${COLLABORATION_SERVICE_URL:http://localhost:8085}
+              predicates:
+                - Path=/api/v1/conversations/**
             - id: project-tasks-board
               uri: ${TASK_SERVICE_URL:http://localhost:8084}
               predicates:

@@ -54,7 +54,10 @@ describe("useAuthStore session", () => {
     localStorage.setItem("taskflow_refresh_token", "rt");
     resetStore({ refreshToken: "rt", isLoading: true });
 
-    const refresh = vi.fn().mockResolvedValue({ accessToken: "new-at" });
+    const refresh = vi.fn().mockResolvedValue({
+      accessToken: "new-at",
+      refreshToken: "new-rt",
+    });
     const me = vi.fn().mockResolvedValue({
       user: { id: "2", displayName: "Nguyen Van B", email: "b@example.com" },
     });
@@ -65,6 +68,8 @@ describe("useAuthStore session", () => {
     expect(me).toHaveBeenCalledTimes(1);
     const s = useAuthStore.getState();
     expect(s.accessToken).toBe("new-at");
+    expect(s.refreshToken).toBe("new-rt");
+    expect(localStorage.getItem("taskflow_refresh_token")).toBe("new-rt");
     expect(s.user?.id).toBe("2");
     expect(s.isLoading).toBe(false);
   });

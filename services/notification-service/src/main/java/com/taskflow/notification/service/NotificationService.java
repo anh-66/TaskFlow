@@ -1,8 +1,9 @@
 package com.taskflow.notification.service;
 
-import com.taskflow.notification.exception.NotificationNotFoundException;
+import com.taskflow.notification.dto.DirectMessageNotificationRequest;
 import com.taskflow.notification.dto.NotificationResponse;
 import com.taskflow.notification.dto.TaskAssignedNotificationRequest;
+import com.taskflow.notification.exception.NotificationNotFoundException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,11 +40,27 @@ public class NotificationService {
                 Timestamp.valueOf(LocalDateTime.now(ZoneOffset.UTC)));
     }
 
+    @Transactional
+    public void createDirectMessage(DirectMessageNotificationRequest request) {
+        jdbcTemplate.update("""
+                INSERT INTO notifications (
+                    id, recipient_user_id, notification_type, task_id, task_name,
+                    project_id, organization_id, conversation_id, sender_user_id,
+                    created_at, read_at
+                ) VALUES (?, ?, 'DIRECT_MESSAGE', NULL, NULL, NULL, NULL, ?, ?, ?, NULL)
+                """,
+                UUID.randomUUID().toString(),
+                request.recipientUserId().toString(),
+                request.conversationId().toString(),
+                request.senderUserId().toString(),
+                Timestamp.valueOf(LocalDateTime.now(ZoneOffset.UTC)));
+    }
+
     @Transactional(readOnly = true)
     public List<NotificationResponse> listForUser(UUID userId) {
         return jdbcTemplate.query("""
                 SELECT id, notification_type, task_id, task_name, project_id,
-                       organization_id, created_at, read_at
+                       organization_id, conversation_id, sender_user_id, created_at, read_at
                 FROM notifications
                 WHERE recipient_user_id = ?
                 ORDER BY created_at DESC
@@ -52,15 +69,25 @@ public class NotificationService {
                 (resultSet, rowNum) -> new NotificationResponse(
                         UUID.fromString(resultSet.getString("id")),
                         resultSet.getString("notification_type"),
-                        UUID.fromString(resultSet.getString("task_id")),
+                        uuidOrNull(resultSet.getString("task_id")),
                         resultSet.getString("task_name"),
-                        UUID.fromString(resultSet.getString("project_id")),
-                        UUID.fromString(resultSet.getString("organization_id")),
+                        uuidOrNull(resultSet.getString("project_id")),
+                        uuidOrNull(resultSet.getString("organization_id")),
                         resultSet.getTimestamp("created_at").toLocalDateTime(),
                         resultSet.getTimestamp("read_at") == null
                                 ? null
-                                : resultSet.getTimestamp("read_at").toLocalDateTime()),
+                                : resultSet.getTimestamp("read_at").toLocalDateTime(),
+                        resultSet.getString("conversation_id") == null
+                                ? null
+                                : UUID.fromString(resultSet.getString("conversation_id")),
+                        resultSet.getString("sender_user_id") == null
+                                ? null
+                                : UUID.fromString(resultSet.getString("sender_user_id"))),
                 userId.toString());
+    }
+
+    private static UUID uuidOrNull(String value) {
+        return value == null ? null : UUID.fromString(value);
     }
 
     @Transactional

@@ -99,11 +99,15 @@ apiClient.interceptors.response.use(
       // Single-flight: chỉ gọi refresh một lần, các request khác xếp hàng
       if (!isRefreshing) {
         isRefreshing = true;
+        const refreshToken = useAuthStore.getState().refreshToken;
         apiClient
-          .post<{ accessToken: string }>("/auth/refresh")
+          .post<{ accessToken: string; refreshToken: string }>("/auth/refresh", {
+            refreshToken,
+          })
           .then((res) => {
             const newToken = res.data.accessToken;
             useAuthStore.getState().setAccessToken(newToken);
+            useAuthStore.getState().setRefreshToken(res.data.refreshToken);
             processQueue(null, newToken);
           })
           .catch((err) => {

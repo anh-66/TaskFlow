@@ -110,6 +110,41 @@ services:
       retries: 12
       start_period: 60s
 
+  collaboration-service:
+    build:
+      context: ..
+      dockerfile: services/collaboration-service/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      COLLAB_SERVICE_PORT: ${COLLAB_SERVICE_PORT:-8085}
+      COLLAB_DB_URL: jdbc:mysql://mysql:3306/collaboration_db?useSSL=false&allowPublicKeyRetrieval=true
+      COLLAB_DB_USERNAME: ${COLLAB_DB_USERNAME:?Set COLLAB_DB_USERNAME in .env}
+      COLLAB_DB_PASSWORD: ${COLLAB_DB_PASSWORD:?Set COLLAB_DB_PASSWORD in .env}
+      JWT_PUBLIC_KEY_PATH: /run/taskflow/jwt/public.pem
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?Set INTERNAL_API_TOKEN in .env}
+      TASKFLOW_INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?Set INTERNAL_API_TOKEN in .env}
+      ORGANIZATION_SERVICE_URL: http://organization-service:8082
+      NOTIFICATION_SERVICE_URL: http://notification-service:8086
+    volumes:
+      - ../public.pem:/run/taskflow/jwt/public.pem:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+      organization-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+    networks:
+      - taskflow-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8085/actuator/health > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
   task-service:
     build:
       context: ..
@@ -189,6 +224,7 @@ services:
       PROJECT_SERVICE_URL: http://project-service:8083
       TASK_SERVICE_URL: http://task-service:8084
       NOTIFICATION_SERVICE_URL: http://notification-service:8086
+      COLLABORATION_SERVICE_URL: http://collaboration-service:8085
       JWT_PUBLIC_KEY_PATH: /run/taskflow/jwt/public.pem
     volumes:
       - ../public.pem:/run/taskflow/jwt/public.pem:ro
@@ -204,6 +240,8 @@ services:
       task-service:
         condition: service_healthy
       notification-service:
+        condition: service_healthy
+      collaboration-service:
         condition: service_healthy
     networks:
       - taskflow-net

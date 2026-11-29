@@ -9,6 +9,7 @@ const REFRESH_TOKEN_KEY = "taskflow_refresh_token";
 
 interface RefreshResponse {
   accessToken: string;
+  refreshToken: string;
 }
 
 interface MeResponse {
@@ -43,7 +44,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       ? localStorage.getItem(REFRESH_TOKEN_KEY)
       : null,
   user: null,
-  isLoading: false,
+  isLoading:
+    typeof localStorage !== "undefined" &&
+    Boolean(localStorage.getItem(REFRESH_TOKEN_KEY)),
   setAccessToken: (token) => set({ accessToken: token }),
   setRefreshToken: (token) => {
     if (token) {
@@ -70,8 +73,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         set({ isLoading: false });
         return;
       }
-      const { accessToken } = await refresh();
-      set({ accessToken });
+      const { accessToken, refreshToken } = await refresh();
+      get().setAccessToken(accessToken);
+      get().setRefreshToken(refreshToken);
       const meResult = await me();
       const user = "user" in meResult && meResult.user ? meResult.user : (meResult as User);
       set({ user, isLoading: false });

@@ -1,19 +1,21 @@
 import { apiClient } from "./client";
 
-export interface TaskNotification {
+export interface AppNotification {
   id: string;
-  type: string;
-  taskId: string;
-  taskName: string;
-  projectId: string;
-  organizationId: string;
+  type: "TASK_ASSIGNED" | "DIRECT_MESSAGE";
+  taskId?: string | null;
+  taskName?: string | null;
+  projectId?: string | null;
+  organizationId?: string | null;
   createdAt: string;
   readAt?: string | null;
+  conversationId?: string | null;
+  senderUserId?: string | null;
 }
 
 export const notificationApi = {
-  list: async (): Promise<TaskNotification[]> => {
-    const response = await apiClient.get<TaskNotification[]>("/notifications");
+  list: async (): Promise<AppNotification[]> => {
+    const response = await apiClient.get<AppNotification[]>("/notifications");
     return response.data;
   },
   markAsRead: async (notificationId: string): Promise<void> => {

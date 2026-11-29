@@ -7,6 +7,7 @@ import { useUserNames } from "../hooks/useUserNames";
 import { InviteMemberModal } from "../components/organization/InviteMemberModal";
 import { ConfirmDialog } from "../components/common/ConfirmDialog";
 import { normalizeError } from "../api/client";
+import { MemberChatLauncher } from "../components/chat/MemberChatLauncher";
 import type { OrganizationMember, Invitation, Organization } from "../types";
 
 export const OrganizationMembersPage: React.FC = () => {
@@ -273,9 +274,10 @@ export const OrganizationMembersPage: React.FC = () => {
                     <tr key={member.userId} className="hover:bg-gray-50/70 transition">
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 font-bold flex items-center justify-center text-xs">
-                            {displayName.charAt(0).toUpperCase()}
-                          </div>
+                          <MemberChatLauncher
+                            userId={member.userId}
+                            displayName={displayName}
+                          />
                           <div>
                             <div className="font-medium text-gray-900 flex items-center gap-2">
                               <span>{displayName}</span>

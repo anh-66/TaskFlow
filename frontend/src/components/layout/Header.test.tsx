@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { Header } from "./Header";
 import { useAuthStore } from "../../store/auth";
 import type { AuthState } from "../../store/auth";
@@ -14,6 +14,30 @@ vi.mock("../../hooks/useAuth", () => ({
   useAuth: () => ({
     logout: mockLogout,
   }),
+}));
+
+vi.mock("../../hooks/useUserNames", () => ({
+  useUserNames: () => ({
+    getName: (userId?: string | null) =>
+      userId === "sender-1" ? "Nguyễn Văn An" : userId ?? "Chưa xác định",
+  }),
+}));
+
+vi.mock("../chat/DirectChatDialog", () => ({
+  DirectChatDialog: ({
+    otherUserId,
+    otherUserName,
+    onClose,
+  }: {
+    otherUserId: string;
+    otherUserName: string;
+    onClose: () => void;
+  }) => (
+    <div role="dialog" aria-label={`Chat with ${otherUserName}`}>
+      <span>{otherUserId}</span>
+      <button type="button" onClick={onClose}>Đóng chat</button>
+    </div>
+  ),
 }));
 
 vi.mock("../../store/auth", () => ({
@@ -50,9 +74,15 @@ const renderHeader = (onToggleSidebar = vi.fn()) => {
     <MemoryRouter>
       <QueryClientProvider client={queryClient}>
         <Header onToggleSidebar={onToggleSidebar} />
+        <CurrentLocation />
       </QueryClientProvider>
     </MemoryRouter>
   );
+};
+
+const CurrentLocation = () => {
+  const { pathname, search } = useLocation();
+  return <span data-testid="current-location">{pathname}{search}</span>;
 };
 
 describe("Header", () => {
@@ -187,7 +217,87 @@ describe("Header", () => {
     expect(await screen.findByText(/Hoàn thiện đăng nhập/)).toBeInTheDocument();
     expect(await screen.findByText(/Website/)).toBeInTheDocument();
     expect(await screen.findByText(/TaskFlow Team/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Đánh dấu đã đọc" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Xem task" })).toBeInTheDocument();
+  });
+
+  it("opens a conversation from a direct-message notification", async () => {
+    vi.mocked(notificationApi.list).mockResolvedValueOnce([
+      {
+        id: "message-notification-1",
+        type: "DIRECT_MESSAGE",
+        createdAt: "2026-11-28T00:00:00",
+        senderUserId: "sender-1",
+        conversationId: "conversation-1",
+        readAt: null,
+      },
+    ]);
+
+    renderHeader();
+    fireEvent.click(await screen.findByRole("button", { name: /Thông báo/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Xem tin nhắn" }));
+
+    expect(await screen.findByRole("dialog", { name: "Chat with Nguyễn Văn An" }))
+      .toBeInTheDocument();
+    expect(screen.getByText("sender-1")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(notificationApi.markAsRead.mock.calls[0]?.[0]).toBe(
+        "message-notification-1"
+      );
+    });
+  });
+
+  it("navigates to the notified task in its project", async () => {
+    vi.mocked(notificationApi.list).mockResolvedValueOnce([
+      {
+        id: "task-notification-1",
+        type: "TASK_ASSIGNED",
+        taskId: "task-1",
+        taskName: "Hoàn thiện đăng nhập",
+        projectId: "project-1",
+        organizationId: "org-1",
+        createdAt: "2026-11-28T00:00:00",
+        readAt: null,
+      },
+    ]);
+
+    renderHeader();
+    fireEvent.click(await screen.findByRole("button", { name: /Thông báo/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Xem task" }));
+
+    expect(screen.getByTestId("current-location")).toHaveTextContent(
+      "/projects/project-1?taskId=task-1"
+    );
+    await waitFor(() => {
+      expect(notificationApi.markAsRead.mock.calls[0]?.[0]).toBe(
+        "task-notification-1"
+      );
+    });
+  });
+
+  it("hiển thị thông báo tin nhắn với tên người gửi", async () => {
+    vi.mocked(notificationApi.list).mockResolvedValueOnce([
+      {
+        id: "message-notification-1",
+        type: "DIRECT_MESSAGE",
+        createdAt: "2026-11-28T00:00:00",
+        senderUserId: "sender-1",
+        conversationId: "conversation-1",
+        readAt: null,
+      },
+    ]);
+
+    renderHeader();
+    fireEvent.click(await screen.findByRole("button", { name: /Thông báo/ }));
+
+    expect(await screen.findByText("Nguyễn Văn An")).toBeInTheDocument();
+    expect(
+      screen.getByText((_, element) =>
+        element?.tagName === "P" &&
+        element.textContent === "Có tin nhắn từ Nguyễn Văn An"
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Xem tin nhắn" })).toBeInTheDocument();
+    expect(projectApi.getById).not.toHaveBeenCalled();
   });
 
   it("hiển thị lỗi API lời mời và cho phép tải lại", async () => {

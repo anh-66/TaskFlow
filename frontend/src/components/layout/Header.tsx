@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { organizationApi } from "../../api/organization";
 import { notificationApi } from "../../api/notifications";
@@ -7,6 +7,8 @@ import { projectApi } from "../../api/project";
 import { normalizeError } from "../../api/client";
 import { useAuthStore } from "../../store/auth";
 import { useAuth } from "../../hooks/useAuth";
+import { useUserNames } from "../../hooks/useUserNames";
+import { DirectChatDialog } from "../chat/DirectChatDialog";
 
 interface HeaderProps {
   onToggleSidebar: () => void;
@@ -15,10 +17,12 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
   const { user } = useAuthStore();
   const { logout } = useAuth();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [invitationMessage, setInvitationMessage] = useState<string | null>(null);
+  const [chatTargetUserId, setChatTargetUserId] = useState<string | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const notificationsRef = useRef<HTMLDivElement>(null);
 
@@ -45,22 +49,34 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
     queryKey: ["notifications", user?.id],
     queryFn: notificationApi.list,
     enabled: Boolean(user?.id),
-    refetchInterval: 30_000,
+    refetchInterval: 10_000,
   });
+
+  const { getName } = useUserNames(
+    notifications
+      .filter((notification) => notification.type === "DIRECT_MESSAGE")
+      .map((notification) => notification.senderUserId)
+  );
 
   const projectQueries = useQueries({
     queries: notifications.map((notification) => ({
       queryKey: ["project", notification.projectId],
-      queryFn: () => projectApi.getById(notification.projectId),
-      enabled: notificationsOpen,
+      queryFn: () => projectApi.getById(notification.projectId!),
+      enabled:
+        notificationsOpen &&
+        notification.type === "TASK_ASSIGNED" &&
+        Boolean(notification.projectId),
       staleTime: 60_000,
     })),
   });
   const organizationQueries = useQueries({
     queries: notifications.map((notification) => ({
       queryKey: ["organization", notification.organizationId],
-      queryFn: () => organizationApi.getById(notification.organizationId),
-      enabled: notificationsOpen,
+      queryFn: () => organizationApi.getById(notification.organizationId!),
+      enabled:
+        notificationsOpen &&
+        notification.type === "TASK_ASSIGNED" &&
+        Boolean(notification.organizationId),
       staleTime: 60_000,
     })),
   });
@@ -177,7 +193,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
             <div className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-gray-200 bg-white shadow-xl sm:w-96">
               <div className="border-b border-gray-100 px-4 py-3">
                 <h2 className="font-semibold text-gray-900">Thông báo</h2>
-                <p className="text-xs text-gray-500">Lời mời và cập nhật công việc dành cho bạn</p>
+                <p className="text-xs text-gray-500">Lời mời, tin nhắn và cập nhật công việc dành cho bạn</p>
               </div>
               {invitationMessage && (
                 <p role="status" className="border-b border-green-100 bg-green-50 px-4 py-2 text-sm text-green-700">
@@ -208,6 +224,36 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
                     </div>
                   )}
                   {notifications.map((notification, index) => {
+                    if (notification.type === "DIRECT_MESSAGE") {
+                      return (
+                        <div key={notification.id} className="px-4 py-3">
+                          <p className="text-sm text-gray-800">
+                            Có tin nhắn từ{" "}
+                            <strong>{getName(notification.senderUserId)}</strong>
+                          </p>
+                          <p className="mt-1 text-xs text-gray-500">
+                            {new Date(notification.createdAt).toLocaleString("vi-VN")}
+                            {notification.readAt ? " · Đã đọc" : " · Chưa đọc"}
+                          </p>
+                          <button
+                            type="button"
+                            disabled={!notification.senderUserId}
+                            onClick={() => {
+                              if (!notification.senderUserId) return;
+                              if (!notification.readAt) {
+                                markNotificationReadMutation.mutate(notification.id);
+                              }
+                              setChatTargetUserId(notification.senderUserId);
+                              setNotificationsOpen(false);
+                            }}
+                            className="mt-2 text-xs font-medium text-indigo-600 hover:text-indigo-800 disabled:opacity-50"
+                          >
+                            Xem tin nhắn
+                          </button>
+                        </div>
+                      );
+                    }
+
                     const project = projectQueries[index]?.data;
                     const organization = organizationQueries[index]?.data;
                     return (
@@ -221,16 +267,23 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
                           {new Date(notification.createdAt).toLocaleString("vi-VN")}
                           {notification.readAt ? " · Đã đọc" : " · Chưa đọc"}
                         </p>
-                        {!notification.readAt && (
-                          <button
-                            type="button"
-                            onClick={() => markNotificationReadMutation.mutate(notification.id)}
-                            disabled={markNotificationReadMutation.isPending}
-                            className="mt-2 text-xs font-medium text-indigo-600 hover:text-indigo-800 disabled:opacity-50"
-                          >
-                            Đánh dấu đã đọc
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          disabled={!notification.taskId || !notification.projectId}
+                          onClick={() => {
+                            if (!notification.taskId || !notification.projectId) return;
+                            if (!notification.readAt) {
+                              markNotificationReadMutation.mutate(notification.id);
+                            }
+                            setNotificationsOpen(false);
+                            navigate(
+                              `/projects/${notification.projectId}?taskId=${notification.taskId}`
+                            );
+                          }}
+                          className="mt-2 text-xs font-medium text-indigo-600 hover:text-indigo-800 disabled:opacity-50"
+                        >
+                          Xem task
+                        </button>
                       </div>
                     );
                   })}
@@ -338,6 +391,13 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
         )}
       </div>
       </div>
+      {chatTargetUserId && (
+      <DirectChatDialog
+        otherUserId={chatTargetUserId}
+        otherUserName={getName(chatTargetUserId)}
+        onClose={() => setChatTargetUserId(null)}
+      />
+      )}
     </header>
   );
 };

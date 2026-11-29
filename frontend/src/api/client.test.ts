@@ -109,18 +109,23 @@ describe("apiClient interceptor", () => {
     const error = build401Error("/tasks/1");
 
     vi.mocked(instance.post).mockResolvedValueOnce({
-      data: { accessToken: "new-token" },
+      data: { accessToken: "new-token", refreshToken: "new-refresh-token" },
     });
     vi.mocked(instance.request).mockResolvedValueOnce({ data: { ok: true } });
 
     const result = await responseRejected!(error);
 
     expect(result).toEqual({ data: { ok: true } });
-    expect(instance.post).toHaveBeenCalledWith("/auth/refresh");
+    expect(instance.post).toHaveBeenCalledWith("/auth/refresh", {
+      refreshToken: "refresh-token",
+    });
     expect(error.config.headers["Authorization"]).toBe("Bearer new-token");
     expect(error.config._retry).toBe(true);
     expect(useAuthStore.getState().setAccessToken).toHaveBeenCalledWith(
       "new-token"
+    );
+    expect(useAuthStore.getState().setRefreshToken).toHaveBeenCalledWith(
+      "new-refresh-token"
     );
   });
 
@@ -132,7 +137,7 @@ describe("apiClient interceptor", () => {
     const error2 = build401Error("/tasks/2");
 
     vi.mocked(instance.post).mockResolvedValueOnce({
-      data: { accessToken: "new-token" },
+      data: { accessToken: "new-token", refreshToken: "new-refresh-token" },
     });
     vi.mocked(instance.request).mockResolvedValue({ data: { ok: true } });
 

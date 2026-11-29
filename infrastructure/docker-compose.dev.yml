@@ -15,6 +15,10 @@ services:
     ports:
       - "${PROJ_SERVICE_PORT:-8083}:8083"
 
+  collaboration-service:
+    ports:
+      - "${COLLAB_SERVICE_PORT:-8085}:8085"
+
   task-service:
     ports:
       - "${TASK_SERVICE_PORT:-8084}:8084"

@@ -68,4 +68,24 @@ public interface OrganizationMemberRepository extends JpaRepository<Organization
             Pageable pageable);
 
     long countByOrganizationIdAndRoleAndStatus(UUID organizationId, OrgRole role, MemberStatus status);
+
+    @Query("""
+            SELECT CASE WHEN COUNT(firstMember) > 0 THEN true ELSE false END
+            FROM OrganizationMember firstMember
+            WHERE firstMember.userId = :firstUserId
+              AND firstMember.status = :memberStatus
+              AND firstMember.organization.status = :organizationStatus
+              AND EXISTS (
+                  SELECT secondMember.id
+                  FROM OrganizationMember secondMember
+                  WHERE secondMember.organization = firstMember.organization
+                    AND secondMember.userId = :secondUserId
+                    AND secondMember.status = :memberStatus
+              )
+            """)
+    boolean existsSharedActiveOrganization(
+            @Param("firstUserId") UUID firstUserId,
+            @Param("secondUserId") UUID secondUserId,
+            @Param("memberStatus") MemberStatus memberStatus,
+            @Param("organizationStatus") OrganizationStatus organizationStatus);
 }
