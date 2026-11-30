@@ -67,7 +67,7 @@ export const DirectChatDialog: FC<DirectChatDialogProps> = ({
       >
         <header className="flex items-center justify-between border-b border-gray-200 px-5 py-4">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-100 font-semibold text-indigo-700">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 font-semibold text-blue-800">
               {otherUserName.charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0">
@@ -108,7 +108,7 @@ export const DirectChatDialog: FC<DirectChatDialogProps> = ({
                   }
                 }}
                 disabled={conversationQuery.isFetching || messagesQuery.isFetching}
-                className="rounded-md px-3 py-1 text-sm font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+                className="rounded-md px-3 py-1 text-sm font-medium text-blue-800 hover:bg-blue-50 disabled:opacity-50"
               >
                 Thử lại
               </button>
@@ -129,13 +129,13 @@ export const DirectChatDialog: FC<DirectChatDialogProps> = ({
                 <div
                   className={`max-w-[85%] rounded-2xl px-3.5 py-2 ${
                     isOwnMessage
-                      ? "rounded-br-sm bg-indigo-600 text-white"
+                      ? "rounded-br-sm bg-blue-700 text-white"
                       : "rounded-bl-sm bg-white text-gray-800 shadow-sm"
                   }`}
                 >
                   <p className="whitespace-pre-wrap break-words text-sm">{message.content}</p>
                   <time className={`mt-1 block text-right text-[10px] ${
-                    isOwnMessage ? "text-indigo-100" : "text-gray-400"
+                    isOwnMessage ? "text-blue-100" : "text-gray-400"
                   }`}>
                     {new Date(message.createdAt).toLocaleTimeString("vi-VN", {
                       hour: "2-digit",
@@ -166,12 +166,12 @@ export const DirectChatDialog: FC<DirectChatDialogProps> = ({
             rows={2}
             placeholder="Nhập tin nhắn..."
             disabled={sendMessageMutation.isPending}
-            className="max-h-32 min-h-11 flex-1 resize-y rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:bg-gray-100"
+            className="max-h-32 min-h-11 flex-1 resize-y rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600 disabled:bg-gray-100"
           />
           <button
             type="submit"
             disabled={!content.trim() || !conversationId || sendMessageMutation.isPending}
-            className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Gửi
           </button>

@@ -18,6 +18,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -149,6 +150,39 @@ public class AuthService {
     public UserResponse updateProfile(UUID userId, UpdateProfileRequest request) {
         User user = requireActiveUser(userId);
         user.setFullName(request.fullName().trim());
+        user.setUpdatedAt(nowUtc());
+        return UserResponse.from(userRepository.save(user));
+    }
+
+    @Transactional
+    public UserResponse updateAvatar(UUID userId, MultipartFile file) {
+        if (file.isEmpty()) {
+            throw new IllegalArgumentException("Vui lòng chọn một ảnh avatar");
+        }
+        if (file.getSize() > 2 * 1024 * 1024) {
+            throw new IllegalArgumentException("Ảnh avatar không được vượt quá 2 MB");
+        }
+        String contentType = file.getContentType();
+        if (contentType == null || !contentType.matches("image/(jpeg|png|gif|webp)")) {
+            throw new IllegalArgumentException("Chỉ hỗ trợ ảnh JPEG, PNG, GIF hoặc WebP");
+        }
+
+        try {
+            User user = requireActiveUser(userId);
+            user.setAvatar(file.getBytes());
+            user.setAvatarContentType(contentType);
+            user.setUpdatedAt(nowUtc());
+            return UserResponse.from(userRepository.save(user));
+        } catch (java.io.IOException ex) {
+            throw new IllegalStateException("Không thể đọc dữ liệu ảnh avatar", ex);
+        }
+    }
+
+    @Transactional
+    public UserResponse removeAvatar(UUID userId) {
+        User user = requireActiveUser(userId);
+        user.setAvatar(null);
+        user.setAvatarContentType(null);
         user.setUpdatedAt(nowUtc());
         return UserResponse.from(userRepository.save(user));
     }

@@ -210,7 +210,7 @@ export const AddProjectMemberModal: React.FC<AddProjectMemberModalProps> = ({
                   <select
                     id="project-member-user"
                     {...register("userId")}
-                    className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
                   >
                     <option value="">-- Chọn thành viên --</option>
                     {availableOrgMembers.map((member) => (
@@ -236,7 +236,7 @@ export const AddProjectMemberModal: React.FC<AddProjectMemberModalProps> = ({
                   <select
                     id="project-member-role"
                     {...register("role")}
-                    className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
                   >
                     {ROLE_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -270,7 +270,7 @@ export const AddProjectMemberModal: React.FC<AddProjectMemberModalProps> = ({
                   isOrgMembersLoading ||
                   availableOrgMembers.length === 0
                 }
-                className="inline-flex items-center gap-2 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-50"
               >
                 {addMemberMutation.isPending && (
                   <svg

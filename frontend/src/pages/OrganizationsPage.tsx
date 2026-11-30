@@ -34,7 +34,7 @@ export const OrganizationsPage: React.FC = () => {
     switch (role) {
       case "OWNER":
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-purple-100 text-purple-800 border border-purple-200">
+          <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-blue-100 text-blue-900 border border-blue-200">
             Chủ sở hữu
           </span>
         );
@@ -67,7 +67,7 @@ export const OrganizationsPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setIsModalOpen(true)}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 text-white font-medium text-sm rounded-md hover:bg-indigo-700 transition focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-700 text-white font-medium text-sm rounded-md hover:bg-blue-800 transition focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-sm"
         >
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -105,7 +105,7 @@ export const OrganizationsPage: React.FC = () => {
       {/* Empty state */}
       {!isLoading && !isError && organizations.length === 0 && (
         <div className="bg-white rounded-lg border-2 border-dashed border-gray-300 p-12 text-center">
-          <div className="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-indigo-50 text-indigo-600 mb-4">
+          <div className="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-blue-50 text-blue-700 mb-4">
             <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
                 strokeLinecap="round"
@@ -124,7 +124,7 @@ export const OrganizationsPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsModalOpen(true)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white text-sm font-medium rounded-md hover:bg-indigo-700 transition"
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-700 text-white text-sm font-medium rounded-md hover:bg-blue-800 transition"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -142,11 +142,11 @@ export const OrganizationsPage: React.FC = () => {
               <div
                 key={org.id}
                 onClick={() => handleSelectOrg(org.id)}
-                className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm hover:shadow-md hover:border-indigo-400 cursor-pointer transition flex flex-col justify-between group"
+                className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm hover:shadow-md hover:border-blue-400 cursor-pointer transition flex flex-col justify-between group"
               >
                 <div>
                   <div className="flex items-start justify-between gap-3 mb-3">
-                    <h3 className="text-lg font-bold text-gray-900 group-hover:text-indigo-600 transition truncate">
+                    <h3 className="text-lg font-bold text-gray-900 group-hover:text-blue-700 transition truncate">
                       {org.name}
                     </h3>
                     {renderRoleBadge(org.myRole || org.role)}
@@ -160,7 +160,7 @@ export const OrganizationsPage: React.FC = () => {
                   <span className="truncate max-w-[150px]">
                     {org.slug ? `@${org.slug}` : "Đang hoạt động"}
                   </span>
-                  <span className="font-medium text-indigo-600 group-hover:underline flex items-center gap-1">
+                  <span className="font-medium text-blue-700 group-hover:underline flex items-center gap-1">
                     Vào làm việc &rarr;
                   </span>
                 </div>

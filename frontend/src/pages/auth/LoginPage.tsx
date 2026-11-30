@@ -59,7 +59,7 @@ export const LoginPage = () => {
               id="email"
               type="email"
               {...register("email")}
-              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 ${
                 errors.email ? "border-red-500" : "border-gray-300"
               }`}
               disabled={isSubmitting}
@@ -81,7 +81,7 @@ export const LoginPage = () => {
               id="password"
               type="password"
               {...register("password")}
-              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 ${
                 errors.password ? "border-red-500" : "border-gray-300"
               }`}
               disabled={isSubmitting}
@@ -97,7 +97,7 @@ export const LoginPage = () => {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full py-2 px-4 bg-indigo-600 text-white font-medium rounded-md hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+            className="w-full py-2 px-4 bg-blue-700 text-white font-medium rounded-md hover:bg-blue-800 disabled:opacity-50 disabled:cursor-not-allowed transition"
           >
             {isSubmitting ? "Đang đăng nhập..." : "Đăng nhập"}
           </button>
@@ -106,7 +106,7 @@ export const LoginPage = () => {
             Bạn chưa có tài khoản?{" "}
             <Link
               to="/register"
-              className="font-medium text-indigo-600 hover:text-indigo-500"
+              className="font-medium text-blue-700 hover:text-blue-600"
             >
               Đăng ký ngay
             </Link>

@@ -22,6 +22,8 @@ export const ProfilePage: React.FC = () => {
   const setUser = useAuthStore((s) => s.setUser);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
 
   // Lấy thông tin user hiện tại qua GET /users/me
   const {
@@ -51,8 +53,74 @@ export const ProfilePage: React.FC = () => {
     if (user) {
       reset({ displayName: user.displayName });
       setUser(user);
+      setAvatarPreview(user.avatarUrl || null);
+      setAvatarFile(null);
     }
   }, [user, reset]);
+
+  const avatarMutation = useMutation<User, unknown, File>({
+    mutationFn: (file: File) => userApi.uploadAvatar(file),
+    onSuccess: (updatedUser: User) => {
+      setSuccessMessage("Cập nhật ảnh đại diện thành công!");
+      setErrorMessage(null);
+      setAvatarFile(null);
+      setAvatarPreview(updatedUser.avatarUrl || null);
+      setUser(updatedUser);
+      queryClient.setQueryData(["currentUser"], updatedUser);
+    },
+    onError: (err: unknown) => {
+      const normalized = normalizeError(err);
+      setErrorMessage(normalized.message || "Cập nhật ảnh đại diện thất bại");
+      setSuccessMessage(null);
+    },
+  });
+
+  const removeAvatarMutation = useMutation<User, unknown, void>({
+    mutationFn: () => userApi.removeAvatar(),
+    onSuccess: (updatedUser: User) => {
+      setSuccessMessage("Đã xóa ảnh đại diện!");
+      setErrorMessage(null);
+      setAvatarFile(null);
+      setAvatarPreview(null);
+      setUser(updatedUser);
+      queryClient.setQueryData(["currentUser"], updatedUser);
+    },
+    onError: (err: unknown) => {
+      const normalized = normalizeError(err);
+      setErrorMessage(normalized.message || "Không thể xóa ảnh đại diện");
+      setSuccessMessage(null);
+    },
+  });
+
+  const handleAvatarChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setSuccessMessage(null);
+    setErrorMessage(null);
+
+    if (!["image/jpeg", "image/png", "image/gif", "image/webp"].includes(file.type)) {
+      setErrorMessage("Chỉ hỗ trợ ảnh JPEG, PNG, GIF hoặc WebP");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setErrorMessage("Ảnh đại diện không được vượt quá 2 MB");
+      return;
+    }
+
+    setAvatarFile(file);
+    const reader = new FileReader();
+    reader.onload = () => {
+      setAvatarPreview(typeof reader.result === "string" ? reader.result : null);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleCancelAvatar = () => {
+    setAvatarFile(null);
+    setAvatarPreview(user?.avatarUrl || null);
+  };
 
   // Mutation cập nhật profile qua PUT /users/me
   const updateMutation = useMutation<User, unknown, ProfileFormValues>({
@@ -124,6 +192,69 @@ export const ProfilePage: React.FC = () => {
             </div>
           )}
 
+          <div className="mb-6 flex flex-col items-center gap-4 rounded-lg border border-gray-200 bg-gray-50 p-5 sm:flex-row">
+            <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 border-white bg-blue-700 text-3xl font-bold text-white shadow-md">
+              {avatarPreview ? (
+                <img
+                  src={avatarPreview}
+                  alt="Ảnh đại diện"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                (user?.displayName || "U").charAt(0).toUpperCase()
+              )}
+            </div>
+
+            <div className="flex-1 text-center sm:text-left">
+              <h2 className="text-sm font-semibold text-gray-900">Ảnh đại diện</h2>
+              <p className="mt-1 text-xs text-gray-500">
+                JPEG, PNG, GIF hoặc WebP. Tối đa 2 MB.
+              </p>
+              <div className="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start">
+                <label className="cursor-pointer rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                  Chọn ảnh
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/gif,image/webp"
+                    className="hidden"
+                    onChange={handleAvatarChange}
+                    disabled={avatarMutation.isPending || removeAvatarMutation.isPending}
+                  />
+                </label>
+                {avatarFile && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => avatarMutation.mutate(avatarFile)}
+                      disabled={avatarMutation.isPending}
+                      className="rounded-md bg-blue-700 px-3 py-2 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-50"
+                    >
+                      {avatarMutation.isPending ? "Đang tải..." : "Tải lên"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCancelAvatar}
+                      disabled={avatarMutation.isPending}
+                      className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                    >
+                      Hủy ảnh
+                    </button>
+                  </>
+                )}
+                {user?.avatarUrl && !avatarFile && (
+                  <button
+                    type="button"
+                    onClick={() => removeAvatarMutation.mutate()}
+                    disabled={removeAvatarMutation.isPending || avatarMutation.isPending}
+                    className="rounded-md px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                  >
+                    {removeAvatarMutation.isPending ? "Đang xóa..." : "Xóa ảnh"}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
           {errorMessage && (
             <div className="mb-6 p-3 bg-red-50 border border-red-200 text-red-600 rounded-md text-sm flex items-center gap-2">
               <svg className="w-5 h-5 text-red-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -166,7 +297,7 @@ export const ProfilePage: React.FC = () => {
                 id="displayName"
                 type="text"
                 {...register("displayName")}
-                className={`w-full px-3.5 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                className={`w-full px-3.5 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 ${
                   errors.displayName ? "border-red-500" : "border-gray-300"
                 }`}
                 disabled={updateMutation.isPending}
@@ -192,7 +323,7 @@ export const ProfilePage: React.FC = () => {
               <button
                 type="submit"
                 disabled={!isDirty || updateMutation.isPending}
-                className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center gap-2"
+                className="px-4 py-2 text-sm font-medium text-white bg-blue-700 rounded-md hover:bg-blue-800 disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center gap-2"
               >
                 {updateMutation.isPending && (
                   <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">

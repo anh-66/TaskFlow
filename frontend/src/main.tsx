@@ -7,6 +7,11 @@ import AuthSessionInitializer from "./components/auth/AuthSessionInitializer";
 import "./index.css";
 import ErrorBoundary from "./components/common/ErrorBoundary";
 
+document.documentElement.classList.toggle(
+  "dark",
+  localStorage.getItem("taskflow_theme_preference") === "dark"
+);
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {

@@ -22,6 +22,13 @@ public class User {
     @Column(name = "full_name", length = 255)
     private String fullName;
 
+    @Lob
+    @Column(name = "avatar", columnDefinition = "MEDIUMBLOB")
+    private byte[] avatar;
+
+    @Column(name = "avatar_content_type", length = 100)
+    private String avatarContentType;
+
     @Column(name = "is_active", nullable = false)
     private boolean active;
 
@@ -54,6 +61,12 @@ public class User {
 
     public String getFullName() { return fullName; }
     public void setFullName(String fullName) { this.fullName = fullName; }
+
+    public byte[] getAvatar() { return avatar; }
+    public void setAvatar(byte[] avatar) { this.avatar = avatar; }
+
+    public String getAvatarContentType() { return avatarContentType; }
+    public void setAvatarContentType(String avatarContentType) { this.avatarContentType = avatarContentType; }
 
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }

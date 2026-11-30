@@ -88,6 +88,8 @@ const CurrentLocation = () => {
 describe("Header", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.removeItem("taskflow_theme_preference");
+    document.documentElement.classList.remove("dark");
     vi.mocked(useAuthStore).mockReturnValue({
       user: {
         id: "u1",
@@ -104,6 +106,19 @@ describe("Header", () => {
 
     expect(screen.getByText("Trần Thị B")).toBeInTheDocument();
     expect(screen.getByText("T")).toBeInTheDocument();
+  });
+
+  it("chuyển theme tối và ghi nhớ lựa chọn", () => {
+    renderHeader();
+
+    fireEvent.click(screen.getByRole("button", { name: "Chuyển sang chế độ tối" }));
+
+    expect(document.documentElement).toHaveClass("dark");
+    expect(localStorage.getItem("taskflow_theme_preference")).toBe("dark");
+    expect(screen.getByRole("button", { name: "Chuyển sang chế độ sáng" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
   });
 
   it("mở menu khi click user và hiển thị nút Hồ sơ, Đăng xuất", () => {

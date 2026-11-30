@@ -230,12 +230,18 @@ describe("ProjectBoardTab DnD & Rollback", () => {
     const reviewCol = screen.getByRole("region", { name: "Cột Đang duyệt" });
     const doneCol = screen.getByRole("region", { name: "Cột Hoàn thành" });
     expect(within(reviewCol).getByText("Task của tôi")).toBeInTheDocument();
+    expect(
+      screen.getByTestId("board-task-task-mine").firstElementChild?.className
+    ).toContain("border-l-amber-500");
 
     // Kéo thả: optimistic update chuyển ngay sang cột Hoàn thành
     fireEvent.click(screen.getByTestId("simulate-move-to-done"));
 
     await waitFor(() => {
       expect(within(doneCol).getByText("Task của tôi")).toBeInTheDocument();
+      expect(
+        screen.getByTestId("board-task-task-mine").firstElementChild?.className
+      ).toContain("border-l-emerald-500");
     });
     expect(taskApi.moveTask).toHaveBeenCalledWith("task-mine", {
       status: "DONE",
@@ -251,6 +257,9 @@ describe("ProjectBoardTab DnD & Rollback", () => {
       await screen.findByText(/không có quyền thực hiện thao tác này/i)
     ).toBeInTheDocument();
     expect(within(reviewCol).getByText("Task của tôi")).toBeInTheDocument();
+    expect(
+      screen.getByTestId("board-task-task-mine").firstElementChild?.className
+    ).toContain("border-l-amber-500");
     expect(within(doneCol).queryByText("Task của tôi")).not.toBeInTheDocument();
   });
 

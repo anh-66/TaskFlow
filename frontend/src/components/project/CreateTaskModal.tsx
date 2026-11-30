@@ -201,7 +201,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                 type="text"
                 {...register("title")}
                 placeholder="Nhập tiêu đề công việc..."
-                className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
               />
               {errors.title && (
                 <p className="mt-1 text-xs text-red-600">
@@ -222,7 +222,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                 rows={3}
                 {...register("description")}
                 placeholder="Mô tả chi tiết yêu cầu công việc..."
-                className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
               />
               {errors.description && (
                 <p className="mt-1 text-xs text-red-600">
@@ -242,7 +242,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                 <select
                   id="create-task-priority"
                   {...register("priority")}
-                  className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                  className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
                 >
                   {PRIORITY_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -262,7 +262,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                 <select
                   id="create-task-assignee"
                   {...register("assigneeId")}
-                  className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                  className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
                 >
                   <option value="">-- Chưa giao --</option>
                   {activeMembers.map((member) => (
@@ -286,7 +286,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                   id="create-task-start-date"
                   type="date"
                   {...register("startDate")}
-                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
                 />
               </div>
 
@@ -301,7 +301,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                   id="create-task-due-date"
                   type="date"
                   {...register("dueDate")}
-                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
                 />
                 {errors.dueDate && (
                   <p className="mt-1 text-xs text-red-600">
@@ -323,7 +323,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
               <button
                 type="submit"
                 disabled={createMutation.isPending}
-                className="inline-flex items-center gap-2 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-50"
               >
                 {createMutation.isPending && (
                   <svg

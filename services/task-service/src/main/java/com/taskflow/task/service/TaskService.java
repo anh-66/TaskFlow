@@ -11,15 +11,18 @@ import com.taskflow.task.dto.TaskAssigneeRequest;
 import com.taskflow.task.dto.TaskRequest;
 import com.taskflow.task.dto.TaskResponse;
 import com.taskflow.task.dto.TaskAssignedNotificationRequest;
+import com.taskflow.task.dto.TaskStatusHistoryResponse;
 import com.taskflow.task.entity.Task;
 import com.taskflow.task.entity.TaskAssignee;
 import com.taskflow.task.entity.TaskStatus;
+import com.taskflow.task.entity.TaskStatusHistory;
 import com.taskflow.task.entity.WorkflowColumn;
 import com.taskflow.task.exception.ResourceNotFoundException;
 import com.taskflow.task.exception.TaskBusinessException;
 import com.taskflow.task.exception.AccessDeniedException;
 import com.taskflow.task.mapper.TaskMapper;
 import com.taskflow.task.repository.TaskRepository;
+import com.taskflow.task.repository.TaskStatusHistoryRepository;
 import com.taskflow.task.repository.WorkflowColumnRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -27,6 +30,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -50,6 +54,7 @@ public class TaskService {
     private final NotificationClient notificationClient;
     private final WorkflowColumnService workflowColumnService;
     private final WorkflowColumnRepository workflowColumnRepository;
+    private final TaskStatusHistoryRepository taskStatusHistoryRepository;
 
     public TaskService(TaskRepository taskRepository,
                        TaskMapper taskMapper,
@@ -57,7 +62,8 @@ public class TaskService {
                        ProjectClient projectClient,
                        NotificationClient notificationClient,
                        WorkflowColumnService workflowColumnService,
-                       WorkflowColumnRepository workflowColumnRepository) {
+                       WorkflowColumnRepository workflowColumnRepository,
+                       TaskStatusHistoryRepository taskStatusHistoryRepository) {
         this.taskRepository = taskRepository;
         this.taskMapper = taskMapper;
         this.taskAccessService = taskAccessService;
@@ -65,6 +71,7 @@ public class TaskService {
         this.notificationClient = notificationClient;
         this.workflowColumnService = workflowColumnService;
         this.workflowColumnRepository = workflowColumnRepository;
+        this.taskStatusHistoryRepository = taskStatusHistoryRepository;
     }
 
     // ─── Task 4.6: Tao task moi ───────────────────────────────────────────────
@@ -199,10 +206,12 @@ public class TaskService {
             newPosition = maxPos + 1.0;
         }
 
+        TaskStatus previousStatus = task.getStatus();
         task.setStatus(request.getStatus());
         task.setPosition(newPosition);
         task.setVersion(task.getVersion() + 1);
         Task saved = taskRepository.save(task);
+        recordStatusChange(saved, previousStatus, request.getStatus(), userId);
         return taskMapper.toResponse(saved);
     }
 
@@ -334,35 +343,58 @@ public class TaskService {
         boolean isManage = isOrgOwner || isProjectManager;
 
         // 6. Phân quyền chuyen doi trang thai
-        // PM/Owner: duoc chuyen doi moi
-        if (isManage) {
-            // PM/Owner duoc chuyen doi den bat ky the nao
-            task.setStatus(newStatus);
-            task.setVersion(task.getVersion() + 1);
-            Task saved = taskRepository.save(task);
-            return taskMapper.toResponse(saved);
+        if (!isManage && !isAssignee) {
+            throw new AccessDeniedException("Only assignee or project manager/owner can update task status");
         }
 
-        // 7. Assignee (Member): chi duoc chuyen trong TODO, IN_PROGRESS, REVIEW => DONE la 403
-        if (isAssignee) {
-            // Assignee chi duoc phep chuyen trong 3 trang thai nay
-            // - TODO -> IN_PROGRESS: OK
-            // - IN_PROGRESS -> REVIEW: OK
-            // - REVIEW -> DONE: 403 (khong duoc)
-            // - Con cac chuyen doi khac trong 3 trang thai do: OK
+        // Assignee (Member): chi duoc chuyen trong TODO, IN_PROGRESS, REVIEW => DONE la 403
+        if (isAssignee && !isManage) {
             if (task.getStatus() == TaskStatus.REVIEW && newStatus == TaskStatus.DONE) {
                 throw new TaskBusinessException(
                         "Assignee cannot move task from REVIEW to DONE", HttpStatus.FORBIDDEN);
             }
-            // Neu user la assignee va trang thai hop le, duy nhat phep thay the
-            task.setStatus(newStatus);
-            task.setVersion(task.getVersion() + 1);
-            Task saved = taskRepository.save(task);
-            return taskMapper.toResponse(saved);
         }
 
-        // 8. Nguoi khac (ko phiya assignee, ko PM/Owner): 403
-        throw new AccessDeniedException("Only assignee or project manager/owner can update task status");
+        TaskStatus previousStatus = task.getStatus();
+        task.setStatus(newStatus);
+        task.setVersion(task.getVersion() + 1);
+        Task saved = taskRepository.save(task);
+        recordStatusChange(saved, previousStatus, newStatus, userId);
+        return taskMapper.toResponse(saved);
+    }
+
+    private void recordStatusChange(Task task, TaskStatus previousStatus, TaskStatus newStatus, UUID userId) {
+        if (previousStatus == null || newStatus == null || previousStatus == newStatus) {
+            return;
+        }
+        TaskStatusHistory history = new TaskStatusHistory(
+                UUID.randomUUID().toString(),
+                task.getProjectId(),
+                task.getId(),
+                task.getTitle(),
+                userId.toString(),
+                previousStatus,
+                newStatus,
+                Instant.now()
+        );
+        taskStatusHistoryRepository.save(history);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<TaskStatusHistoryResponse> getProjectTaskHistory(String projectId, UUID userId, Pageable pageable) {
+        taskAccessService.requireProjectAccess(projectId, userId);
+        return taskStatusHistoryRepository
+                .findByProjectIdOrderByChangedAtDesc(projectId, pageable)
+                .map(h -> new TaskStatusHistoryResponse(
+                        h.getId(),
+                        h.getProjectId(),
+                        h.getTaskId(),
+                        h.getTaskTitle(),
+                        h.getChangedBy(),
+                        h.getFromStatus(),
+                        h.getToStatus(),
+                        h.getChangedAt()
+                ));
     }
 
     // ─── Task 4.14: GET /api/v1/projects/{projectId}/board ────────────────────────

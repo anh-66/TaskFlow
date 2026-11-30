@@ -237,7 +237,7 @@ export const ProjectsPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setIsCreateModalOpen(true)}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 text-white font-medium text-sm rounded-md hover:bg-indigo-700 transition focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-700 text-white font-medium text-sm rounded-md hover:bg-blue-800 transition focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-sm"
         >
           <svg
             className="w-5 h-5"
@@ -289,7 +289,7 @@ export const ProjectsPage: React.FC = () => {
                 }}
                 className={`px-3 py-1.5 rounded-md text-sm font-medium border transition ${
                   statusFilter === filter
-                    ? "bg-indigo-600 border-indigo-600 text-white"
+                    ? "bg-blue-700 border-blue-700 text-white"
                     : "bg-white border-gray-300 text-gray-700 hover:bg-gray-50"
                 }`}
               >
@@ -399,7 +399,7 @@ export const ProjectsPage: React.FC = () => {
                             setEditingProject(project);
                             setIsEditModalOpen(true);
                           }}
-                          className="text-indigo-600 hover:text-indigo-800 font-medium transition mr-3"
+                          className="text-blue-700 hover:text-blue-900 font-medium transition mr-3"
                         >
                           Sửa
                         </button>
@@ -580,7 +580,7 @@ function ProjectModal({
               onClick={handleClose}
               disabled={isSubmitting}
               aria-label="Đóng"
-              className="rounded-md text-gray-400 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="rounded-md text-gray-400 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-600"
             >
               <svg
                 className="w-5 h-5"
@@ -613,7 +613,7 @@ function ProjectModal({
                 type="text"
                 placeholder="VD: Dự án phát triển TaskFlow"
                 {...register("name")}
-                className={`w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                className={`w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 ${
                   errors.name ? "border-red-500" : "border-gray-300"
                 }`}
                 disabled={isSubmitting}
@@ -637,7 +637,7 @@ function ProjectModal({
                 rows={3}
                 placeholder="Mô tả ngắn gọn về dự án..."
                 {...register("description")}
-                className={`w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                className={`w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 ${
                   errors.description ? "border-red-500" : "border-gray-300"
                 }`}
                 disabled={isSubmitting}
@@ -659,7 +659,7 @@ function ProjectModal({
               <select
                 id="project-priority"
                 {...register("priority")}
-                className={`w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                className={`w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 ${
                   errors.priority ? "border-red-500" : "border-gray-300"
                 }`}
                 disabled={isSubmitting}
@@ -686,7 +686,7 @@ function ProjectModal({
                   id="project-startDate"
                   type="date"
                   {...register("startDate")}
-                  className={`w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                  className={`w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 ${
                     errors.startDate ? "border-red-500" : "border-gray-300"
                   }`}
                   disabled={isSubmitting}
@@ -703,7 +703,7 @@ function ProjectModal({
                   id="project-endDate"
                   type="date"
                   {...register("endDate")}
-                  className={`w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                  className={`w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 ${
                     errors.endDate ? "border-red-500" : "border-gray-300"
                   }`}
                   disabled={isSubmitting}
@@ -728,7 +728,7 @@ function ProjectModal({
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 disabled:opacity-50 transition flex items-center gap-2"
+                className="px-4 py-2 text-sm font-medium text-white bg-blue-700 rounded-md hover:bg-blue-800 disabled:opacity-50 transition flex items-center gap-2"
               >
                 {isSubmitting && (
                   <svg

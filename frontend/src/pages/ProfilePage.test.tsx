@@ -18,6 +18,8 @@ vi.mock("../api/user", () => ({
   userApi: {
     getMe: vi.fn(),
     updateProfile: vi.fn(),
+    uploadAvatar: vi.fn(),
+    removeAvatar: vi.fn(),
   },
 }));
 
@@ -81,6 +83,33 @@ describe("ProfilePage", () => {
       expect(
         screen.getByText("Cập nhật hồ sơ thành công!")
       ).toBeInTheDocument();
+    });
+  });
+
+  it("cho phép chọn và tải lên ảnh đại diện", async () => {
+    vi.mocked(userApi.getMe).mockResolvedValueOnce({
+      id: "123",
+      email: "test@example.com",
+      displayName: "Nguyễn Văn A",
+    });
+    vi.mocked(userApi.uploadAvatar).mockResolvedValueOnce({
+      id: "123",
+      email: "test@example.com",
+      displayName: "Nguyễn Văn A",
+      avatarUrl: "data:image/png;base64,AAAA",
+    });
+
+    render(<ProfilePage />, { wrapper: createWrapper() });
+
+    const file = new File(["avatar"], "avatar.png", { type: "image/png" });
+    const input = await screen.findByLabelText("Chọn ảnh");
+    fireEvent.change(input, { target: { files: [file] } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Tải lên" }));
+
+    await waitFor(() => {
+      expect(userApi.uploadAvatar).toHaveBeenCalledWith(file);
+      expect(screen.getByText("Cập nhật ảnh đại diện thành công!")).toBeInTheDocument();
     });
   });
 

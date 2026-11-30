@@ -19,6 +19,9 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
   const { logout } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [isDarkMode, setIsDarkMode] = useState(
+    () => localStorage.getItem("taskflow_theme_preference") === "dark"
+  );
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [invitationMessage, setInvitationMessage] = useState<string | null>(null);
@@ -146,7 +149,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
           type="button"
           onClick={onToggleSidebar}
           aria-label="Mở danh mục"
-          className="p-2 rounded-md text-gray-500 hover:text-gray-700 hover:bg-gray-100 lg:hidden focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          className="p-2 rounded-md text-gray-500 hover:text-gray-700 hover:bg-gray-100 lg:hidden focus:outline-none focus:ring-2 focus:ring-blue-600"
         >
           <svg
             className="w-6 h-6"
@@ -169,6 +172,36 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
       </div>
 
       <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            const nextIsDarkMode = !isDarkMode;
+            setIsDarkMode(nextIsDarkMode);
+            document.documentElement.classList.toggle("dark", nextIsDarkMode);
+            localStorage.setItem(
+              "taskflow_theme_preference",
+              nextIsDarkMode ? "dark" : "light"
+            );
+          }}
+          aria-label={
+            isDarkMode ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối"
+          }
+          aria-pressed={isDarkMode}
+          title={isDarkMode ? "Chế độ sáng" : "Chế độ tối"}
+          className="rounded-full p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-600"
+        >
+          {isDarkMode ? (
+            <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" strokeWidth={1.8} />
+              <path strokeLinecap="round" strokeWidth={1.8} d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
+            </svg>
+          ) : (
+            <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M20.5 15.5A8.5 8.5 0 018.5 3.5 8.5 8.5 0 1020.5 15.5z" />
+            </svg>
+          )}
+        </button>
+
         <div className="relative" ref={notificationsRef}>
           <button
             type="button"
@@ -178,7 +211,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
             }}
             aria-label={`Thông báo${unreadCount ? ` (${unreadCount})` : ""}`}
             aria-expanded={notificationsOpen}
-            className="relative rounded-full p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="relative rounded-full p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-600"
           >
             <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 00-4.5-5.8V4a1.5 1.5 0 00-3 0v1.2A6 6 0 006 11v3.2a2 2 0 01-.6 1.4L4 17h5m6 0v1a3 3 0 01-6 0v-1m6 0H9" />
@@ -246,7 +279,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
                               setChatTargetUserId(notification.senderUserId);
                               setNotificationsOpen(false);
                             }}
-                            className="mt-2 text-xs font-medium text-indigo-600 hover:text-indigo-800 disabled:opacity-50"
+                            className="mt-2 text-xs font-medium text-blue-700 hover:text-blue-900 disabled:opacity-50"
                           >
                             Xem tin nhắn
                           </button>
@@ -280,7 +313,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
                               `/projects/${notification.projectId}?taskId=${notification.taskId}`
                             );
                           }}
-                          className="mt-2 text-xs font-medium text-indigo-600 hover:text-indigo-800 disabled:opacity-50"
+                          className="mt-2 text-xs font-medium text-blue-700 hover:text-blue-900 disabled:opacity-50"
                         >
                           Xem task
                         </button>
@@ -301,7 +334,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
                           type="button"
                           disabled={acceptInvitationMutation.isPending || rejectInvitationMutation.isPending}
                           onClick={() => acceptInvitationMutation.mutate(invitation.id)}
-                          className="rounded bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+                          className="rounded bg-blue-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-50"
                         >
                           Chấp nhận
                         </button>
@@ -335,12 +368,16 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
         <button
           type="button"
           onClick={() => setDropdownOpen((prev) => !prev)}
-          className="flex items-center gap-2 p-1.5 rounded-full hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
+          className="flex items-center gap-2 p-1.5 rounded-full hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-600 transition"
           aria-haspopup="true"
           aria-expanded={dropdownOpen}
         >
-          <div className="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-sm">
-            {user?.displayName ? user.displayName.charAt(0).toUpperCase() : "U"}
+          <div className="w-8 h-8 overflow-hidden rounded-full bg-blue-700 text-white flex items-center justify-center font-bold text-sm">
+            {user?.avatarUrl ? (
+              <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" />
+            ) : (
+              user?.displayName ? user.displayName.charAt(0).toUpperCase() : "U"
+            )}
           </div>
           <span className="text-sm font-medium text-gray-700 hidden sm:block max-w-[150px] truncate">
             {user?.displayName || "Người dùng"}

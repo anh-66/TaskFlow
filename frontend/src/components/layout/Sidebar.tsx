@@ -106,18 +106,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Sidebar container */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 w-64 bg-slate-900 text-slate-100 flex flex-col transition-transform duration-300 ease-in-out lg:translate-x-0 lg:static ${
+        className={`fixed top-0 bottom-0 left-0 z-50 w-64 bg-gray-950 text-gray-200 flex flex-col transition-transform duration-300 ease-in-out lg:translate-x-0 lg:static ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         {/* Logo & Brand */}
-        <div className="h-16 flex items-center justify-between px-4 border-b border-slate-800">
+        <div className="h-16 flex items-center justify-between px-4 border-b border-gray-900">
           <Link
             to="/"
             onClick={onClose}
-            className="flex items-center gap-2 text-xl font-bold tracking-tight text-white hover:text-indigo-400 transition"
+            className="flex items-center gap-2 text-xl font-bold tracking-tight text-white hover:text-blue-400 transition"
           >
-            <span className="p-1.5 bg-indigo-600 rounded-lg text-white">
+            <span className="p-1.5 bg-blue-700 rounded-lg text-white">
               <svg
                 className="w-5 h-5"
                 fill="none"
@@ -138,7 +138,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Đóng danh mục"
-            className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 lg:hidden"
+            className="p-1 rounded-md text-gray-500 hover:text-white hover:bg-gray-900 lg:hidden"
           >
             <svg
               className="w-6 h-6"
@@ -157,11 +157,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* Organization switcher */}
-        <div className="p-4 border-b border-slate-800">
+        <div className="p-4 border-b border-gray-900">
           <div className="flex items-center justify-between mb-2">
             <label
               htmlFor="org-select"
-              className="block text-xs font-semibold text-slate-400 uppercase tracking-wider"
+              className="block text-xs font-semibold text-gray-500 uppercase tracking-wider"
             >
               Tổ chức hiện tại
             </label>
@@ -169,7 +169,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 type="button"
                 onClick={onOpenCreateOrgModal}
-                className="text-xs text-indigo-400 hover:text-indigo-300 flex items-center gap-0.5"
+                className="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-0.5"
                 title="Tạo tổ chức mới"
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -181,16 +181,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
 
           {isOrgsLoading ? (
-            <div className="text-xs text-slate-400 py-1">Đang tải tổ chức...</div>
+            <div className="text-xs text-gray-500 py-1">Đang tải tổ chức...</div>
           ) : isOrgsError ? (
             <div className="text-xs text-red-400 py-1">Lỗi tải tổ chức</div>
           ) : organizations.length === 0 ? (
             <div className="flex flex-col gap-2">
-              <span className="text-xs text-slate-400">Chưa có tổ chức nào</span>
+              <span className="text-xs text-gray-500">Chưa có tổ chức nào</span>
               <Link
                 to="/organizations"
                 onClick={onClose}
-                className="text-xs text-indigo-400 hover:underline"
+                className="text-xs text-blue-400 hover:underline"
               >
                 + Tạo tổ chức đầu tiên
               </Link>
@@ -200,7 +200,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               id="org-select"
               value={currentOrg?.id || ""}
               onChange={(e) => handleOrgChange(e.target.value)}
-              className="w-full bg-slate-800 text-slate-200 border border-slate-700 rounded-md px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+              className="w-full bg-gray-900 text-gray-300 border border-gray-800 rounded-md px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer"
             >
               {organizations.map((org: Organization) => (
                 <option key={org.id} value={org.id}>
@@ -215,7 +215,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="flex-1 overflow-y-auto p-4 space-y-6">
           {/* Quick links */}
           <div>
-            <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+            <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
               Menu chính
             </div>
             <nav className="space-y-1">
@@ -224,8 +224,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onClick={onClose}
                 className={`flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition ${
                   location.pathname === "/"
-                    ? "bg-indigo-600 text-white"
-                    : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                    ? "bg-blue-700 text-white"
+                    : "text-gray-400 hover:bg-gray-900 hover:text-white"
                 }`}
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -239,8 +239,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onClick={onClose}
                 className={`flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition ${
                   location.pathname === "/organizations"
-                    ? "bg-indigo-600 text-white"
-                    : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                    ? "bg-blue-700 text-white"
+                    : "text-gray-400 hover:bg-gray-900 hover:text-white"
                 }`}
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -255,8 +255,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onClick={onClose}
                   className={`flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition ${
                     location.pathname === `/orgs/${currentOrg.id}/members`
-                      ? "bg-indigo-600 text-white"
-                      : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                      ? "bg-blue-700 text-white"
+                      : "text-gray-400 hover:bg-gray-900 hover:text-white"
                   }`}
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -272,8 +272,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onClick={onClose}
                   className={`flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition ${
                     location.pathname === `/orgs/${currentOrg.id}/projects`
-                      ? "bg-indigo-600 text-white"
-                      : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                      ? "bg-blue-700 text-white"
+                      : "text-gray-400 hover:bg-gray-900 hover:text-white"
                   }`}
                 >
                   <svg
@@ -298,8 +298,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onClick={onClose}
                 className={`flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition ${
                   location.pathname === "/profile"
-                    ? "bg-indigo-600 text-white"
-                    : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                    ? "bg-blue-700 text-white"
+                    : "text-gray-400 hover:bg-gray-900 hover:text-white"
                 }`}
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -312,23 +312,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
           {/* Project List of current organization */}
           <div>
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+            <div className="flex items-center justify-between text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
               <span>Dự án</span>
               {currentOrg && (
-                <span className="text-[10px] text-slate-500 font-normal">
+                <span className="text-[10px] text-gray-600 font-normal">
                   ({projects.length})
                 </span>
               )}
             </div>
 
             {isProjectsLoading ? (
-              <div className="text-xs text-slate-500 py-2">Đang tải dự án...</div>
+              <div className="text-xs text-gray-600 py-2">Đang tải dự án...</div>
             ) : isProjectsError ? (
               <div className="text-xs text-red-400 py-2">Lỗi tải dự án</div>
             ) : !currentOrg ? (
-              <div className="text-xs text-slate-500 py-2">Chưa chọn tổ chức</div>
+              <div className="text-xs text-gray-600 py-2">Chưa chọn tổ chức</div>
             ) : projects.length === 0 ? (
-              <div className="text-xs text-slate-500 py-2">Chưa có dự án nào</div>
+              <div className="text-xs text-gray-600 py-2">Chưa có dự án nào</div>
             ) : (
               <nav className="space-y-1">
                 {projects.map((project) => (
@@ -338,11 +338,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     onClick={onClose}
                     className={`flex items-center gap-2 px-3 py-2 rounded-md text-sm transition ${
                       location.pathname.includes(project.id)
-                        ? "bg-indigo-600 text-white font-medium"
-                        : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                        ? "bg-blue-700 text-white font-medium"
+                        : "text-gray-400 hover:bg-gray-900 hover:text-white"
                     }`}
                   >
-                    <span className="w-2 h-2 rounded-full bg-indigo-400" />
+                    <span className="w-2 h-2 rounded-full bg-blue-400" />
                     <span className="truncate">{project.name}</span>
                   </Link>
                 ))}

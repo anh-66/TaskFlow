@@ -166,7 +166,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
                   type="email"
                   placeholder="name@example.com"
                   {...register("email")}
-                  className={`w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                  className={`w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 ${
                     errors.email ? "border-red-500" : "border-gray-300"
                   }`}
                   disabled={inviteMutation.isPending}
@@ -186,7 +186,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
                 <select
                   id="invite-role"
                   {...register("role")}
-                  className={`w-full px-3 py-2 border rounded-md text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                  className={`w-full px-3 py-2 border rounded-md text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-600 ${
                     errors.role ? "border-red-500" : "border-gray-300"
                   }`}
                   disabled={inviteMutation.isPending}
@@ -210,7 +210,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
                 <button
                   type="submit"
                   disabled={inviteMutation.isPending}
-                  className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 disabled:opacity-50 transition flex items-center gap-2"
+                  className="px-4 py-2 text-sm font-medium text-white bg-blue-700 rounded-md hover:bg-blue-800 disabled:opacity-50 transition flex items-center gap-2"
                 >
                   {inviteMutation.isPending && (
                     <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
