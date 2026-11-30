@@ -219,6 +219,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
       reset(toFormValues(updated));
       queryClient.setQueryData(["task", taskId], updated);
       queryClient.invalidateQueries({ queryKey: ["projectBoard", projectId] });
+      queryClient.invalidateQueries({ queryKey: ["projectHistory", projectId] });
       setFeedback({
         type: "success",
         message: "Đã cập nhật thông tin công việc.",
@@ -257,6 +258,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
       setSelectedStatus(updated.status);
       queryClient.setQueryData(["task", taskId], updated);
       queryClient.invalidateQueries({ queryKey: ["projectBoard", projectId] });
+      queryClient.invalidateQueries({ queryKey: ["projectHistory", projectId] });
       setFeedback({
         type: "success",
         message: "Đã cập nhật trạng thái công việc.",
@@ -296,6 +298,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
       setSelectedAssigneeId(updated.assigneeIds?.[0] || "");
       queryClient.setQueryData(["task", taskId], updated);
       queryClient.invalidateQueries({ queryKey: ["projectBoard", projectId] });
+      queryClient.invalidateQueries({ queryKey: ["projectHistory", projectId] });
       setFeedback({
         type: "success",
         message: "Đã cập nhật người được giao.",

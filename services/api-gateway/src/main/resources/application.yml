@@ -37,7 +37,7 @@ spring:
             - id: project-tasks-board
               uri: ${TASK_SERVICE_URL:http://localhost:8084}
               predicates:
-                - Path=/api/v1/projects/*/tasks/**, /api/v1/projects/*/board
+                - Path=/api/v1/projects/*/tasks/**, /api/v1/projects/*/board, /api/v1/projects/*/history
             - id: project-service
               uri: ${PROJECT_SERVICE_URL:http://localhost:8083}
               predicates:

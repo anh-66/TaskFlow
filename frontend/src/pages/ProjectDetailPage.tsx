@@ -5,9 +5,10 @@ import { projectApi } from "../api/project";
 import { normalizeError } from "../api/client";
 import { ProjectMembersTab } from "../components/project/ProjectMembersTab";
 import { ProjectBoardTab } from "../components/project/ProjectBoardTab";
+import { ProjectHistoryTab } from "../components/project/ProjectHistoryTab";
 import { useUserNames } from "../hooks/useUserNames";
 
-type ProjectTabKey = "board" | "members" | "info";
+type ProjectTabKey = "board" | "members" | "info" | "history";
 
 const PRIORITY_LABELS: Record<string, string> = {
   LOW: "Thấp",
@@ -45,7 +46,7 @@ const formatDate = (value?: string): string => {
 };
 
 const parseTab = (raw: string | null): ProjectTabKey => {
-  if (raw === "members" || raw === "info" || raw === "board") {
+  if (raw === "members" || raw === "info" || raw === "board" || raw === "history") {
     return raw;
   }
   return "board";
@@ -243,6 +244,20 @@ export const ProjectDetailPage: React.FC = () => {
           >
             Thông tin
           </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "history"}
+            onClick={() => handleTabChange("history")}
+            className={`pb-3 text-sm font-medium border-b-2 whitespace-nowrap transition ${
+              activeTab === "history"
+                ? "border-blue-700 text-blue-700"
+                : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+            }`}
+          >
+            Lịch sử
+          </button>
         </div>
       </div>
 
@@ -265,6 +280,12 @@ export const ProjectDetailPage: React.FC = () => {
             project={project}
             organizationId={resolvedOrgId}
           />
+        </div>
+      )}
+
+      {activeTab === "history" && (
+        <div role="tabpanel" aria-label="Lịch sử">
+          <ProjectHistoryTab projectId={project.id} />
         </div>
       )}
 

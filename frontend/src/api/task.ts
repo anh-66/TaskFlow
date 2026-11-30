@@ -3,7 +3,9 @@ import type {
   BoardResponse,
   CreateTaskDto,
   MoveTaskDto,
+  PageResponse,
   TaskResponse,
+  TaskStatusHistoryItem,
   UpdateTaskAssigneesDto,
   UpdateTaskDto,
   UpdateTaskStatusDto,
@@ -63,5 +65,16 @@ export const taskApi = {
   },
   deleteTask: async (taskId: string): Promise<void> => {
     await apiClient.delete(`/tasks/${taskId}`);
+  },
+  getProjectHistory: async (
+    projectId: string,
+    page = 0,
+    size = 20
+  ): Promise<PageResponse<TaskStatusHistoryItem>> => {
+    const res = await apiClient.get<PageResponse<TaskStatusHistoryItem>>(
+      `/projects/${projectId}/history`,
+      { params: { page, size } }
+    );
+    return res.data;
   },
 };

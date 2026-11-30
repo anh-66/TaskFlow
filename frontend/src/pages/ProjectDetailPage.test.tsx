@@ -44,6 +44,7 @@ vi.mock("../api/user", () => ({
 vi.mock("../api/task", () => ({
   taskApi: {
     getBoard: vi.fn(),
+    getProjectHistory: vi.fn(),
   },
 }));
 
@@ -189,6 +190,25 @@ describe("ProjectDetailPage", () => {
           ],
         },
       ],
+    });
+
+    vi.mocked(taskApi.getProjectHistory).mockResolvedValue({
+      content: [
+        {
+          id: "hist-1",
+          projectId: "proj-1",
+          taskId: "task-2",
+          taskTitle: "API đăng nhập",
+          changedBy: "user-member",
+          fromStatus: "TODO",
+          toStatus: "IN_PROGRESS",
+          changedAt: "2026-11-30T05:30:00Z",
+        },
+      ],
+      totalElements: 1,
+      totalPages: 1,
+      size: 20,
+      number: 0,
     });
   });
 
@@ -393,5 +413,33 @@ describe("ProjectDetailPage", () => {
         "Bạn không có quyền xem bảng công việc của dự án này."
       )
     ).toBeInTheDocument();
+  });
+
+  it("hiển thị tab Lịch sử chung hàng với Board, Thành viên, Thông tin và tải lịch sử thay đổi trạng thái", async () => {
+    renderProjectDetail();
+
+    expect(
+      await screen.findByRole("heading", { name: "Dự án Alpha" })
+    ).toBeInTheDocument();
+
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs.map((tab) => tab.textContent?.trim())).toEqual([
+      "Board",
+      "Thành viên",
+      "Thông tin",
+      "Lịch sử",
+    ]);
+
+    const historyTab = screen.getByRole("tab", { name: "Lịch sử" });
+    fireEvent.click(historyTab);
+
+    expect(historyTab).toHaveAttribute("aria-selected", "true");
+    expect(
+      await screen.findByText("Lịch sử thay đổi trạng thái (1)")
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Trần Thành Viên")).toBeInTheDocument();
+    expect(screen.getByText("API đăng nhập")).toBeInTheDocument();
+    expect(screen.getByText("Cần làm")).toBeInTheDocument();
+    expect(screen.getByText("Đang thực hiện")).toBeInTheDocument();
   });
 });

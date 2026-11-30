@@ -261,3 +261,14 @@ export interface UpdateTaskStatusDto {
 export interface UpdateTaskAssigneesDto {
   assigneeIds: string[];
 }
+
+export interface TaskStatusHistoryItem {
+  id: string;
+  projectId: string;
+  taskId: string;
+  taskTitle: string;
+  changedBy: string;
+  fromStatus: TaskStatus;
+  toStatus: TaskStatus;
+  changedAt: string;
+}

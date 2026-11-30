@@ -506,6 +506,7 @@ export const ProjectBoardTab: React.FC<ProjectBoardTabProps> = ({
           };
         }
       );
+      queryClient.invalidateQueries({ queryKey: ["projectHistory", projectId] });
     },
   });
 
