@@ -171,7 +171,7 @@ export const OrganizationMembersPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 rounded-lg shadow-sm border border-gray-200">
         <div>
           <div className="flex items-center gap-2 text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
-            <Link to={`/orgs/${orgId}`} className="hover:text-indigo-600">
+            <Link to={`/orgs/${orgId}`} className="hover:text-blue-700">
               {orgData?.name || "Tổ chức"}
             </Link>
             <span>/</span>
@@ -189,7 +189,7 @@ export const OrganizationMembersPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsInviteModalOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-indigo-600 text-white font-medium text-sm rounded-md hover:bg-indigo-700 transition shadow-sm"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-700 text-white font-medium text-sm rounded-md hover:bg-blue-800 transition shadow-sm"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -282,7 +282,7 @@ export const OrganizationMembersPage: React.FC = () => {
                             <div className="font-medium text-gray-900 flex items-center gap-2">
                               <span>{displayName}</span>
                               {isCurrent && (
-                                <span className="text-[10px] bg-indigo-100 text-indigo-700 font-semibold px-1.5 py-0.5 rounded">
+                                <span className="text-[10px] bg-blue-100 text-blue-800 font-semibold px-1.5 py-0.5 rounded">
                                   Bạn
                                 </span>
                               )}
@@ -305,7 +305,7 @@ export const OrganizationMembersPage: React.FC = () => {
                               })
                             }
                             disabled={updateRoleMutation.isPending}
-                            className="bg-white border border-gray-300 rounded px-2.5 py-1 text-xs font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                            className="bg-white border border-gray-300 rounded px-2.5 py-1 text-xs font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer"
                           >
                             <option value="MEMBER">Thành viên (Member)</option>
                             <option value="OWNER">Chủ sở hữu (Owner)</option>
@@ -314,7 +314,7 @@ export const OrganizationMembersPage: React.FC = () => {
                           <span
                             className={`inline-flex px-2 py-0.5 rounded text-xs font-semibold ${
                               isOwnerRole(member.role)
-                                ? "bg-purple-100 text-purple-800"
+                                ? "bg-blue-100 text-blue-900"
                                 : member.role === "ADMIN"
                                 ? "bg-blue-100 text-blue-800"
                                 : "bg-gray-100 text-gray-800"

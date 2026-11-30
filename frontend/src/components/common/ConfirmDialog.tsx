@@ -86,7 +86,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
               className={`px-4 py-2 text-sm font-medium text-white rounded-md transition flex items-center gap-2 ${
                 isDestructive
                   ? "bg-red-600 hover:bg-red-700"
-                  : "bg-indigo-600 hover:bg-indigo-700"
+                  : "bg-blue-700 hover:bg-blue-800"
               } disabled:opacity-50`}
             >
               {isLoading && (

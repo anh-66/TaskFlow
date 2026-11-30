@@ -15,6 +15,9 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.List;
 import java.util.UUID;
@@ -38,6 +41,18 @@ public class UserController {
             @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody UpdateProfileRequest request) {
         return authService.updateProfile(userIdFrom(jwt), request);
+    }
+
+    @PostMapping(value = "/me/avatar", consumes = "multipart/form-data")
+    public UserResponse uploadAvatar(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam("avatar") MultipartFile avatar) {
+        return authService.updateAvatar(userIdFrom(jwt), avatar);
+    }
+
+    @DeleteMapping("/me/avatar")
+    public UserResponse removeAvatar(@AuthenticationPrincipal Jwt jwt) {
+        return authService.removeAvatar(userIdFrom(jwt));
     }
 
     /**

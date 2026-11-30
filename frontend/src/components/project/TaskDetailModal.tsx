@@ -410,7 +410,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                 <button
                   type="button"
                   onClick={() => refetch()}
-                  className="px-3 py-1.5 text-xs font-medium text-indigo-600 border border-indigo-200 rounded-md hover:bg-indigo-50"
+                  className="px-3 py-1.5 text-xs font-medium text-blue-700 border border-blue-200 rounded-md hover:bg-blue-50"
                 >
                   Thử lại
                 </button>
@@ -450,7 +450,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                         setSelectedStatus(next);
                         updateStatusMutation.mutate(next);
                       }}
-                      className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:bg-gray-100 disabled:text-gray-500"
+                      className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600 disabled:bg-gray-100 disabled:text-gray-500"
                     >
                       {STATUS_OPTIONS.map((opt) => {
                         const disableDone =
@@ -487,7 +487,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                           setSelectedAssigneeId(nextId);
                           replaceAssigneesMutation.mutate(nextId);
                         }}
-                        className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:bg-gray-100"
+                        className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600 disabled:bg-gray-100"
                       >
                         <option value="">-- Chưa giao --</option>
                         {activeMembers.map((m) => (
@@ -525,7 +525,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                       type="text"
                       readOnly={!canManageAllTasks}
                       {...register("title")}
-                      className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 read-only:bg-gray-100"
+                      className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600 read-only:bg-gray-100"
                     />
                     {errors.title && (
                       <p className="mt-1 text-xs text-red-600">
@@ -546,7 +546,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                       rows={3}
                       readOnly={!canManageAllTasks}
                       {...register("description")}
-                      className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 read-only:bg-gray-100"
+                      className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600 read-only:bg-gray-100"
                     />
                     {errors.description && (
                       <p className="mt-1 text-xs text-red-600">
@@ -567,7 +567,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                         id="detail-task-priority"
                         disabled={!canManageAllTasks}
                         {...register("priority")}
-                        className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:bg-gray-100"
+                        className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600 disabled:bg-gray-100"
                       >
                         {PRIORITY_OPTIONS.map((opt) => (
                           <option key={opt.value} value={opt.value}>
@@ -589,7 +589,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                         type="date"
                         readOnly={!canManageAllTasks}
                         {...register("startDate")}
-                        className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 read-only:bg-gray-100"
+                        className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600 read-only:bg-gray-100"
                       />
                     </div>
 
@@ -605,7 +605,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                         type="date"
                         readOnly={!canManageAllTasks}
                         {...register("dueDate")}
-                        className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 read-only:bg-gray-100"
+                        className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600 read-only:bg-gray-100"
                       />
                       {errors.dueDate && (
                         <p className="mt-1 text-xs text-red-600">
@@ -642,7 +642,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                         <button
                           type="submit"
                           disabled={isBusy}
-                          className="inline-flex items-center gap-2 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+                          className="inline-flex items-center gap-2 rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-50"
                         >
                           {updateTaskMutation.isPending && (
                             <svg

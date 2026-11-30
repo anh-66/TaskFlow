@@ -1,0 +1,3 @@
+ALTER TABLE users
+    ADD COLUMN avatar MEDIUMBLOB NULL,
+    ADD COLUMN avatar_content_type VARCHAR(100) NULL;

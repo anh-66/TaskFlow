@@ -20,7 +20,7 @@ export const MemberChatLauncher: FC<MemberChatLauncherProps> = ({
     return (
       <div
         aria-hidden="true"
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-semibold text-blue-800"
       >
         {initials}
       </div>
@@ -35,7 +35,7 @@ export const MemberChatLauncher: FC<MemberChatLauncherProps> = ({
           aria-label={`Tùy chọn chat với ${displayName}`}
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen((open) => !open)}
-          className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700 hover:bg-indigo-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100 text-xs font-semibold text-blue-800 hover:bg-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-600"
         >
           {initials}
         </button>
@@ -48,7 +48,7 @@ export const MemberChatLauncher: FC<MemberChatLauncherProps> = ({
                 setMenuOpen(false);
                 setChatOpen(true);
               }}
-              className="w-full rounded-md px-2 py-2 text-left text-sm font-medium text-indigo-700 hover:bg-indigo-50"
+              className="w-full rounded-md px-2 py-2 text-left text-sm font-medium text-blue-800 hover:bg-blue-50"
             >
               Chat
             </button>

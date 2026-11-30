@@ -109,7 +109,7 @@ export const CreateOrganizationModal: React.FC<CreateOrganizationModalProps> = (
               onClick={handleClose}
               disabled={createMutation.isPending}
               aria-label="Đóng"
-              className="rounded-md text-gray-400 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="rounded-md text-gray-400 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-600"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -138,7 +138,7 @@ export const CreateOrganizationModal: React.FC<CreateOrganizationModalProps> = (
                 type="text"
                 placeholder="VD: Công ty Công nghệ TaskFlow"
                 {...register("name")}
-                className={`w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                className={`w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 ${
                   errors.name ? "border-red-500" : "border-gray-300"
                 }`}
                 disabled={createMutation.isPending}
@@ -160,7 +160,7 @@ export const CreateOrganizationModal: React.FC<CreateOrganizationModalProps> = (
                 rows={3}
                 placeholder="Mô tả ngắn gọn về tổ chức hoặc đội ngũ làm việc..."
                 {...register("description")}
-                className={`w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                className={`w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 ${
                   errors.description ? "border-red-500" : "border-gray-300"
                 }`}
                 disabled={createMutation.isPending}
@@ -185,7 +185,7 @@ export const CreateOrganizationModal: React.FC<CreateOrganizationModalProps> = (
               <button
                 type="submit"
                 disabled={createMutation.isPending}
-                className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 disabled:opacity-50 transition flex items-center gap-2"
+                className="px-4 py-2 text-sm font-medium text-white bg-blue-700 rounded-md hover:bg-blue-800 disabled:opacity-50 transition flex items-center gap-2"
               >
                 {createMutation.isPending && (
                   <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">

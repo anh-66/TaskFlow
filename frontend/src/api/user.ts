@@ -7,6 +7,7 @@ export interface BackendUserResponse {
   fullName: string;
   active: boolean;
   createdAt: string;
+  avatarUrl?: string | null;
 }
 
 export interface UpdateProfileDto {
@@ -23,6 +24,7 @@ export const userApi = {
       displayName: res.data.fullName || "",
       active: res.data.active,
       createdAt: res.data.createdAt,
+      avatarUrl: res.data.avatarUrl || undefined,
     };
   },
   updateProfile: async (dto: UpdateProfileDto): Promise<User> => {
@@ -36,6 +38,33 @@ export const userApi = {
       displayName: res.data.fullName || "",
       active: res.data.active,
       createdAt: res.data.createdAt,
+      avatarUrl: res.data.avatarUrl || undefined,
+    };
+  },
+  uploadAvatar: async (file: File): Promise<User> => {
+    const formData = new FormData();
+    formData.append("avatar", file);
+    const res = await apiClient.post<BackendUserResponse>("/users/me/avatar", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    return {
+      id: res.data.id,
+      email: res.data.email,
+      displayName: res.data.fullName || "",
+      active: res.data.active,
+      createdAt: res.data.createdAt,
+      avatarUrl: res.data.avatarUrl || undefined,
+    };
+  },
+  removeAvatar: async (): Promise<User> => {
+    const res = await apiClient.delete<BackendUserResponse>("/users/me/avatar");
+    return {
+      id: res.data.id,
+      email: res.data.email,
+      displayName: res.data.fullName || "",
+      active: res.data.active,
+      createdAt: res.data.createdAt,
+      avatarUrl: res.data.avatarUrl || undefined,
     };
   },
   lookupUsers: async (ids: string[]): Promise<LookupUser[]> => {

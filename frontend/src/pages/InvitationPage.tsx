@@ -107,7 +107,7 @@ export const InvitationPage: React.FC = () => {
           </p>
           <Link
             to="/organizations"
-            className="inline-flex px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-medium hover:bg-indigo-700 transition"
+            className="inline-flex px-4 py-2 bg-blue-700 text-white rounded-md text-sm font-medium hover:bg-blue-800 transition"
           >
             Quay về danh sách tổ chức
           </Link>
@@ -120,7 +120,7 @@ export const InvitationPage: React.FC = () => {
     <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-xl shadow-md border border-gray-100 p-8 max-w-md w-full relative">
         {/* Brand / Logo icon */}
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 mb-5">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-blue-50 text-blue-700 mb-5">
           <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path
               strokeLinecap="round"
@@ -146,7 +146,7 @@ export const InvitationPage: React.FC = () => {
           <Link
             to="/login"
             state={{ from: { pathname: `/invitations/${token}` } }}
-            className="text-indigo-600 hover:underline flex-shrink-0 ml-2 font-medium"
+            className="text-blue-700 hover:underline flex-shrink-0 ml-2 font-medium"
           >
             Đổi tài khoản
           </Link>
@@ -170,7 +170,7 @@ export const InvitationPage: React.FC = () => {
             </p>
             <Link
               to="/organizations"
-              className="inline-block px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-medium hover:bg-indigo-700 transition"
+              className="inline-block px-4 py-2 bg-blue-700 text-white rounded-md text-sm font-medium hover:bg-blue-800 transition"
             >
               Về trang tổ chức của tôi
             </Link>
@@ -222,7 +222,7 @@ export const InvitationPage: React.FC = () => {
               type="button"
               disabled={acceptMutation.isPending || rejectMutation.isPending}
               onClick={() => acceptMutation.mutate()}
-              className="w-full sm:flex-1 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg text-sm shadow-sm transition disabled:opacity-50 flex items-center justify-center gap-2"
+              className="w-full sm:flex-1 py-2.5 px-4 bg-blue-700 hover:bg-blue-800 text-white font-medium rounded-lg text-sm shadow-sm transition disabled:opacity-50 flex items-center justify-center gap-2"
             >
               {acceptMutation.isPending && (
                 <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">

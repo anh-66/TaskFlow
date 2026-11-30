@@ -4,6 +4,7 @@ export interface User {
   displayName: string;
   active?: boolean;
   createdAt?: string;
+  avatarUrl?: string;
 }
 
 export interface Organization {

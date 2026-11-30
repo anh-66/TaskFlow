@@ -10,6 +10,7 @@ import com.taskflow.auth.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.mock.web.MockMultipartFile;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -71,5 +72,26 @@ class AuthServiceTest {
         assertEquals("Email or password is incorrect", exception.getMessage());
         verify(jwtTokenService, never()).issue(any(User.class));
         verify(refreshTokenRepository, never()).save(any());
+    }
+
+    @Test
+    void updateAvatarStoresImageAndReturnsDataUrl() {
+        UUID userId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setEmail("member@example.com");
+        user.setFullName("Member");
+        user.setActive(true);
+
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        MockMultipartFile avatar = new MockMultipartFile(
+                "avatar", "avatar.png", "image/png", new byte[] { 1, 2, 3 });
+
+        var response = authService.updateAvatar(userId, avatar);
+
+        assertEquals("image/png", user.getAvatarContentType());
+        assertEquals("data:image/png;base64,AQID", response.avatarUrl());
     }
 }

@@ -57,10 +57,17 @@ const COLUMN_FALLBACK_NAMES: Record<string, string> = {
 };
 
 const COLUMN_HEADER_ACCENTS: Record<string, string> = {
-  TODO: "border-t-slate-400",
+  TODO: "border-t-gray-500",
   IN_PROGRESS: "border-t-blue-500",
   REVIEW: "border-t-amber-500",
   DONE: "border-t-emerald-500",
+};
+
+const COLUMN_CARD_ACCENTS: Record<string, string> = {
+  TODO: "border-l-gray-500",
+  IN_PROGRESS: "border-l-blue-500",
+  REVIEW: "border-l-amber-500",
+  DONE: "border-l-emerald-500",
 };
 
 const PRIORITY_LABELS: Record<TaskPriority, string> = {
@@ -75,13 +82,6 @@ const PRIORITY_BADGE_CLASSES: Record<TaskPriority, string> = {
   MEDIUM: "bg-blue-50 text-blue-700 border border-blue-200",
   HIGH: "bg-orange-50 text-orange-700 border border-orange-200",
   URGENT: "bg-red-50 text-red-700 border border-red-200",
-};
-
-const PRIORITY_BORDER_CLASSES: Record<TaskPriority, string> = {
-  LOW: "border-l-emerald-500",
-  MEDIUM: "border-l-blue-500",
-  HIGH: "border-l-orange-500",
-  URGENT: "border-l-red-500",
 };
 
 const getTodayLocalIso = (): string => {
@@ -114,6 +114,7 @@ const formatDueDate = (dueDate: string): string => {
 
 interface TaskCardContentProps {
   task: BoardTask;
+  status: string;
   isDoneColumn: boolean;
   getName: (userId?: string | null) => string;
   canDrag: boolean;
@@ -122,6 +123,7 @@ interface TaskCardContentProps {
 
 const TaskCardContent: React.FC<TaskCardContentProps> = ({
   task,
+  status,
   isDoneColumn,
   getName,
   canDrag,
@@ -132,15 +134,14 @@ const TaskCardContent: React.FC<TaskCardContentProps> = ({
   const priorityBadgeClass =
     PRIORITY_BADGE_CLASSES[task.priority] ||
     "bg-gray-100 text-gray-700 border border-gray-200";
-  const priorityBorderClass =
-    PRIORITY_BORDER_CLASSES[task.priority] || "border-l-gray-300";
+  const statusBorderClass = COLUMN_CARD_ACCENTS[status] || "border-l-gray-500";
 
   return (
     <div
-      className={`rounded-lg bg-white p-3.5 shadow-sm border border-l-4 transition ${priorityBorderClass} ${
+      className={`rounded-lg bg-white p-3.5 shadow-sm border border-l-4 transition ${statusBorderClass} ${
         overdue ? "border-red-300 bg-red-50/30" : "border-gray-200"
       } ${canDrag ? "hover:shadow-md cursor-grab active:cursor-grabbing" : "opacity-95"} ${
-        isDragging ? "shadow-lg ring-2 ring-indigo-400" : ""
+        isDragging ? "shadow-lg ring-2 ring-blue-400" : ""
       }`}
     >
       <div className="flex items-start justify-between gap-2">
@@ -193,7 +194,7 @@ const TaskCardContent: React.FC<TaskCardContentProps> = ({
                   key={assigneeId}
                   className="inline-flex items-center gap-1.5 text-xs text-gray-700"
                 >
-                  <span className="h-5 w-5 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-semibold text-[10px] flex-shrink-0">
+                  <span className="h-5 w-5 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center font-semibold text-[10px] flex-shrink-0">
                     {displayName.charAt(0).toUpperCase()}
                   </span>
                   <span className="truncate max-w-[140px]">{displayName}</span>
@@ -211,6 +212,7 @@ const TaskCardContent: React.FC<TaskCardContentProps> = ({
 
 interface SortableTaskCardProps {
   task: BoardTask;
+  status: string;
   isDoneColumn: boolean;
   getName: (userId?: string | null) => string;
   canDrag: boolean;
@@ -219,6 +221,7 @@ interface SortableTaskCardProps {
 
 const SortableTaskCard: React.FC<SortableTaskCardProps> = ({
   task,
+  status,
   isDoneColumn,
   getName,
   canDrag,
@@ -254,6 +257,7 @@ const SortableTaskCard: React.FC<SortableTaskCardProps> = ({
     >
       <TaskCardContent
         task={task}
+        status={status}
         isDoneColumn={isDoneColumn}
         getName={getName}
         canDrag={canDrag}
@@ -280,7 +284,7 @@ const DroppableColumn: React.FC<DroppableColumnProps> = ({
   const columnTitle =
     column.name || COLUMN_FALLBACK_NAMES[column.code] || column.code;
   const headerAccent =
-    COLUMN_HEADER_ACCENTS[column.code] || "border-t-indigo-500";
+    COLUMN_HEADER_ACCENTS[column.code] || "border-t-blue-600";
   const tasks = column.tasks || [];
   const isDoneCol = Boolean(column.isDone || column.code === "DONE");
 
@@ -293,7 +297,7 @@ const DroppableColumn: React.FC<DroppableColumnProps> = ({
       ref={setNodeRef}
       aria-label={`Cột ${columnTitle}`}
       className={`rounded-lg border border-gray-200 border-t-4 ${headerAccent} bg-gray-50/80 flex flex-col min-h-[240px] transition ${
-        isOver ? "ring-2 ring-indigo-300 bg-indigo-50/30" : ""
+        isOver ? "ring-2 ring-blue-300 bg-blue-50/30" : ""
       }`}
     >
       <div className="px-4 py-3 border-b border-gray-200 bg-white/80 rounded-t-md flex items-center justify-between gap-2">
@@ -343,6 +347,7 @@ const DroppableColumn: React.FC<DroppableColumnProps> = ({
               <SortableTaskCard
                 key={task.id}
                 task={task}
+                status={column.code}
                 isDoneColumn={isDoneCol}
                 getName={getName}
                 canDrag={canUserDragTask(task, currentUserId, canManageAllTasks)}
@@ -567,7 +572,7 @@ export const ProjectBoardTab: React.FC<ProjectBoardTabProps> = ({
         <button
           type="button"
           onClick={() => refetch()}
-          className="inline-flex items-center px-4 py-2 text-sm font-medium text-indigo-600 border border-indigo-200 rounded-md hover:bg-indigo-50"
+          className="inline-flex items-center px-4 py-2 text-sm font-medium text-blue-700 border border-blue-200 rounded-md hover:bg-blue-50"
         >
           Thử lại
         </button>
@@ -593,7 +598,7 @@ export const ProjectBoardTab: React.FC<ProjectBoardTabProps> = ({
           <button
             type="button"
             onClick={() => setIsCreateModalOpen(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 transition shadow-sm"
+            className="inline-flex items-center justify-center gap-2 rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800 transition shadow-sm"
           >
             <svg
               className="w-4 h-4"

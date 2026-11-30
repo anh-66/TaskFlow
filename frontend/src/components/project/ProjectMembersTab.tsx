@@ -22,7 +22,7 @@ const PROJECT_ROLE_LABELS: Record<string, string> = {
 };
 
 const PROJECT_ROLE_BADGES: Record<string, string> = {
-  PROJECT_MANAGER: "bg-indigo-100 text-indigo-800 border border-indigo-200",
+  PROJECT_MANAGER: "bg-blue-100 text-blue-900 border border-blue-200",
   MEMBER: "bg-emerald-100 text-emerald-800 border border-emerald-200",
   VIEWER: "bg-gray-100 text-gray-700 border border-gray-200",
 };
@@ -193,7 +193,7 @@ export const ProjectMembersTab: React.FC<ProjectMembersTabProps> = ({
           <button
             type="button"
             onClick={() => setIsAddModalOpen(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 transition shadow-sm"
+            className="inline-flex items-center justify-center gap-2 rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800 transition shadow-sm"
           >
             <svg
               className="w-4 h-4"
@@ -256,7 +256,7 @@ export const ProjectMembersTab: React.FC<ProjectMembersTabProps> = ({
             <button
               type="button"
               onClick={() => refetchMembers()}
-              className="inline-flex items-center px-3 py-1.5 text-xs font-medium text-indigo-600 border border-indigo-200 rounded-md hover:bg-indigo-50"
+              className="inline-flex items-center px-3 py-1.5 text-xs font-medium text-blue-700 border border-blue-200 rounded-md hover:bg-blue-50"
             >
               Thử lại
             </button>
@@ -306,7 +306,7 @@ export const ProjectMembersTab: React.FC<ProjectMembersTabProps> = ({
                             <div className="font-medium text-gray-900">
                               {displayName}
                               {isMe && (
-                                <span className="ml-2 text-xs font-normal text-indigo-600">
+                                <span className="ml-2 text-xs font-normal text-blue-700">
                                   (Bạn)
                                 </span>
                               )}
@@ -327,7 +327,7 @@ export const ProjectMembersTab: React.FC<ProjectMembersTabProps> = ({
                                 role: e.target.value as ProjectRole,
                               })
                             }
-                            className="rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-800 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:opacity-50"
+                            className="rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-800 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600 disabled:opacity-50"
                           >
                             {EDITABLE_ROLES.map((r) => (
                               <option key={r} value={r}>
