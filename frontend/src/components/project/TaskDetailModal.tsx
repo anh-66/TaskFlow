@@ -10,6 +10,7 @@ import toast from "react-hot-toast";
 import { useAuthStore } from "../../store/auth";
 import { useUserNames } from "../../hooks/useUserNames";
 import { ConfirmDialog } from "../common/ConfirmDialog";
+import { TaskCollaborationSection } from "./TaskCollaborationSection";
 import type {
   ProjectMember,
   TaskPriority,
@@ -674,6 +675,11 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                     </div>
                   </div>
                 </form>
+
+                <TaskCollaborationSection
+                  taskId={task.id}
+                  canManageAllTasks={canManageAllTasks}
+                />
               </div>
             )}
           </div>

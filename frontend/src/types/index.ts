@@ -272,3 +272,34 @@ export interface TaskStatusHistoryItem {
   toStatus: TaskStatus;
   changedAt: string;
 }
+
+export interface TaskComment {
+  id: string;
+  taskId: string;
+  parentCommentId?: string | null;
+  authorUserId: string;
+  content: string;
+  edited: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TaskAttachment {
+  id: string;
+  taskId: string;
+  uploadedBy: string;
+  fileName: string;
+  contentType: string;
+  fileSize: number;
+  createdAt: string;
+}
+
+export interface TaskActivity {
+  id: string;
+  taskId: string;
+  actorUserId: string;
+  actionType: string;
+  targetId?: string | null;
+  summary: string;
+  createdAt: string;
+}

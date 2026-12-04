@@ -1,6 +1,7 @@
 package com.taskflow.auth.service;
 
 import com.taskflow.auth.dto.AuthResponse;
+import com.taskflow.auth.dto.ChangePasswordRequest;
 import com.taskflow.auth.dto.LoginRequest;
 import com.taskflow.auth.dto.RegisterRequest;
 import com.taskflow.auth.dto.LookupUserResponse;
@@ -185,6 +186,24 @@ public class AuthService {
         user.setAvatarContentType(null);
         user.setUpdatedAt(nowUtc());
         return UserResponse.from(userRepository.save(user));
+    }
+
+    @Transactional
+    public void changePassword(UUID userId, ChangePasswordRequest request) {
+        validateBcryptPasswordLength(request.currentPassword());
+        validateBcryptPasswordLength(request.newPassword());
+
+        User user = requireActiveUser(userId);
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+            throw new IllegalArgumentException("Mật khẩu hiện tại không đúng");
+        }
+        if (passwordEncoder.matches(request.newPassword(), user.getPasswordHash())) {
+            throw new IllegalArgumentException("Mật khẩu mới phải khác mật khẩu hiện tại");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        user.setUpdatedAt(nowUtc());
+        userRepository.save(user);
     }
 
     private User requireActiveUser(UUID userId) {

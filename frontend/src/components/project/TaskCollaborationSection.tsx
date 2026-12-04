@@ -1,0 +1,558 @@
+import React, { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { collaborationApi } from "../../api/collaboration";
+import { normalizeError } from "../../api/client";
+import { useAuthStore } from "../../store/auth";
+import { useUserNames } from "../../hooks/useUserNames";
+import type { TaskComment } from "../../types";
+
+interface TaskCollaborationSectionProps {
+  taskId: string;
+  canManageAllTasks: boolean;
+}
+
+type CollabTab = "comments" | "attachments" | "activities";
+
+const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+
+const formatDateTime = (value: string): string => {
+  const normalized = value.endsWith("Z") ? value : `${value}Z`;
+  const date = new Date(normalized);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+};
+
+const formatFileSize = (bytes: number): string => {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+};
+
+const ACTION_BADGES: Record<string, { label: string; className: string }> = {
+  COMMENT_CREATED: {
+    label: "Bình luận",
+    className: "bg-blue-50 text-blue-700 border-blue-200",
+  },
+  COMMENT_REPLIED: {
+    label: "Trả lời",
+    className: "bg-indigo-50 text-indigo-700 border-indigo-200",
+  },
+  COMMENT_UPDATED: {
+    label: "Chỉnh sửa",
+    className: "bg-amber-50 text-amber-700 border-amber-200",
+  },
+  COMMENT_DELETED: {
+    label: "Xóa bình luận",
+    className: "bg-red-50 text-red-700 border-red-200",
+  },
+  ATTACHMENT_UPLOADED: {
+    label: "Đính kèm tệp",
+    className: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  },
+  ATTACHMENT_DELETED: {
+    label: "Xóa tệp",
+    className: "bg-rose-50 text-rose-700 border-rose-200",
+  },
+};
+
+export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> = ({
+  taskId,
+  canManageAllTasks,
+}) => {
+  const queryClient = useQueryClient();
+  const currentUser = useAuthStore((s) => s.user);
+  const [activeTab, setActiveTab] = useState<CollabTab>("comments");
+  const [newComment, setNewComment] = useState("");
+  const [replyingToId, setReplyingToId] = useState<string | null>(null);
+  const [replyContent, setReplyContent] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editContent, setEditContent] = useState("");
+  const [collabError, setCollabError] = useState<string | null>(null);
+
+  const {
+    data: comments = [],
+    isLoading: isLoadingComments,
+  } = useQuery({
+    queryKey: ["taskComments", taskId],
+    queryFn: () => collaborationApi.listComments(taskId),
+    enabled: Boolean(taskId),
+  });
+
+  const {
+    data: attachments = [],
+    isLoading: isLoadingAttachments,
+  } = useQuery({
+    queryKey: ["taskAttachments", taskId],
+    queryFn: () => collaborationApi.listAttachments(taskId),
+    enabled: Boolean(taskId),
+  });
+
+  const {
+    data: activities = [],
+    isLoading: isLoadingActivities,
+  } = useQuery({
+    queryKey: ["taskActivities", taskId],
+    queryFn: () => collaborationApi.listActivities(taskId),
+    enabled: Boolean(taskId),
+  });
+
+  const allUserIds = useMemo(() => {
+    const ids: string[] = [];
+    comments.forEach((c) => ids.push(c.authorUserId));
+    attachments.forEach((a) => ids.push(a.uploadedBy));
+    activities.forEach((act) => ids.push(act.actorUserId));
+    return ids;
+  }, [comments, attachments, activities]);
+
+  const { getName } = useUserNames(allUserIds);
+
+  const invalidateAll = () => {
+    queryClient.invalidateQueries({ queryKey: ["taskComments", taskId] });
+    queryClient.invalidateQueries({ queryKey: ["taskAttachments", taskId] });
+    queryClient.invalidateQueries({ queryKey: ["taskActivities", taskId] });
+  };
+
+  const createCommentMutation = useMutation({
+    mutationFn: (payload: { content: string; parentCommentId?: string | null }) =>
+      collaborationApi.createComment(taskId, payload),
+    onSuccess: (_data, variables) => {
+      setCollabError(null);
+      if (variables.parentCommentId) {
+        setReplyingToId(null);
+        setReplyContent("");
+      } else {
+        setNewComment("");
+      }
+      invalidateAll();
+    },
+    onError: (err: unknown) => {
+      setCollabError(normalizeError(err).message || "Không thể gửi bình luận.");
+    },
+  });
+
+  const updateCommentMutation = useMutation({
+    mutationFn: ({ commentId, content }: { commentId: string; content: string }) =>
+      collaborationApi.updateComment(commentId, { content }),
+    onSuccess: () => {
+      setCollabError(null);
+      setEditingId(null);
+      setEditContent("");
+      invalidateAll();
+    },
+    onError: (err: unknown) => {
+      setCollabError(normalizeError(err).message || "Không thể chỉnh sửa bình luận.");
+    },
+  });
+
+  const deleteCommentMutation = useMutation({
+    mutationFn: (commentId: string) => collaborationApi.deleteComment(commentId),
+    onSuccess: () => {
+      setCollabError(null);
+      invalidateAll();
+    },
+    onError: (err: unknown) => {
+      setCollabError(normalizeError(err).message || "Không thể xóa bình luận.");
+    },
+  });
+
+  const uploadAttachmentMutation = useMutation({
+    mutationFn: (file: File) => collaborationApi.uploadAttachment(taskId, file),
+    onSuccess: () => {
+      setCollabError(null);
+      invalidateAll();
+    },
+    onError: (err: unknown) => {
+      setCollabError(normalizeError(err).message || "Không thể tải lên tệp đính kèm.");
+    },
+  });
+
+  const deleteAttachmentMutation = useMutation({
+    mutationFn: (attachmentId: string) =>
+      collaborationApi.deleteAttachment(attachmentId),
+    onSuccess: () => {
+      setCollabError(null);
+      invalidateAll();
+    },
+    onError: (err: unknown) => {
+      setCollabError(normalizeError(err).message || "Không thể xóa tệp đính kèm.");
+    },
+  });
+
+  const { topLevelComments, repliesByParent } = useMemo(() => {
+    const top: TaskComment[] = [];
+    const replies: Record<string, TaskComment[]> = {};
+    for (const comment of comments) {
+      if (!comment.parentCommentId) {
+        top.push(comment);
+      } else {
+        if (!replies[comment.parentCommentId]) {
+          replies[comment.parentCommentId] = [];
+        }
+        replies[comment.parentCommentId].push(comment);
+      }
+    }
+    return { topLevelComments: top, repliesByParent: replies };
+  }, [comments]);
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setCollabError(null);
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      setCollabError("Kích thước tệp đính kèm tối đa 5 MB.");
+      return;
+    }
+    uploadAttachmentMutation.mutate(file);
+  };
+
+  const renderCommentItem = (comment: TaskComment, isReply = false) => {
+    const isAuthor = currentUser?.id === comment.authorUserId;
+    const canDelete = isAuthor || canManageAllTasks;
+    const isEditing = editingId === comment.id;
+
+    return (
+      <div
+        key={comment.id}
+        className={`rounded-md border border-gray-200 p-3 ${
+          isReply ? "bg-gray-50 ml-6" : "bg-white"
+        }`}
+      >
+        <div className="flex items-center justify-between gap-2 text-xs text-gray-500">
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-gray-900">
+              {getName(comment.authorUserId)}
+            </span>
+            <span>{formatDateTime(comment.createdAt)}</span>
+            {comment.edited && (
+              <span className="italic text-gray-400">(đã chỉnh sửa)</span>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            {!isReply && (
+              <button
+                type="button"
+                onClick={() => {
+                  setReplyingToId(replyingToId === comment.id ? null : comment.id);
+                  setReplyContent("");
+                }}
+                className="text-blue-700 hover:underline font-medium"
+              >
+                Trả lời
+              </button>
+            )}
+            {isAuthor && !isEditing && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingId(comment.id);
+                  setEditContent(comment.content);
+                }}
+                className="text-gray-600 hover:text-gray-900 font-medium"
+              >
+                Chỉnh sửa
+              </button>
+            )}
+            {canDelete && (
+              <button
+                type="button"
+                onClick={() => deleteCommentMutation.mutate(comment.id)}
+                disabled={deleteCommentMutation.isPending}
+                className="text-red-600 hover:text-red-800 font-medium disabled:opacity-50"
+              >
+                Xóa
+              </button>
+            )}
+          </div>
+        </div>
+
+        {isEditing ? (
+          <div className="mt-2 space-y-2">
+            <textarea
+              rows={2}
+              value={editContent}
+              onChange={(e) => setEditContent(e.target.value)}
+              className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingId(null);
+                  setEditContent("");
+                }}
+                className="px-2.5 py-1 text-xs rounded border border-gray-300 text-gray-700 hover:bg-gray-50"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={!editContent.trim() || updateCommentMutation.isPending}
+                onClick={() =>
+                  updateCommentMutation.mutate({
+                    commentId: comment.id,
+                    content: editContent.trim(),
+                  })
+                }
+                className="px-2.5 py-1 text-xs rounded bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-50"
+              >
+                Lưu
+              </button>
+            </div>
+          </div>
+        ) : (
+          <p className="mt-1.5 text-sm text-gray-800 whitespace-pre-wrap break-words">
+            {comment.content}
+          </p>
+        )}
+
+        {replyingToId === comment.id && (
+          <div className="mt-3 ml-4 space-y-2 border-l-2 border-blue-200 pl-3">
+            <textarea
+              rows={2}
+              value={replyContent}
+              onChange={(e) => setReplyContent(e.target.value)}
+              placeholder="Nhập nội dung trả lời..."
+              className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setReplyingToId(null);
+                  setReplyContent("");
+                }}
+                className="px-2.5 py-1 text-xs rounded border border-gray-300 text-gray-700 hover:bg-gray-50"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={!replyContent.trim() || createCommentMutation.isPending}
+                onClick={() =>
+                  createCommentMutation.mutate({
+                    content: replyContent.trim(),
+                    parentCommentId: comment.id,
+                  })
+                }
+                className="px-2.5 py-1 text-xs rounded bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-50"
+              >
+                Gửi trả lời
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="mt-6 pt-5 border-t border-gray-200 space-y-4">
+      <div className="flex items-center gap-4 border-b border-gray-200">
+        <button
+          type="button"
+          onClick={() => setActiveTab("comments")}
+          className={`pb-2.5 text-sm font-medium border-b-2 transition ${
+            activeTab === "comments"
+              ? "border-blue-700 text-blue-700"
+              : "border-transparent text-gray-500 hover:text-gray-700"
+          }`}
+        >
+          Bình luận ({comments.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("attachments")}
+          className={`pb-2.5 text-sm font-medium border-b-2 transition ${
+            activeTab === "attachments"
+              ? "border-blue-700 text-blue-700"
+              : "border-transparent text-gray-500 hover:text-gray-700"
+          }`}
+        >
+          Tệp đính kèm ({attachments.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("activities")}
+          className={`pb-2.5 text-sm font-medium border-b-2 transition ${
+            activeTab === "activities"
+              ? "border-blue-700 text-blue-700"
+              : "border-transparent text-gray-500 hover:text-gray-700"
+          }`}
+        >
+          Hoạt động ({activities.length})
+        </button>
+      </div>
+
+      {collabError && (
+        <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+          {collabError}
+        </div>
+      )}
+
+      {activeTab === "comments" && (
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <textarea
+              rows={2}
+              value={newComment}
+              onChange={(e) => setNewComment(e.target.value)}
+              placeholder="Viết bình luận cho công việc này..."
+              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
+            />
+            <div className="flex justify-end">
+              <button
+                type="button"
+                disabled={!newComment.trim() || createCommentMutation.isPending}
+                onClick={() =>
+                  createCommentMutation.mutate({ content: newComment.trim() })
+                }
+                className="rounded-md bg-blue-700 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-50"
+              >
+                {createCommentMutation.isPending ? "Đang gửi..." : "Gửi bình luận"}
+              </button>
+            </div>
+          </div>
+
+          {isLoadingComments ? (
+            <p className="text-xs text-gray-500">Đang tải bình luận...</p>
+          ) : topLevelComments.length === 0 ? (
+            <p className="text-xs text-gray-500 italic">
+              Chưa có bình luận nào. Hãy bắt đầu trao đổi!
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {topLevelComments.map((comment) => (
+                <div key={comment.id} className="space-y-2">
+                  {renderCommentItem(comment, false)}
+                  {(repliesByParent[comment.id] || []).map((reply) =>
+                    renderCommentItem(reply, true)
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === "attachments" && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs text-gray-500">
+              Tải lên tệp tài liệu, hình ảnh (tối đa 5 MB).
+            </p>
+            <label className="cursor-pointer rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
+              {uploadAttachmentMutation.isPending ? "Đang tải lên..." : "Tải lên tệp"}
+              <input
+                type="file"
+                className="hidden"
+                onChange={handleFileSelect}
+                disabled={uploadAttachmentMutation.isPending}
+              />
+            </label>
+          </div>
+
+          {isLoadingAttachments ? (
+            <p className="text-xs text-gray-500">Đang tải danh sách tệp...</p>
+          ) : attachments.length === 0 ? (
+            <p className="text-xs text-gray-500 italic">
+              Chưa có tệp đính kèm nào.
+            </p>
+          ) : (
+            <ul className="divide-y divide-gray-200 rounded-md border border-gray-200 bg-white">
+              {attachments.map((att) => {
+                const canDelete =
+                  currentUser?.id === att.uploadedBy || canManageAllTasks;
+                return (
+                  <li
+                    key={att.id}
+                    className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-gray-900">
+                        {att.fileName}
+                      </p>
+                      <p className="text-xs text-gray-500">
+                        {formatFileSize(att.fileSize)} • {getName(att.uploadedBy)} •{" "}
+                        {formatDateTime(att.createdAt)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0 text-xs">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          collaborationApi.downloadAttachment(att.id, att.fileName)
+                        }
+                        className="text-blue-700 hover:underline font-medium"
+                      >
+                        Tải xuống
+                      </button>
+                      {canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => deleteAttachmentMutation.mutate(att.id)}
+                          disabled={deleteAttachmentMutation.isPending}
+                          className="text-red-600 hover:text-red-800 font-medium disabled:opacity-50"
+                        >
+                          Xóa
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {activeTab === "activities" && (
+        <div className="space-y-3">
+          {isLoadingActivities ? (
+            <p className="text-xs text-gray-500">Đang tải lịch sử hoạt động...</p>
+          ) : activities.length === 0 ? (
+            <p className="text-xs text-gray-500 italic">
+              Chưa có hoạt động nào được ghi nhận.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {activities.map((act) => {
+                const badge = ACTION_BADGES[act.actionType] ?? {
+                  label: act.actionType,
+                  className: "bg-gray-100 text-gray-700 border-gray-200",
+                };
+                return (
+                  <li
+                    key={act.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`inline-flex items-center rounded-full border px-2 py-0.5 font-medium ${badge.className}`}
+                      >
+                        {badge.label}
+                      </span>
+                      <span className="font-semibold text-gray-900">
+                        {getName(act.actorUserId)}
+                      </span>
+                      <span className="text-gray-700">{act.summary}</span>
+                    </div>
+                    <span className="text-gray-500">
+                      {formatDateTime(act.createdAt)}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

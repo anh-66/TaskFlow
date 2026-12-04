@@ -17,6 +17,27 @@ const profileSchema = z.object({
 
 type ProfileFormValues = z.infer<typeof profileSchema>;
 
+const passwordSchema = z
+  .object({
+    currentPassword: z
+      .string()
+      .min(1, "Vui lòng nhập mật khẩu hiện tại")
+      .max(72, "Mật khẩu không được vượt quá 72 ký tự"),
+    newPassword: z
+      .string()
+      .min(8, "Mật khẩu mới phải có ít nhất 8 ký tự")
+      .max(72, "Mật khẩu mới không được vượt quá 72 ký tự"),
+    confirmPassword: z
+      .string()
+      .min(1, "Vui lòng xác nhận mật khẩu mới"),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: "Mật khẩu xác nhận không khớp",
+    path: ["confirmPassword"],
+  });
+
+type PasswordFormValues = z.infer<typeof passwordSchema>;
+
 export const ProfilePage: React.FC = () => {
   const queryClient = useQueryClient();
   const setUser = useAuthStore((s) => s.setUser);
@@ -24,6 +45,8 @@ export const ProfilePage: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
 
   // Lấy thông tin user hiện tại qua GET /users/me
   const {
@@ -144,6 +167,44 @@ export const ProfilePage: React.FC = () => {
     setSuccessMessage(null);
     setErrorMessage(null);
     updateMutation.mutate(data);
+  };
+
+  const {
+    register: registerPassword,
+    handleSubmit: handleSubmitPassword,
+    reset: resetPasswordForm,
+    formState: { errors: passwordErrors },
+  } = useForm<PasswordFormValues>({
+    resolver: zodResolver(passwordSchema),
+    defaultValues: {
+      currentPassword: "",
+      newPassword: "",
+      confirmPassword: "",
+    },
+  });
+
+  const changePasswordMutation = useMutation<void, unknown, PasswordFormValues>({
+    mutationFn: (values: PasswordFormValues) =>
+      userApi.changePassword({
+        currentPassword: values.currentPassword,
+        newPassword: values.newPassword,
+      }),
+    onSuccess: () => {
+      setPasswordSuccess("Đặt lại mật khẩu thành công!");
+      setPasswordError(null);
+      resetPasswordForm();
+    },
+    onError: (err: unknown) => {
+      const normalized = normalizeError(err);
+      setPasswordError(normalized.message || "Không thể đặt lại mật khẩu");
+      setPasswordSuccess(null);
+    },
+  });
+
+  const onSubmitPassword = (data: PasswordFormValues) => {
+    setPasswordSuccess(null);
+    setPasswordError(null);
+    changePasswordMutation.mutate(data);
   };
 
   if (isLoading) {
@@ -332,6 +393,133 @@ export const ProfilePage: React.FC = () => {
                   </svg>
                 )}
                 {updateMutation.isPending ? "Đang lưu..." : "Lưu thay đổi"}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      {/* Đặt lại mật khẩu */}
+      <div className="mt-6 bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+        <div className="px-6 py-4 border-b border-gray-200 bg-gray-50/50">
+          <h2 className="text-lg font-bold text-gray-800">Đặt lại mật khẩu</h2>
+          <p className="text-sm text-gray-500 mt-0.5">
+            Cập nhật mật khẩu để bảo vệ tài khoản của bạn
+          </p>
+        </div>
+
+        <div className="p-6">
+          {passwordSuccess && (
+            <div className="mb-5 p-3 bg-green-50 border border-green-200 text-green-700 rounded-md text-sm flex items-center gap-2">
+              <svg className="w-5 h-5 text-green-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              </svg>
+              <span>{passwordSuccess}</span>
+            </div>
+          )}
+
+          {passwordError && (
+            <div className="mb-5 p-3 bg-red-50 border border-red-200 text-red-600 rounded-md text-sm flex items-center gap-2">
+              <svg className="w-5 h-5 text-red-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+              <span>{passwordError}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmitPassword(onSubmitPassword)} noValidate className="space-y-4">
+            <div>
+              <label
+                htmlFor="currentPassword"
+                className="block text-sm font-medium text-gray-700 mb-1"
+              >
+                Mật khẩu hiện tại <span className="text-red-500">*</span>
+              </label>
+              <input
+                id="currentPassword"
+                type="password"
+                autoComplete="current-password"
+                {...registerPassword("currentPassword")}
+                className={`w-full px-3.5 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 ${
+                  passwordErrors.currentPassword ? "border-red-500" : "border-gray-300"
+                }`}
+                disabled={changePasswordMutation.isPending}
+              />
+              {passwordErrors.currentPassword && (
+                <p className="mt-1 text-sm text-red-600">
+                  {passwordErrors.currentPassword.message}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="newPassword"
+                className="block text-sm font-medium text-gray-700 mb-1"
+              >
+                Mật khẩu mới <span className="text-red-500">*</span>
+              </label>
+              <input
+                id="newPassword"
+                type="password"
+                autoComplete="new-password"
+                {...registerPassword("newPassword")}
+                className={`w-full px-3.5 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 ${
+                  passwordErrors.newPassword ? "border-red-500" : "border-gray-300"
+                }`}
+                disabled={changePasswordMutation.isPending}
+              />
+              {passwordErrors.newPassword && (
+                <p className="mt-1 text-sm text-red-600">
+                  {passwordErrors.newPassword.message}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="confirmPassword"
+                className="block text-sm font-medium text-gray-700 mb-1"
+              >
+                Xác nhận mật khẩu mới <span className="text-red-500">*</span>
+              </label>
+              <input
+                id="confirmPassword"
+                type="password"
+                autoComplete="new-password"
+                {...registerPassword("confirmPassword")}
+                className={`w-full px-3.5 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 ${
+                  passwordErrors.confirmPassword ? "border-red-500" : "border-gray-300"
+                }`}
+                disabled={changePasswordMutation.isPending}
+              />
+              {passwordErrors.confirmPassword && (
+                <p className="mt-1 text-sm text-red-600">
+                  {passwordErrors.confirmPassword.message}
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
+              <button
+                type="button"
+                onClick={() => {
+                  resetPasswordForm();
+                  setPasswordError(null);
+                  setPasswordSuccess(null);
+                }}
+                disabled={changePasswordMutation.isPending}
+                className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition"
+              >
+                Làm mới
+              </button>
+
+              <button
+                type="submit"
+                disabled={changePasswordMutation.isPending}
+                className="px-4 py-2 text-sm font-medium text-white bg-blue-700 rounded-md hover:bg-blue-800 disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center gap-2"
+              >
+                {changePasswordMutation.isPending ? "Đang cập nhật..." : "Đặt lại mật khẩu"}
               </button>
             </div>
           </form>

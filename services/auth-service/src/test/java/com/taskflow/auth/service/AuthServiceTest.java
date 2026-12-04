@@ -1,5 +1,6 @@
 package com.taskflow.auth.service;
 
+import com.taskflow.auth.dto.ChangePasswordRequest;
 import com.taskflow.auth.dto.LoginRequest;
 import com.taskflow.auth.dto.RegisterRequest;
 import com.taskflow.auth.entity.User;
@@ -93,5 +94,43 @@ class AuthServiceTest {
 
         assertEquals("image/png", user.getAvatarContentType());
         assertEquals("data:image/png;base64,AQID", response.avatarUrl());
+    }
+
+    @Test
+    void changePasswordUpdatesHashWhenCurrentPasswordMatches() {
+        UUID userId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setEmail("member@example.com");
+        user.setPasswordHash("old-hash");
+        user.setActive(true);
+
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("old-pass-123", "old-hash")).thenReturn(true);
+        when(passwordEncoder.matches("new-pass-123", "old-hash")).thenReturn(false);
+        when(passwordEncoder.encode("new-pass-123")).thenReturn("new-hash");
+
+        authService.changePassword(userId, new ChangePasswordRequest("old-pass-123", "new-pass-123"));
+
+        assertEquals("new-hash", user.getPasswordHash());
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    void changePasswordRejectsIncorrectCurrentPassword() {
+        UUID userId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setPasswordHash("old-hash");
+        user.setActive(true);
+
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("wrong-pass", "old-hash")).thenReturn(false);
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> authService.changePassword(userId, new ChangePasswordRequest("wrong-pass", "new-pass-123")));
+
+        assertEquals("Mật khẩu hiện tại không đúng", exception.getMessage());
+        verify(userRepository, never()).save(any(User.class));
     }
 }
