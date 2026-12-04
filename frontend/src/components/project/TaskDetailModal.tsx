@@ -327,6 +327,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
     onSuccess: () => {
       setIsDeleteConfirmOpen(false);
       queryClient.invalidateQueries({ queryKey: ["projectBoard", projectId] });
+      queryClient.invalidateQueries({ queryKey: ["projectHistory", projectId] });
       onSuccess?.("Đã xóa công việc thành công.");
       onClose();
     },
@@ -678,6 +679,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
 
                 <TaskCollaborationSection
                   taskId={task.id}
+                  projectId={projectId}
                   canManageAllTasks={canManageAllTasks}
                 />
               </div>

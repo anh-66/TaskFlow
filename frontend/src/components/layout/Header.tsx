@@ -57,18 +57,15 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
 
   const { getName } = useUserNames(
     notifications
-      .filter((notification) => notification.type === "DIRECT_MESSAGE")
       .map((notification) => notification.senderUserId)
+      .filter((id): id is string => Boolean(id))
   );
 
   const projectQueries = useQueries({
     queries: notifications.map((notification) => ({
       queryKey: ["project", notification.projectId],
       queryFn: () => projectApi.getById(notification.projectId!),
-      enabled:
-        notificationsOpen &&
-        notification.type === "TASK_ASSIGNED" &&
-        Boolean(notification.projectId),
+      enabled: notificationsOpen && Boolean(notification.projectId),
       staleTime: 60_000,
     })),
   });
@@ -76,10 +73,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
     queries: notifications.map((notification) => ({
       queryKey: ["organization", notification.organizationId],
       queryFn: () => organizationApi.getById(notification.organizationId!),
-      enabled:
-        notificationsOpen &&
-        notification.type === "TASK_ASSIGNED" &&
-        Boolean(notification.organizationId),
+      enabled: notificationsOpen && Boolean(notification.organizationId),
       staleTime: 60_000,
     })),
   });
@@ -289,6 +283,154 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
 
                     const project = projectQueries[index]?.data;
                     const organization = organizationQueries[index]?.data;
+
+                    if (notification.type === "PROJECT_MEMBER_ADDED") {
+                      return (
+                        <div key={notification.id} className="px-4 py-3">
+                          <p className="text-sm text-gray-800">
+                            {notification.senderUserId && (
+                              <>
+                                <strong>{getName(notification.senderUserId)}</strong>{" "}
+                              </>
+                            )}
+                            đã thêm bạn vào dự án{" "}
+                            <strong>{project?.name ?? notification.message ?? "đang tải..."}</strong>.
+                          </p>
+                          <p className="mt-1 text-xs text-gray-500">
+                            {new Date(notification.createdAt).toLocaleString("vi-VN")}
+                            {notification.readAt ? " · Đã đọc" : " · Chưa đọc"}
+                          </p>
+                          <button
+                            type="button"
+                            disabled={!notification.projectId}
+                            onClick={() => {
+                              if (!notification.projectId) return;
+                              if (!notification.readAt) {
+                                markNotificationReadMutation.mutate(notification.id);
+                              }
+                              setNotificationsOpen(false);
+                              navigate(`/projects/${notification.projectId}`);
+                            }}
+                            className="mt-2 text-xs font-medium text-blue-700 hover:text-blue-900 disabled:opacity-50"
+                          >
+                            Xem dự án
+                          </button>
+                        </div>
+                      );
+                    }
+
+                    if (notification.type === "TASK_STATUS_CHANGED") {
+                      const statusLabels: Record<string, string> = {
+                        TODO: "Cần làm",
+                        IN_PROGRESS: "Đang thực hiện",
+                        REVIEW: "Đang duyệt",
+                        DONE: "Hoàn thành",
+                      };
+                      const [fromRaw, toRaw] = (notification.message || "").split("->");
+                      const transitionText =
+                        fromRaw && toRaw
+                          ? ` từ ${statusLabels[fromRaw] ?? fromRaw} sang ${statusLabels[toRaw] ?? toRaw}`
+                          : "";
+                      return (
+                        <div key={notification.id} className="px-4 py-3">
+                          <p className="text-sm text-gray-800">
+                            {notification.senderUserId && (
+                              <>
+                                <strong>{getName(notification.senderUserId)}</strong>{" "}
+                              </>
+                            )}
+                            đã chuyển trạng thái task <strong>{notification.taskName}</strong>
+                            {transitionText}.
+                          </p>
+                          <p className="mt-1 text-xs text-gray-500">
+                            {new Date(notification.createdAt).toLocaleString("vi-VN")}
+                            {notification.readAt ? " · Đã đọc" : " · Chưa đọc"}
+                          </p>
+                          <button
+                            type="button"
+                            disabled={!notification.taskId || !notification.projectId}
+                            onClick={() => {
+                              if (!notification.taskId || !notification.projectId) return;
+                              if (!notification.readAt) {
+                                markNotificationReadMutation.mutate(notification.id);
+                              }
+                              setNotificationsOpen(false);
+                              navigate(
+                                `/projects/${notification.projectId}?taskId=${notification.taskId}`
+                              );
+                            }}
+                            className="mt-2 text-xs font-medium text-blue-700 hover:text-blue-900 disabled:opacity-50"
+                          >
+                            Xem task
+                          </button>
+                        </div>
+                      );
+                    }
+
+                    if (notification.type === "COMMENT_MENTION") {
+                      return (
+                        <div key={notification.id} className="px-4 py-3">
+                          <p className="text-sm text-gray-800">
+                            <strong>{getName(notification.senderUserId)}</strong> đã nhắc đến bạn trong
+                            bình luận{notification.message ? `: "${notification.message}"` : "."}
+                          </p>
+                          <p className="mt-1 text-xs text-gray-500">
+                            {new Date(notification.createdAt).toLocaleString("vi-VN")}
+                            {notification.readAt ? " · Đã đọc" : " · Chưa đọc"}
+                          </p>
+                          <button
+                            type="button"
+                            disabled={!notification.taskId || !notification.projectId}
+                            onClick={() => {
+                              if (!notification.taskId || !notification.projectId) return;
+                              if (!notification.readAt) {
+                                markNotificationReadMutation.mutate(notification.id);
+                              }
+                              setNotificationsOpen(false);
+                              navigate(
+                                `/projects/${notification.projectId}?taskId=${notification.taskId}`
+                              );
+                            }}
+                            className="mt-2 text-xs font-medium text-blue-700 hover:text-blue-900 disabled:opacity-50"
+                          >
+                            Xem task
+                          </button>
+                        </div>
+                      );
+                    }
+
+                    if (notification.type === "TASK_DUE_SOON") {
+                      return (
+                        <div key={notification.id} className="px-4 py-3">
+                          <p className="text-sm text-gray-800">
+                            Task <strong>{notification.taskName}</strong> sắp đến hạn
+                            {notification.message ? ` (${notification.message})` : ""}.
+                          </p>
+                          <p className="mt-1 text-xs text-gray-500">
+                            {new Date(notification.createdAt).toLocaleString("vi-VN")}
+                            {notification.readAt ? " · Đã đọc" : " · Chưa đọc"}
+                          </p>
+                          <button
+                            type="button"
+                            disabled={!notification.taskId || !notification.projectId}
+                            onClick={() => {
+                              if (!notification.taskId || !notification.projectId) return;
+                              if (!notification.readAt) {
+                                markNotificationReadMutation.mutate(notification.id);
+                              }
+                              setNotificationsOpen(false);
+                              navigate(
+                                `/projects/${notification.projectId}?taskId=${notification.taskId}`
+                              );
+                            }}
+                            className="mt-2 text-xs font-medium text-blue-700 hover:text-blue-900 disabled:opacity-50"
+                          >
+                            Xem task
+                          </button>
+                        </div>
+                      );
+                    }
+
                     return (
                       <div key={notification.id} className="px-4 py-3">
                         <p className="text-sm text-gray-800">

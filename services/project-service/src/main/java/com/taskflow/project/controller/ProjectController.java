@@ -116,6 +116,21 @@ public class ProjectController {
         return projectService.archiveProject(id, userId);
     }
 
+    @DeleteMapping("/{id}")
+    @Operation(summary = "Delete a project (Organization Owner only)")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Project deleted"),
+            @ApiResponse(responseCode = "403", description = "Only organization owner can delete project"),
+            @ApiResponse(responseCode = "404", description = "Project not found")
+    })
+    public ResponseEntity<Void> deleteProject(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id) {
+        UUID userId = extractUserIdFromJwt(jwt);
+        projectService.deleteProject(id, userId);
+        return ResponseEntity.noContent().build();
+    }
+
     private UUID extractUserIdFromJwt(Jwt jwt) {
         String subject = jwt.getSubject();
         if (subject != null && !subject.isBlank()) {

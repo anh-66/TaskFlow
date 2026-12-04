@@ -9,7 +9,12 @@ export const collaborationApi = {
 
   createComment: async (
     taskId: string,
-    payload: { content: string; parentCommentId?: string | null }
+    payload: {
+      content: string;
+      parentCommentId?: string | null;
+      mentionedUserIds?: string[];
+      projectId?: string;
+    }
   ): Promise<TaskComment> => {
     const res = await apiClient.post<TaskComment>(
       `/tasks/${taskId}/comments`,

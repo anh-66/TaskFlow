@@ -268,8 +268,8 @@ export interface TaskStatusHistoryItem {
   taskId: string;
   taskTitle: string;
   changedBy: string;
-  fromStatus: TaskStatus;
-  toStatus: TaskStatus;
+  fromStatus: TaskStatus | null;
+  toStatus: TaskStatus | null;
   changedAt: string;
 }
 

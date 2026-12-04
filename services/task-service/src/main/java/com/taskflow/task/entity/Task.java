@@ -56,6 +56,9 @@ public class Task {
     @Column(name = "due_date")
     private LocalDate dueDate;
 
+    @Column(name = "due_notified_date")
+    private LocalDate dueNotifiedDate;
+
     @Column(name = "position", nullable = false)
     private Double position;
 
@@ -178,6 +181,14 @@ public class Task {
 
     public void setDueDate(LocalDate dueDate) {
         this.dueDate = dueDate;
+    }
+
+    public LocalDate getDueNotifiedDate() {
+        return dueNotifiedDate;
+    }
+
+    public void setDueNotifiedDate(LocalDate dueNotifiedDate) {
+        this.dueNotifiedDate = dueNotifiedDate;
     }
 
     public Double getPosition() {

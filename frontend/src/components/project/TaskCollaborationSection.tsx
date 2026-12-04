@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { collaborationApi } from "../../api/collaboration";
+import { projectApi } from "../../api/project";
 import { normalizeError } from "../../api/client";
 import { useAuthStore } from "../../store/auth";
 import { useUserNames } from "../../hooks/useUserNames";
@@ -8,6 +9,7 @@ import type { TaskComment } from "../../types";
 
 interface TaskCollaborationSectionProps {
   taskId: string;
+  projectId: string;
   canManageAllTasks: boolean;
 }
 
@@ -63,17 +65,26 @@ const ACTION_BADGES: Record<string, { label: string; className: string }> = {
 
 export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> = ({
   taskId,
+  projectId,
   canManageAllTasks,
 }) => {
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((s) => s.user);
   const [activeTab, setActiveTab] = useState<CollabTab>("comments");
   const [newComment, setNewComment] = useState("");
+  const [mentionedUserIds, setMentionedUserIds] = useState<string[]>([]);
+  const [showMentionPicker, setShowMentionPicker] = useState(false);
   const [replyingToId, setReplyingToId] = useState<string | null>(null);
   const [replyContent, setReplyContent] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState("");
   const [collabError, setCollabError] = useState<string | null>(null);
+
+  const { data: projectMembers = [] } = useQuery({
+    queryKey: ["projectMembers", projectId],
+    queryFn: () => projectApi.listMembers(projectId),
+    enabled: Boolean(projectId),
+  });
 
   const {
     data: comments = [],
@@ -107,8 +118,9 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
     comments.forEach((c) => ids.push(c.authorUserId));
     attachments.forEach((a) => ids.push(a.uploadedBy));
     activities.forEach((act) => ids.push(act.actorUserId));
+    projectMembers.forEach((m) => ids.push(m.userId));
     return ids;
-  }, [comments, attachments, activities]);
+  }, [comments, attachments, activities, projectMembers]);
 
   const { getName } = useUserNames(allUserIds);
 
@@ -119,8 +131,12 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
   };
 
   const createCommentMutation = useMutation({
-    mutationFn: (payload: { content: string; parentCommentId?: string | null }) =>
-      collaborationApi.createComment(taskId, payload),
+    mutationFn: (payload: {
+      content: string;
+      parentCommentId?: string | null;
+      mentionedUserIds?: string[];
+      projectId?: string;
+    }) => collaborationApi.createComment(taskId, payload),
     onSuccess: (_data, variables) => {
       setCollabError(null);
       if (variables.parentCommentId) {
@@ -128,6 +144,8 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
         setReplyContent("");
       } else {
         setNewComment("");
+        setMentionedUserIds([]);
+        setShowMentionPicker(false);
       }
       invalidateAll();
     },
@@ -339,6 +357,7 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
                   createCommentMutation.mutate({
                     content: replyContent.trim(),
                     parentCommentId: comment.id,
+                    projectId,
                   })
                 }
                 className="px-2.5 py-1 text-xs rounded bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-50"
@@ -398,20 +417,80 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
 
       {activeTab === "comments" && (
         <div className="space-y-4">
-          <div className="space-y-2">
+          <div className="space-y-2 relative">
             <textarea
               rows={2}
               value={newComment}
-              onChange={(e) => setNewComment(e.target.value)}
-              placeholder="Viết bình luận cho công việc này..."
+              onChange={(e) => {
+                const val = e.target.value;
+                setNewComment(val);
+                if (val.endsWith("@")) {
+                  setShowMentionPicker(true);
+                }
+              }}
+              placeholder="Viết bình luận cho công việc này... (nhập @ để nhắc đến thành viên)"
               className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
             />
-            <div className="flex justify-end">
+            {showMentionPicker && projectMembers.length > 0 && (
+              <div className="rounded-md border border-gray-200 bg-white shadow-md p-1.5 max-h-40 overflow-y-auto">
+                <div className="flex items-center justify-between px-2 py-1 text-[11px] font-medium text-gray-500">
+                  <span>Chọn thành viên để nhắc đến</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowMentionPicker(false)}
+                    className="text-gray-400 hover:text-gray-600"
+                  >
+                    Đóng
+                  </button>
+                </div>
+                {projectMembers
+                  .filter((m) => m.userId !== currentUser?.id)
+                  .map((member) => {
+                    const name = getName(member.userId);
+                    return (
+                      <button
+                        key={member.userId}
+                        type="button"
+                        onClick={() => {
+                          const prefix = newComment.endsWith("@")
+                            ? newComment.slice(0, -1)
+                            : newComment;
+                          const separator =
+                            prefix.length > 0 && !prefix.endsWith(" ") ? " " : "";
+                          setNewComment(`${prefix}${separator}@${name} `);
+                          setMentionedUserIds((prev) =>
+                            prev.includes(member.userId)
+                              ? prev
+                              : [...prev, member.userId]
+                          );
+                          setShowMentionPicker(false);
+                        }}
+                        className="w-full text-left px-2.5 py-1.5 text-xs rounded hover:bg-blue-50 text-gray-800 flex items-center justify-between"
+                      >
+                        <span>{name}</span>
+                        <span className="text-[11px] text-gray-400">{member.role}</span>
+                      </button>
+                    );
+                  })}
+              </div>
+            )}
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => setShowMentionPicker((prev) => !prev)}
+                className="text-xs font-medium text-gray-600 hover:text-blue-700"
+              >
+                @ Nhắc đến thành viên
+              </button>
               <button
                 type="button"
                 disabled={!newComment.trim() || createCommentMutation.isPending}
                 onClick={() =>
-                  createCommentMutation.mutate({ content: newComment.trim() })
+                  createCommentMutation.mutate({
+                    content: newComment.trim(),
+                    mentionedUserIds,
+                    projectId,
+                  })
                 }
                 className="rounded-md bg-blue-700 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-50"
               >

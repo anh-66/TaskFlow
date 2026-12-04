@@ -130,25 +130,37 @@ export const ProjectHistoryTab: React.FC<ProjectHistoryTabProps> = ({
                   <td className="px-4 py-3 text-gray-800">{item.taskTitle}</td>
                   <td className="px-4 py-3 whitespace-nowrap">
                     <div className="inline-flex items-center gap-2">
-                      <span
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          STATUS_BADGE_CLASSES[item.fromStatus] ||
-                          "bg-gray-100 text-gray-700"
-                        }`}
-                      >
-                        {STATUS_LABELS[item.fromStatus] || item.fromStatus}
-                      </span>
+                      {item.fromStatus ? (
+                        <span
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                            STATUS_BADGE_CLASSES[item.fromStatus] ||
+                            "bg-gray-100 text-gray-700"
+                          }`}
+                        >
+                          {STATUS_LABELS[item.fromStatus] || item.fromStatus}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-sky-50 text-sky-700 border border-sky-200">
+                          Thêm task
+                        </span>
+                      )}
                       <span className="text-gray-400" aria-hidden="true">
                         →
                       </span>
-                      <span
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          STATUS_BADGE_CLASSES[item.toStatus] ||
-                          "bg-gray-100 text-gray-700"
-                        }`}
-                      >
-                        {STATUS_LABELS[item.toStatus] || item.toStatus}
-                      </span>
+                      {item.toStatus ? (
+                        <span
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                            STATUS_BADGE_CLASSES[item.toStatus] ||
+                            "bg-gray-100 text-gray-700"
+                          }`}
+                        >
+                          {STATUS_LABELS[item.toStatus] || item.toStatus}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-50 text-red-700 border border-red-200">
+                          Đã xóa task
+                        </span>
+                      )}
                     </div>
                   </td>
                   <td className="px-4 py-3 text-gray-600 whitespace-nowrap">

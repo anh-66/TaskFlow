@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -68,6 +69,18 @@ public interface TaskRepository extends JpaRepository<Task, String>, JpaSpecific
         WHERE t.projectId = :projectId
         ORDER BY t.position ASC, t.createdAt ASC""")
     List<Task> findByProjectIdWithAssigneesOrderByPositionAsc(@Param("projectId") String projectId);
+
+    @Query("""
+        SELECT DISTINCT t FROM Task t
+        LEFT JOIN FETCH t.assignees
+        WHERE t.status <> com.taskflow.task.entity.TaskStatus.DONE
+          AND t.dueDate IS NOT NULL
+          AND t.dueDate >= :today
+          AND t.dueDate <= :tomorrow
+          AND (t.dueNotifiedDate IS NULL OR t.dueNotifiedDate < :today)""")
+    List<Task> findTasksDueSoonForNotification(
+            @Param("today") LocalDate today,
+            @Param("tomorrow") LocalDate tomorrow);
 
     /**
      * Tim danh sach assignee cua mot task (dung de tranh N+1 khi lay theo lot nhieu task).

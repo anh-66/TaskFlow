@@ -1,6 +1,8 @@
 package com.taskflow.collaboration.service;
 
+import com.taskflow.collaboration.client.NotificationClient;
 import com.taskflow.collaboration.client.TaskClient;
+import com.taskflow.collaboration.dto.NotificationEventRequest;
 import com.taskflow.collaboration.dto.TaskAccessResponse;
 import com.taskflow.collaboration.dto.TaskActivityResponse;
 import com.taskflow.collaboration.dto.TaskAttachmentResponse;
@@ -21,7 +23,9 @@ import java.io.IOException;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -34,10 +38,15 @@ public class TaskCollaborationService {
 
     private final JdbcTemplate jdbcTemplate;
     private final TaskClient taskClient;
+    private final NotificationClient notificationClient;
 
-    public TaskCollaborationService(JdbcTemplate jdbcTemplate, TaskClient taskClient) {
+    public TaskCollaborationService(
+            JdbcTemplate jdbcTemplate,
+            TaskClient taskClient,
+            NotificationClient notificationClient) {
         this.jdbcTemplate = jdbcTemplate;
         this.taskClient = taskClient;
+        this.notificationClient = notificationClient;
     }
 
     @Transactional(readOnly = true)
@@ -65,7 +74,7 @@ public class TaskCollaborationService {
 
     @Transactional
     public TaskCommentResponse createComment(UUID taskId, UUID currentUserId, TaskCommentRequest request) {
-        requireTaskAccess(taskId, currentUserId);
+        TaskAccessResponse access = requireTaskAccess(taskId, currentUserId);
         String content = requireNonBlankContent(request.content());
 
         String parentIdStr = null;
@@ -103,6 +112,13 @@ public class TaskCollaborationService {
                 ? "Đã trả lời một bình luận"
                 : "Đã thêm bình luận mới";
         recordActivity(taskId, currentUserId, actionType, commentId, summary, now);
+        notifyMentionedUsers(
+                taskId,
+                request.projectId(),
+                access.organizationId(),
+                currentUserId,
+                content,
+                request.mentionedUserIds());
 
         return new TaskCommentResponse(
                 commentId,
@@ -315,6 +331,37 @@ public class TaskCollaborationService {
                         rs.getString("summary"),
                         rs.getTimestamp("created_at").toLocalDateTime()),
                 taskId.toString());
+    }
+
+    private void notifyMentionedUsers(
+            UUID taskId,
+            UUID projectId,
+            UUID organizationId,
+            UUID actorUserId,
+            String content,
+            List<UUID> mentionedUserIds) {
+        if (mentionedUserIds == null || mentionedUserIds.isEmpty()) {
+            return;
+        }
+        Set<UUID> uniqueRecipients = new HashSet<>(mentionedUserIds);
+        uniqueRecipients.remove(actorUserId);
+        String snippet = content.length() > 120 ? content.substring(0, 120) + "..." : content;
+
+        for (UUID recipientId : uniqueRecipients) {
+            try {
+                notificationClient.createEvent(new NotificationEventRequest(
+                        recipientId,
+                        "COMMENT_MENTION",
+                        taskId,
+                        null,
+                        projectId,
+                        organizationId,
+                        actorUserId,
+                        snippet));
+            } catch (Exception ignored) {
+                // Không làm gián đoạn tạo bình luận nếu notification-service tạm thời lỗi
+            }
+        }
     }
 
     private TaskCommentResponse findCommentOrThrow(UUID commentId) {

@@ -2,6 +2,7 @@ package com.taskflow.notification.controller;
 
 import com.taskflow.notification.dto.TaskAssignedNotificationRequest;
 import com.taskflow.notification.dto.DirectMessageNotificationRequest;
+import com.taskflow.notification.dto.NotificationEventRequest;
 import com.taskflow.notification.service.NotificationService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -31,5 +32,11 @@ public class InternalNotificationController {
     @ResponseStatus(HttpStatus.CREATED)
     public void directMessage(@Valid @RequestBody DirectMessageNotificationRequest request) {
         notificationService.createDirectMessage(request);
+    }
+
+    @PostMapping("/events")
+    @ResponseStatus(HttpStatus.CREATED)
+    public void event(@Valid @RequestBody NotificationEventRequest request) {
+        notificationService.createEvent(request);
     }
 }

@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { projectApi } from "../api/project";
 import { organizationApi } from "../api/organization";
 import { normalizeError } from "../api/client";
+import { useAuthStore } from "../store/auth";
 import { ConfirmDialog } from "../components/common/ConfirmDialog";
 import type { Project, ProjectStatusFilter } from "../types";
 
@@ -110,6 +111,7 @@ const getCreateProjectDates = (startDate?: string, endDate?: string) => {
 export const ProjectsPage: React.FC = () => {
   const { orgId } = useParams<{ orgId: string }>();
   const queryClient = useQueryClient();
+  const currentUser = useAuthStore((s) => s.user);
 
   const [page, setPage] = useState(0);
   const [statusFilter, setStatusFilter] = useState<ProjectStatusFilter>("ALL");
@@ -117,6 +119,7 @@ export const ProjectsPage: React.FC = () => {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [projectToArchive, setProjectToArchive] = useState<Project | null>(null);
+  const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
   const [notification, setNotification] = useState<{
     type: "success" | "error";
     message: string;
@@ -130,8 +133,24 @@ export const ProjectsPage: React.FC = () => {
     enabled: Boolean(orgId),
   });
 
+  const {
+    data: orgMembersPage,
+  } = useQuery({
+    queryKey: ["orgMembers", orgId],
+    queryFn: () => organizationApi.listMembers(orgId!, 0, 100),
+    enabled: Boolean(orgId),
+  });
+
+  const myOrgMember = (orgMembersPage?.content || []).find(
+    (m) => m.userId === currentUser?.id
+  );
+
   const isOrgOwner =
-    organization?.myRole === "OWNER" || organization?.role === "OWNER";
+    myOrgMember?.role === "OWNER" ||
+    myOrgMember?.role === "ORGANIZATION_OWNER" ||
+    organization?.myRole === "OWNER" ||
+    organization?.role === "OWNER" ||
+    (Boolean(currentUser?.id) && organization?.createdBy === currentUser?.id);
 
   const {
     data: projectPage,
@@ -219,6 +238,24 @@ export const ProjectsPage: React.FC = () => {
         setNotification({ type: "error", message: norm.message || "Lưu trữ dự án thất bại" });
       }
       setProjectToArchive(null);
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (projectId: string) => projectApi.delete(projectId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["projects", orgId] });
+      setNotification({ type: "success", message: "Đã xóa dự án thành công." });
+      setProjectToDelete(null);
+    },
+    onError: (err: unknown) => {
+      const norm = normalizeError(err);
+      if (norm.status === 403) {
+        setNotification({ type: "error", message: "Chỉ chủ tổ chức mới có quyền xóa dự án." });
+      } else {
+        setNotification({ type: "error", message: norm.message || "Xóa dự án thất bại" });
+      }
+      setProjectToDelete(null);
     },
   });
 
@@ -409,6 +446,17 @@ export const ProjectsPage: React.FC = () => {
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-xs">
+                        {isOrgOwner && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setProjectToDelete(project);
+                            }}
+                            className="text-red-600 hover:text-red-800 font-medium transition mr-3"
+                          >
+                            Xóa
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
@@ -425,7 +473,7 @@ export const ProjectsPage: React.FC = () => {
                             onClick={() => {
                               setProjectToArchive(project);
                             }}
-                            className="text-red-600 hover:text-red-800 font-medium transition"
+                            className="text-amber-600 hover:text-amber-800 font-medium transition"
                           >
                             Lưu trữ
                           </button>
@@ -503,6 +551,24 @@ export const ProjectsPage: React.FC = () => {
           }
         }}
         onCancel={() => setProjectToArchive(null)}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(projectToDelete)}
+        title="Xóa dự án"
+        message={`Bạn có chắc chắn muốn xóa vĩnh viễn dự án "${
+          projectToDelete?.name ?? ""
+        }"? Hành động này không thể hoàn tác.`}
+        confirmText="Xóa dự án"
+        cancelText="Hủy bỏ"
+        isDestructive={true}
+        isLoading={deleteMutation.isPending}
+        onConfirm={() => {
+          if (projectToDelete) {
+            deleteMutation.mutate(projectToDelete.id);
+          }
+        }}
+        onCancel={() => setProjectToDelete(null)}
       />
     </div>
   );

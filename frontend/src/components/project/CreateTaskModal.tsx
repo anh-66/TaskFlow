@@ -119,6 +119,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
     onSuccess: () => {
       toast.success("Đã tạo công việc mới thành công.");
       queryClient.invalidateQueries({ queryKey: ["projectBoard", projectId] });
+      queryClient.invalidateQueries({ queryKey: ["projectHistory", projectId] });
       onSuccess?.("Đã tạo công việc mới thành công.");
       onClose();
     },
