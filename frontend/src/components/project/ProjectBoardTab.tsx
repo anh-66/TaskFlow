@@ -372,6 +372,7 @@ export const ProjectBoardTab: React.FC<ProjectBoardTabProps> = ({
   const currentUser = useAuthStore((s) => s.user);
   const [activeTask, setActiveTask] = useState<{
     task: BoardTask;
+    status: string;
     isDoneColumn: boolean;
   } | null>(null);
   const [boardError, setBoardError] = useState<string | null>(null);
@@ -517,6 +518,7 @@ export const ProjectBoardTab: React.FC<ProjectBoardTabProps> = ({
       if (found) {
         setActiveTask({
           task: found,
+          status: col.code,
           isDoneColumn: Boolean(col.isDone || col.code === "DONE"),
         });
         break;
@@ -676,6 +678,7 @@ export const ProjectBoardTab: React.FC<ProjectBoardTabProps> = ({
           {activeTask ? (
             <TaskCardContent
               task={activeTask.task}
+              status={activeTask.status}
               isDoneColumn={activeTask.isDoneColumn}
               getName={getName}
               canDrag
