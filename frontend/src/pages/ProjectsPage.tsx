@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { projectApi } from "../api/project";
+import { organizationApi } from "../api/organization";
 import { normalizeError } from "../api/client";
 import { ConfirmDialog } from "../components/common/ConfirmDialog";
 import type { Project, ProjectStatusFilter } from "../types";
@@ -122,6 +123,17 @@ export const ProjectsPage: React.FC = () => {
   } | null>(null);
 
   const {
+    data: organization,
+  } = useQuery({
+    queryKey: ["organization", orgId],
+    queryFn: () => organizationApi.getById(orgId!),
+    enabled: Boolean(orgId),
+  });
+
+  const isOrgOwner =
+    organization?.myRole === "OWNER" || organization?.role === "OWNER";
+
+  const {
     data: projectPage,
     isLoading: isProjectsLoading,
     isError: isProjectsError,
@@ -234,26 +246,28 @@ export const ProjectsPage: React.FC = () => {
             Quản lý các dự án trong tổ chức
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setIsCreateModalOpen(true)}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-700 text-white font-medium text-sm rounded-md hover:bg-blue-800 transition focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-sm"
-        >
-          <svg
-            className="w-5 h-5"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
+        {isOrgOwner && (
+          <button
+            type="button"
+            onClick={() => setIsCreateModalOpen(true)}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-700 text-white font-medium text-sm rounded-md hover:bg-blue-800 transition focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-sm"
           >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M12 4v16m8-8H4"
-            />
-          </svg>
-          Tạo dự án
-        </button>
+            <svg
+              className="w-5 h-5"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M12 4v16m8-8H4"
+              />
+            </svg>
+            Tạo dự án
+          </button>
+        )}
       </div>
 
       {notification && (
@@ -324,7 +338,9 @@ export const ProjectsPage: React.FC = () => {
           <div className="p-8 text-center text-gray-500 text-sm">
             {statusFilter === "ACTIVE" || statusFilter === "ARCHIVED"
               ? "Không có dự án nào với trạng thái đã chọn."
-              : "Chưa có dự án nào. Hãy tạo dự án đầu tiên!"}
+              : isOrgOwner
+              ? "Chưa có dự án nào. Hãy tạo dự án đầu tiên!"
+              : "Chưa có dự án nào trong tổ chức này."}
           </div>
         ) : (          <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200 text-sm">
