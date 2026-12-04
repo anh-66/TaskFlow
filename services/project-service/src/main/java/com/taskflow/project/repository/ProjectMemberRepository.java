@@ -18,6 +18,8 @@ public interface ProjectMemberRepository extends JpaRepository<ProjectMember, UU
 
     void deleteByProjectIdAndUserId(UUID projectId, UUID userId);
 
+    void deleteByProjectId(UUID projectId);
+
     /**
      * Lấy các bản ghi thành viên của một nhóm project (dùng để tránh N+1 khi gán myProjectRole).
      */

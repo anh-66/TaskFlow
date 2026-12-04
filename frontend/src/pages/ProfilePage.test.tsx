@@ -20,6 +20,7 @@ vi.mock("../api/user", () => ({
     updateProfile: vi.fn(),
     uploadAvatar: vi.fn(),
     removeAvatar: vi.fn(),
+    changePassword: vi.fn(),
   },
 }));
 
@@ -131,5 +132,46 @@ describe("ProfilePage", () => {
     expect(
       await screen.findByText("Tên hiển thị không được để trống")
     ).toBeInTheDocument();
+  });
+
+  it("cho phép đặt lại mật khẩu thành công và báo lỗi khi xác nhận không khớp", async () => {
+    vi.mocked(userApi.getMe).mockResolvedValue({
+      id: "123",
+      email: "test@example.com",
+      displayName: "Nguyễn Văn A",
+    });
+    vi.mocked(userApi.changePassword).mockResolvedValueOnce(undefined);
+
+    render(<ProfilePage />, { wrapper: createWrapper() });
+
+    const currentInput = await screen.findByLabelText(/Mật khẩu hiện tại/i);
+    const newInput = screen.getByLabelText(/^Mật khẩu mới/i);
+    const confirmInput = screen.getByLabelText(/Xác nhận mật khẩu mới/i);
+    const submitBtn = screen.getByRole("button", { name: "Đặt lại mật khẩu" });
+
+    // Mật khẩu xác nhận không khớp
+    fireEvent.change(currentInput, { target: { value: "oldPass123" } });
+    fireEvent.change(newInput, { target: { value: "newPass123" } });
+    fireEvent.change(confirmInput, { target: { value: "otherPass123" } });
+    fireEvent.click(submitBtn);
+
+    expect(
+      await screen.findByText("Mật khẩu xác nhận không khớp")
+    ).toBeInTheDocument();
+    expect(userApi.changePassword).not.toHaveBeenCalled();
+
+    // Sửa lại khớp và submit
+    fireEvent.change(confirmInput, { target: { value: "newPass123" } });
+    fireEvent.click(submitBtn);
+
+    await waitFor(() => {
+      expect(userApi.changePassword).toHaveBeenCalledWith({
+        currentPassword: "oldPass123",
+        newPassword: "newPass123",
+      });
+      expect(
+        screen.getByText("Đặt lại mật khẩu thành công!")
+      ).toBeInTheDocument();
+    });
   });
 });

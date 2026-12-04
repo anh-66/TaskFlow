@@ -6,6 +6,7 @@ import com.taskflow.common.exception.ServiceUnavailableException;
 import com.taskflow.task.dto.BoardColumnResponse;
 import com.taskflow.task.dto.BoardResponse;
 import com.taskflow.task.dto.BoardTaskResponse;
+import com.taskflow.task.dto.NotificationEventRequest;
 import com.taskflow.task.dto.ProjectAccess;
 import com.taskflow.task.dto.TaskAssigneeRequest;
 import com.taskflow.task.dto.TaskRequest;
@@ -86,7 +87,18 @@ public class TaskService {
         Task task = taskMapper.toEntity(request);
         task.setPosition(position);
         task.setCreatedBy(userId.toString());
-        return taskMapper.toResponse(taskRepository.save(task));
+        Task saved = taskRepository.save(task);
+        taskStatusHistoryRepository.save(new TaskStatusHistory(
+                UUID.randomUUID().toString(),
+                saved.getProjectId(),
+                saved.getId(),
+                saved.getTitle(),
+                userId.toString(),
+                null,
+                saved.getStatus(),
+                Instant.now()
+        ));
+        return taskMapper.toResponse(saved);
     }
 
     // ─── Task 4.7: Danh sach task theo project ────────────────────────────────
@@ -121,6 +133,16 @@ public class TaskService {
         taskAccessService.requireManage(access);
         Task task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new ResourceNotFoundException("Task not found: " + taskId));
+        taskStatusHistoryRepository.save(new TaskStatusHistory(
+                UUID.randomUUID().toString(),
+                task.getProjectId(),
+                task.getId(),
+                task.getTitle(),
+                userId.toString(),
+                task.getStatus(),
+                null,
+                Instant.now()
+        ));
         taskRepository.delete(task);
     }
 
@@ -211,7 +233,7 @@ public class TaskService {
         task.setPosition(newPosition);
         task.setVersion(task.getVersion() + 1);
         Task saved = taskRepository.save(task);
-        recordStatusChange(saved, previousStatus, request.getStatus(), userId);
+        recordStatusChange(saved, previousStatus, request.getStatus(), userId, access.organizationId());
         return taskMapper.toResponse(saved);
     }
 
@@ -359,11 +381,12 @@ public class TaskService {
         task.setStatus(newStatus);
         task.setVersion(task.getVersion() + 1);
         Task saved = taskRepository.save(task);
-        recordStatusChange(saved, previousStatus, newStatus, userId);
+        recordStatusChange(saved, previousStatus, newStatus, userId, access.organizationId());
         return taskMapper.toResponse(saved);
     }
 
-    private void recordStatusChange(Task task, TaskStatus previousStatus, TaskStatus newStatus, UUID userId) {
+    private void recordStatusChange(Task task, TaskStatus previousStatus, TaskStatus newStatus,
+                                    UUID userId, UUID organizationId) {
         if (previousStatus == null || newStatus == null || previousStatus == newStatus) {
             return;
         }
@@ -378,6 +401,36 @@ public class TaskService {
                 Instant.now()
         );
         taskStatusHistoryRepository.save(history);
+        publishTaskStatusChangedEvent(task, previousStatus, newStatus, userId, organizationId);
+    }
+
+    private void publishTaskStatusChangedEvent(Task task, TaskStatus previousStatus, TaskStatus newStatus,
+                                               UUID actorUserId, UUID organizationId) {
+        Set<UUID> recipients = task.getAssignees().stream()
+                .map(TaskAssignee::getUserId)
+                .map(UUID::fromString)
+                .collect(Collectors.toSet());
+        if (task.getCreatedBy() != null && !task.getCreatedBy().isBlank()) {
+            recipients.add(UUID.fromString(task.getCreatedBy()));
+        }
+        recipients.remove(actorUserId);
+
+        String message = previousStatus.name() + "->" + newStatus.name();
+        for (UUID recipientId : recipients) {
+            try {
+                notificationClient.createEvent(new NotificationEventRequest(
+                        recipientId,
+                        "TASK_STATUS_CHANGED",
+                        UUID.fromString(task.getId()),
+                        task.getTitle(),
+                        UUID.fromString(task.getProjectId()),
+                        organizationId,
+                        actorUserId,
+                        message));
+            } catch (Exception ignored) {
+                // Không làm gián đoạn thao tác đổi trạng thái nếu notification-service tạm thời lỗi
+            }
+        }
     }
 
     @Transactional(readOnly = true)

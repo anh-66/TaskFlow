@@ -10,6 +10,7 @@ import toast from "react-hot-toast";
 import { useAuthStore } from "../../store/auth";
 import { useUserNames } from "../../hooks/useUserNames";
 import { ConfirmDialog } from "../common/ConfirmDialog";
+import { TaskCollaborationSection } from "./TaskCollaborationSection";
 import type {
   ProjectMember,
   TaskPriority,
@@ -326,6 +327,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
     onSuccess: () => {
       setIsDeleteConfirmOpen(false);
       queryClient.invalidateQueries({ queryKey: ["projectBoard", projectId] });
+      queryClient.invalidateQueries({ queryKey: ["projectHistory", projectId] });
       onSuccess?.("Đã xóa công việc thành công.");
       onClose();
     },
@@ -674,6 +676,12 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                     </div>
                   </div>
                 </form>
+
+                <TaskCollaborationSection
+                  taskId={task.id}
+                  projectId={projectId}
+                  canManageAllTasks={canManageAllTasks}
+                />
               </div>
             )}
           </div>

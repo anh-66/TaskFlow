@@ -1,5 +1,7 @@
 package com.taskflow.project.service;
 
+import com.taskflow.project.client.NotificationClient;
+import com.taskflow.project.dto.NotificationEventRequest;
 import com.taskflow.project.dto.ProjectMemberRequest;
 import com.taskflow.project.dto.ProjectMemberResponse;
 import com.taskflow.project.dto.OrgMembership;
@@ -43,16 +45,19 @@ public class ProjectService {
     private final ProjectMemberRepository projectMemberRepository;
     private final OrganizationGateway organizationGateway;
     private final ProjectAccessService projectAccessService;
+    private final NotificationClient notificationClient;
 
     public ProjectService(
             ProjectRepository projectRepository,
             ProjectMemberRepository projectMemberRepository,
             OrganizationGateway organizationGateway,
-            ProjectAccessService projectAccessService) {
+            ProjectAccessService projectAccessService,
+            NotificationClient notificationClient) {
         this.projectRepository = projectRepository;
         this.projectMemberRepository = projectMemberRepository;
         this.organizationGateway = organizationGateway;
         this.projectAccessService = projectAccessService;
+        this.notificationClient = notificationClient;
     }
 
     @Transactional
@@ -184,6 +189,23 @@ public class ProjectService {
         project.setStatus(ProjectStatus.ARCHIVED);
         projectRepository.save(project);
         return buildProjectResponse(project, context.projectRole());
+    }
+
+    /**
+     * Xóa vĩnh viễn project khỏi tổ chức.
+     * <p>Quyền: chỉ chủ tổ chức (ORGANIZATION_OWNER) mới được phép xóa.</p>
+     */
+    @Transactional
+    public void deleteProject(UUID projectId, UUID userId) {
+        ProjectAccessContext context = projectAccessService.requireProjectAccess(projectId, userId);
+
+        boolean isOrgOwner = OrgRole.ORGANIZATION_OWNER.name().equalsIgnoreCase(context.orgRole());
+        if (!isOrgOwner) {
+            throw new AccessDeniedException("Chỉ chủ tổ chức mới có quyền xóa dự án");
+        }
+
+        projectMemberRepository.deleteByProjectId(projectId);
+        projectRepository.delete(context.project());
     }
 
     private ProjectResponse buildProjectResponse(Project project, String projectRole) {
@@ -377,6 +399,7 @@ public class ProjectService {
             // Sau khi lưu, lấy lại bản ghi để trả về
             ProjectMember saved = projectMemberRepository.findById(member.getId())
                     .orElseThrow(() -> new ResourceNotFoundException("Project member not found"));
+            notifyProjectMemberAdded(context.project(), userIdToAdd, userId);
             return new ProjectMemberResponse(
                     saved.getUserId(), saved.getRole().name(), saved.getStatus().name(), saved.getJoinedAt()
             );
@@ -390,9 +413,29 @@ public class ProjectService {
 
             ProjectMember saved = projectMemberRepository.findById(newMember.getId())
                     .orElseThrow(() -> new ResourceNotFoundException("Project member not found"));
+            notifyProjectMemberAdded(context.project(), userIdToAdd, userId);
             return new ProjectMemberResponse(
                     saved.getUserId(), saved.getRole().name(), saved.getStatus().name(), saved.getJoinedAt()
             );
+        }
+    }
+
+    private void notifyProjectMemberAdded(Project project, UUID recipientUserId, UUID actorUserId) {
+        if (recipientUserId.equals(actorUserId)) {
+            return;
+        }
+        try {
+            notificationClient.createEvent(new NotificationEventRequest(
+                    recipientUserId,
+                    "PROJECT_MEMBER_ADDED",
+                    null,
+                    null,
+                    project.getId(),
+                    project.getOrganizationId(),
+                    actorUserId,
+                    project.getName()));
+        } catch (Exception ignored) {
+            // Không làm gián đoạn thao tác thêm thành viên nếu notification-service tạm thời lỗi
         }
     }
 

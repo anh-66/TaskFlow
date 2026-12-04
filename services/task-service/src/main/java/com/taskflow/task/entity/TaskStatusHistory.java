@@ -35,11 +35,11 @@ public class TaskStatusHistory {
     private String changedBy;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "from_status", length = 20, nullable = false)
+    @Column(name = "from_status", length = 20)
     private TaskStatus fromStatus;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "to_status", length = 20, nullable = false)
+    @Column(name = "to_status", length = 20)
     private TaskStatus toStatus;
 
     @Column(name = "changed_at", nullable = false)

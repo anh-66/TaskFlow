@@ -33,7 +33,7 @@ spring:
             - id: collaboration-service
               uri: ${COLLABORATION_SERVICE_URL:http://localhost:8085}
               predicates:
-                - Path=/api/v1/conversations/**
+                - Path=/api/v1/conversations/**, /api/v1/tasks/*/comments/**, /api/v1/tasks/*/attachments/**, /api/v1/tasks/*/activities/**, /api/v1/comments/**, /api/v1/attachments/**
             - id: project-tasks-board
               uri: ${TASK_SERVICE_URL:http://localhost:8084}
               predicates:

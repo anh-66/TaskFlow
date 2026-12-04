@@ -123,17 +123,16 @@ public class ProjectAccessService {
 
     /**
      * Kiểm tra xem org role có đủ quyền tạo project không.
-     * <p>MVP: hỗ trợ cả ORGANIZATION_OWNER và MEMBER.</p>
+     * <p>Chỉ ORGANIZATION_OWNER (chủ tổ chức) mới được phép tạo project.</p>
      *
      * @param orgRole org role của user (OrgRole.ORGANIZATION_OWNER hoặc OrgRole.MEMBER).
-     * @return true nếu có quyền, false nếu không.
+     * @return true nếu là chủ tổ chức, false nếu không.
      */
     public boolean canCreateProject(String orgRole) {
         if (orgRole == null) {
             return false;
         }
-        String upperRole = orgRole.toUpperCase();
-        return "ORGANIZATION_OWNER".equals(upperRole) || "MEMBER".equals(upperRole);
+        return OrgRole.ORGANIZATION_OWNER.name().equalsIgnoreCase(orgRole);
     }
 
     /**

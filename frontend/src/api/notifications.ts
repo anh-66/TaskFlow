@@ -2,7 +2,14 @@ import { apiClient } from "./client";
 
 export interface AppNotification {
   id: string;
-  type: "TASK_ASSIGNED" | "DIRECT_MESSAGE";
+  type:
+    | "TASK_ASSIGNED"
+    | "DIRECT_MESSAGE"
+    | "PROJECT_MEMBER_ADDED"
+    | "TASK_STATUS_CHANGED"
+    | "COMMENT_MENTION"
+    | "TASK_DUE_SOON"
+    | string;
   taskId?: string | null;
   taskName?: string | null;
   projectId?: string | null;
@@ -11,6 +18,7 @@ export interface AppNotification {
   readAt?: string | null;
   conversationId?: string | null;
   senderUserId?: string | null;
+  message?: string | null;
 }
 
 export const notificationApi = {

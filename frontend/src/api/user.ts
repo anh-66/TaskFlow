@@ -15,6 +15,11 @@ export interface UpdateProfileDto {
   fullName?: string;
 }
 
+export interface ChangePasswordDto {
+  currentPassword: string;
+  newPassword: string;
+}
+
 export const userApi = {
   getMe: async (): Promise<User> => {
     const res = await apiClient.get<BackendUserResponse>("/users/me");
@@ -66,6 +71,9 @@ export const userApi = {
       createdAt: res.data.createdAt,
       avatarUrl: res.data.avatarUrl || undefined,
     };
+  },
+  changePassword: async (dto: ChangePasswordDto): Promise<void> => {
+    await apiClient.put("/users/me/password", dto);
   },
   lookupUsers: async (ids: string[]): Promise<LookupUser[]> => {
     if (!ids || ids.length === 0) return [];

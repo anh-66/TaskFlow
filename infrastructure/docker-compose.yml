@@ -94,6 +94,7 @@ services:
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?Set INTERNAL_API_TOKEN in .env}
       TASKFLOW_INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?Set INTERNAL_API_TOKEN in .env}
       ORGANIZATION_SERVICE_URL: http://organization-service:8082
+      NOTIFICATION_SERVICE_URL: http://notification-service:8086
     volumes:
       - ../public.pem:/run/taskflow/jwt/public.pem:ro
     depends_on:
@@ -127,6 +128,7 @@ services:
       TASKFLOW_INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?Set INTERNAL_API_TOKEN in .env}
       ORGANIZATION_SERVICE_URL: http://organization-service:8082
       NOTIFICATION_SERVICE_URL: http://notification-service:8086
+      TASK_SERVICE_URL: http://task-service:8084
     volumes:
       - ../public.pem:/run/taskflow/jwt/public.pem:ro
     depends_on:

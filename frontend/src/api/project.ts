@@ -51,6 +51,9 @@ export const projectApi = {
   archive: async (projectId: string): Promise<void> => {
     await apiClient.post(`/projects/${projectId}/archive`);
   },
+  delete: async (projectId: string): Promise<void> => {
+    await apiClient.delete(`/projects/${projectId}`);
+  },
   listMembers: async (projectId: string): Promise<ProjectMember[]> => {
     const res = await apiClient.get<ProjectMember[]>(
       `/projects/${projectId}/members`

@@ -1,5 +1,6 @@
 package com.taskflow.auth.controller;
 
+import com.taskflow.auth.dto.ChangePasswordRequest;
 import com.taskflow.auth.dto.LookupRequest;
 import com.taskflow.auth.dto.LookupUserResponse;
 import com.taskflow.auth.dto.UpdateProfileRequest;
@@ -7,6 +8,7 @@ import com.taskflow.auth.dto.UserResponse;
 import com.taskflow.auth.exception.AuthenticationException;
 import com.taskflow.auth.service.AuthService;
 import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -41,6 +43,14 @@ public class UserController {
             @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody UpdateProfileRequest request) {
         return authService.updateProfile(userIdFrom(jwt), request);
+    }
+
+    @PutMapping("/me/password")
+    public ResponseEntity<Void> changePassword(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody ChangePasswordRequest request) {
+        authService.changePassword(userIdFrom(jwt), request);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping(value = "/me/avatar", consumes = "multipart/form-data")

@@ -1,6 +1,7 @@
 package com.taskflow.notification.service;
 
 import com.taskflow.notification.dto.DirectMessageNotificationRequest;
+import com.taskflow.notification.dto.NotificationEventRequest;
 import com.taskflow.notification.dto.NotificationResponse;
 import com.taskflow.notification.dto.TaskAssignedNotificationRequest;
 import com.taskflow.notification.exception.NotificationNotFoundException;
@@ -56,11 +57,32 @@ public class NotificationService {
                 Timestamp.valueOf(LocalDateTime.now(ZoneOffset.UTC)));
     }
 
+    @Transactional
+    public void createEvent(NotificationEventRequest request) {
+        jdbcTemplate.update("""
+                INSERT INTO notifications (
+                    id, recipient_user_id, notification_type, task_id, task_name,
+                    project_id, organization_id, conversation_id, sender_user_id,
+                    message, created_at, read_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, NULL)
+                """,
+                UUID.randomUUID().toString(),
+                request.recipientUserId().toString(),
+                request.type(),
+                request.taskId() != null ? request.taskId().toString() : null,
+                request.taskName(),
+                request.projectId() != null ? request.projectId().toString() : null,
+                request.organizationId() != null ? request.organizationId().toString() : null,
+                request.senderUserId() != null ? request.senderUserId().toString() : null,
+                request.message(),
+                Timestamp.valueOf(LocalDateTime.now(ZoneOffset.UTC)));
+    }
+
     @Transactional(readOnly = true)
     public List<NotificationResponse> listForUser(UUID userId) {
         return jdbcTemplate.query("""
                 SELECT id, notification_type, task_id, task_name, project_id,
-                       organization_id, conversation_id, sender_user_id, created_at, read_at
+                       organization_id, conversation_id, sender_user_id, message, created_at, read_at
                 FROM notifications
                 WHERE recipient_user_id = ?
                 ORDER BY created_at DESC
@@ -82,7 +104,8 @@ public class NotificationService {
                                 : UUID.fromString(resultSet.getString("conversation_id")),
                         resultSet.getString("sender_user_id") == null
                                 ? null
-                                : UUID.fromString(resultSet.getString("sender_user_id"))),
+                                : UUID.fromString(resultSet.getString("sender_user_id")),
+                        resultSet.getString("message")),
                 userId.toString());
     }
 

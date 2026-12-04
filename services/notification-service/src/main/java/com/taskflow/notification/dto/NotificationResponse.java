@@ -13,6 +13,7 @@ public record NotificationResponse(
         LocalDateTime createdAt,
         LocalDateTime readAt,
         UUID conversationId,
-        UUID senderUserId
+        UUID senderUserId,
+        String message
 ) {
 }

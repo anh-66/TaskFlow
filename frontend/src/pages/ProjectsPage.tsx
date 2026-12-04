@@ -5,7 +5,9 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { projectApi } from "../api/project";
+import { organizationApi } from "../api/organization";
 import { normalizeError } from "../api/client";
+import { useAuthStore } from "../store/auth";
 import { ConfirmDialog } from "../components/common/ConfirmDialog";
 import type { Project, ProjectStatusFilter } from "../types";
 
@@ -109,6 +111,7 @@ const getCreateProjectDates = (startDate?: string, endDate?: string) => {
 export const ProjectsPage: React.FC = () => {
   const { orgId } = useParams<{ orgId: string }>();
   const queryClient = useQueryClient();
+  const currentUser = useAuthStore((s) => s.user);
 
   const [page, setPage] = useState(0);
   const [statusFilter, setStatusFilter] = useState<ProjectStatusFilter>("ALL");
@@ -116,10 +119,38 @@ export const ProjectsPage: React.FC = () => {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [projectToArchive, setProjectToArchive] = useState<Project | null>(null);
+  const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
   const [notification, setNotification] = useState<{
     type: "success" | "error";
     message: string;
   } | null>(null);
+
+  const {
+    data: organization,
+  } = useQuery({
+    queryKey: ["organization", orgId],
+    queryFn: () => organizationApi.getById(orgId!),
+    enabled: Boolean(orgId),
+  });
+
+  const {
+    data: orgMembersPage,
+  } = useQuery({
+    queryKey: ["orgMembers", orgId],
+    queryFn: () => organizationApi.listMembers(orgId!, 0, 100),
+    enabled: Boolean(orgId),
+  });
+
+  const myOrgMember = (orgMembersPage?.content || []).find(
+    (m) => m.userId === currentUser?.id
+  );
+
+  const isOrgOwner =
+    myOrgMember?.role === "OWNER" ||
+    myOrgMember?.role === "ORGANIZATION_OWNER" ||
+    organization?.myRole === "OWNER" ||
+    organization?.role === "OWNER" ||
+    (Boolean(currentUser?.id) && organization?.createdBy === currentUser?.id);
 
   const {
     data: projectPage,
@@ -210,6 +241,24 @@ export const ProjectsPage: React.FC = () => {
     },
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: (projectId: string) => projectApi.delete(projectId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["projects", orgId] });
+      setNotification({ type: "success", message: "Đã xóa dự án thành công." });
+      setProjectToDelete(null);
+    },
+    onError: (err: unknown) => {
+      const norm = normalizeError(err);
+      if (norm.status === 403) {
+        setNotification({ type: "error", message: "Chỉ chủ tổ chức mới có quyền xóa dự án." });
+      } else {
+        setNotification({ type: "error", message: norm.message || "Xóa dự án thất bại" });
+      }
+      setProjectToDelete(null);
+    },
+  });
+
   const handleCreateSubmit = (values: CreateProjectFormValues) => {
     createMutation.mutate(values);
   };
@@ -234,26 +283,28 @@ export const ProjectsPage: React.FC = () => {
             Quản lý các dự án trong tổ chức
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setIsCreateModalOpen(true)}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-700 text-white font-medium text-sm rounded-md hover:bg-blue-800 transition focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-sm"
-        >
-          <svg
-            className="w-5 h-5"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
+        {isOrgOwner && (
+          <button
+            type="button"
+            onClick={() => setIsCreateModalOpen(true)}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-700 text-white font-medium text-sm rounded-md hover:bg-blue-800 transition focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-sm"
           >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M12 4v16m8-8H4"
-            />
-          </svg>
-          Tạo dự án
-        </button>
+            <svg
+              className="w-5 h-5"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M12 4v16m8-8H4"
+              />
+            </svg>
+            Tạo dự án
+          </button>
+        )}
       </div>
 
       {notification && (
@@ -324,7 +375,9 @@ export const ProjectsPage: React.FC = () => {
           <div className="p-8 text-center text-gray-500 text-sm">
             {statusFilter === "ACTIVE" || statusFilter === "ARCHIVED"
               ? "Không có dự án nào với trạng thái đã chọn."
-              : "Chưa có dự án nào. Hãy tạo dự án đầu tiên!"}
+              : isOrgOwner
+              ? "Chưa có dự án nào. Hãy tạo dự án đầu tiên!"
+              : "Chưa có dự án nào trong tổ chức này."}
           </div>
         ) : (          <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200 text-sm">
@@ -393,6 +446,17 @@ export const ProjectsPage: React.FC = () => {
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-xs">
+                        {isOrgOwner && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setProjectToDelete(project);
+                            }}
+                            className="text-red-600 hover:text-red-800 font-medium transition mr-3"
+                          >
+                            Xóa
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
@@ -409,7 +473,7 @@ export const ProjectsPage: React.FC = () => {
                             onClick={() => {
                               setProjectToArchive(project);
                             }}
-                            className="text-red-600 hover:text-red-800 font-medium transition"
+                            className="text-amber-600 hover:text-amber-800 font-medium transition"
                           >
                             Lưu trữ
                           </button>
@@ -487,6 +551,24 @@ export const ProjectsPage: React.FC = () => {
           }
         }}
         onCancel={() => setProjectToArchive(null)}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(projectToDelete)}
+        title="Xóa dự án"
+        message={`Bạn có chắc chắn muốn xóa vĩnh viễn dự án "${
+          projectToDelete?.name ?? ""
+        }"? Hành động này không thể hoàn tác.`}
+        confirmText="Xóa dự án"
+        cancelText="Hủy bỏ"
+        isDestructive={true}
+        isLoading={deleteMutation.isPending}
+        onConfirm={() => {
+          if (projectToDelete) {
+            deleteMutation.mutate(projectToDelete.id);
+          }
+        }}
+        onCancel={() => setProjectToDelete(null)}
       />
     </div>
   );
