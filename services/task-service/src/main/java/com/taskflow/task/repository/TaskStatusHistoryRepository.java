@@ -6,8 +6,13 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import java.util.List;
+import java.time.Instant;
 
 public interface TaskStatusHistoryRepository extends JpaRepository<TaskStatusHistory, String> {
+
+    List<TaskStatusHistory> findByProjectIdAndChangedAtGreaterThanEqualOrderByChangedAtAsc(
+            String projectId, Instant changedAt);
 
     Page<TaskStatusHistory> findByProjectIdOrderByChangedAtDesc(String projectId, Pageable pageable);
 

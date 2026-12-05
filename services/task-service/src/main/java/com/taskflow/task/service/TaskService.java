@@ -79,7 +79,7 @@ public class TaskService {
 
     @Transactional
     public TaskResponse createTask(TaskRequest request, UUID userId) {
-        taskAccessService.requireProjectAccess(request.projectId().toString(), userId);
+        ProjectAccess access = taskAccessService.requireProjectAccess(request.projectId().toString(), userId);
         double position = taskRepository
                 .findMaxPositionByProjectId(request.projectId().toString())
                 .map(max -> max + 1.0)
@@ -87,6 +87,10 @@ public class TaskService {
         Task task = taskMapper.toEntity(request);
         task.setPosition(position);
         task.setCreatedBy(userId.toString());
+        task.setOrganizationId(access.organizationId().toString());
+        if (task.getStatus() == TaskStatus.DONE) {
+            task.setCompletedAt(Instant.now());
+        }
         Task saved = taskRepository.save(task);
         taskStatusHistoryRepository.save(new TaskStatusHistory(
                 UUID.randomUUID().toString(),
@@ -232,6 +236,7 @@ public class TaskService {
 
         TaskStatus previousStatus = task.getStatus();
         task.setStatus(request.getStatus());
+        updateCompletedAt(task, previousStatus, request.getStatus());
         task.setPosition(newPosition);
         task.setVersion(task.getVersion() + 1);
         Task saved = taskRepository.save(task);
@@ -381,6 +386,7 @@ public class TaskService {
 
         TaskStatus previousStatus = task.getStatus();
         task.setStatus(newStatus);
+        updateCompletedAt(task, previousStatus, newStatus);
         task.setVersion(task.getVersion() + 1);
         Task saved = taskRepository.save(task);
         recordStatusChange(saved, previousStatus, newStatus, userId, access.organizationId());
@@ -404,6 +410,17 @@ public class TaskService {
         );
         taskStatusHistoryRepository.save(history);
         publishTaskStatusChangedEvent(task, previousStatus, newStatus, userId, organizationId);
+    }
+
+    private void updateCompletedAt(Task task, TaskStatus previousStatus, TaskStatus newStatus) {
+        if (previousStatus == newStatus) {
+            return;
+        }
+        if (newStatus == TaskStatus.DONE) {
+            task.setCompletedAt(Instant.now());
+        } else if (previousStatus == TaskStatus.DONE) {
+            task.setCompletedAt(null);
+        }
     }
 
     private void publishTaskStatusChangedEvent(Task task, TaskStatus previousStatus, TaskStatus newStatus,

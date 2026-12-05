@@ -3,10 +3,12 @@ package com.taskflow.task.repository;
 import com.taskflow.task.entity.Task;
 import com.taskflow.task.entity.TaskAssignee;
 import com.taskflow.task.entity.TaskStatus;
+import com.taskflow.task.entity.TaskPriority;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
@@ -87,4 +89,105 @@ public interface TaskRepository extends JpaRepository<Task, String>, JpaSpecific
      */
     @Query("SELECT a FROM TaskAssignee a WHERE a.task.id = :taskId ORDER BY a.assignedAt ASC")
     List<TaskAssignee> findAssigneesByTaskId(@Param("taskId") String taskId);
+
+    @Query("SELECT t.status AS status, COUNT(t.id) AS taskCount FROM Task t WHERE t.projectId = :projectId GROUP BY t.status")
+    List<StatusCount> countStatusesByProject(@Param("projectId") String projectId);
+
+    @Query("SELECT t.priority AS priority, COUNT(t.id) AS taskCount FROM Task t WHERE t.projectId = :projectId GROUP BY t.priority")
+    List<PriorityCount> countPrioritiesByProject(@Param("projectId") String projectId);
+
+    @Query("SELECT t.projectId AS projectId, COUNT(t.id) AS totalTasks, " +
+            "SUM(CASE WHEN t.status = com.taskflow.task.entity.TaskStatus.DONE THEN 1 ELSE 0 END) AS completedTasks, " +
+            "SUM(CASE WHEN t.status <> com.taskflow.task.entity.TaskStatus.DONE AND t.dueDate < :today THEN 1 ELSE 0 END) AS overdueTasks, " +
+            "SUM(CASE WHEN t.status <> com.taskflow.task.entity.TaskStatus.DONE AND t.dueDate >= :today AND t.dueDate <= :nextWeek THEN 1 ELSE 0 END) AS dueSoonTasks " +
+            "FROM Task t WHERE t.projectId = :projectId GROUP BY t.projectId")
+    List<ProjectTaskMetrics> getProjectTaskMetrics(
+            @Param("projectId") String projectId,
+            @Param("today") LocalDate today,
+            @Param("nextWeek") LocalDate nextWeek);
+
+    @Query("SELECT t.projectId AS projectId, COUNT(t.id) AS totalTasks, " +
+            "SUM(CASE WHEN t.status = com.taskflow.task.entity.TaskStatus.DONE THEN 1 ELSE 0 END) AS completedTasks, " +
+            "SUM(CASE WHEN t.status <> com.taskflow.task.entity.TaskStatus.DONE AND t.dueDate < :today THEN 1 ELSE 0 END) AS overdueTasks, " +
+            "SUM(CASE WHEN t.status <> com.taskflow.task.entity.TaskStatus.DONE AND t.dueDate >= :today AND t.dueDate <= :nextWeek THEN 1 ELSE 0 END) AS dueSoonTasks " +
+            "FROM Task t WHERE t.organizationId = :organizationId AND t.projectId IN :projectIds GROUP BY t.projectId")
+    List<ProjectTaskMetrics> getOrganizationProjectTaskMetrics(
+            @Param("organizationId") String organizationId,
+            @Param("projectIds") List<String> projectIds,
+            @Param("today") LocalDate today,
+            @Param("nextWeek") LocalDate nextWeek);
+
+    @Query("SELECT t.projectId AS projectId, COUNT(t.id) AS taskCount FROM Task t " +
+            "WHERE t.projectId = :projectId AND t.assignees IS EMPTY GROUP BY t.projectId")
+    List<ProjectCount> countUnassignedByProject(@Param("projectId") String projectId);
+
+    @Query("SELECT a.userId AS userId, COUNT(t.id) AS totalTasks, " +
+            "SUM(CASE WHEN t.status <> com.taskflow.task.entity.TaskStatus.DONE THEN 1 ELSE 0 END) AS activeTasks " +
+            "FROM Task t JOIN t.assignees a WHERE t.projectId = :projectId GROUP BY a.userId")
+    List<MemberTaskMetrics> getProjectMemberTaskMetrics(@Param("projectId") String projectId);
+
+    @Query("SELECT a.userId AS userId, COUNT(t.id) AS totalTasks, " +
+            "SUM(CASE WHEN t.status <> com.taskflow.task.entity.TaskStatus.DONE THEN 1 ELSE 0 END) AS activeTasks " +
+            "FROM Task t JOIN t.assignees a WHERE t.organizationId = :organizationId " +
+            "AND t.projectId IN :projectIds GROUP BY a.userId")
+    List<MemberTaskMetrics> getOrganizationMemberTaskMetrics(
+            @Param("organizationId") String organizationId,
+            @Param("projectIds") List<String> projectIds);
+
+    @Query("SELECT DISTINCT t FROM Task t JOIN FETCH t.assignees a WHERE a.userId = :userId ORDER BY t.status, t.dueDate, t.createdAt")
+    List<Task> findAllAssignedToUser(@Param("userId") String userId);
+
+    @Query("SELECT COUNT(DISTINCT t.id) FROM Task t JOIN t.assignees a WHERE a.userId = :userId " +
+            "AND t.status = com.taskflow.task.entity.TaskStatus.DONE AND t.completedAt >= :since")
+    long countCompletedByAssigneeSince(@Param("userId") String userId, @Param("since") java.time.Instant since);
+
+    @Query(value = "SELECT AVG(TIMESTAMPDIFF(SECOND, created_at, completed_at)) FROM tasks " +
+            "WHERE project_id = :projectId AND status = 'DONE' AND completed_at IS NOT NULL", nativeQuery = true)
+    Double findAverageCycleTimeSeconds(@Param("projectId") String projectId);
+
+    @Query(value = "SELECT COUNT(*) FROM tasks WHERE project_id = :projectId " +
+            "AND status = 'DONE' AND completed_at IS NOT NULL", nativeQuery = true)
+    long countCycleTimeSamples(@Param("projectId") String projectId);
+
+    @Modifying
+    @Query("UPDATE Task t SET t.organizationId = :organizationId WHERE t.projectId = :projectId AND t.organizationId IS NULL")
+    int backfillOrganizationIdForProject(
+            @Param("projectId") String projectId,
+            @Param("organizationId") String organizationId);
+
+    @Modifying
+    @Query("UPDATE Task t SET t.organizationId = :organizationId WHERE t.projectId IN :projectIds AND t.organizationId IS NULL")
+    int backfillOrganizationIdForProjects(
+            @Param("projectIds") List<String> projectIds,
+            @Param("organizationId") String organizationId);
+
+    interface StatusCount {
+        TaskStatus getStatus();
+        Long getTaskCount();
+    }
+
+    interface PriorityCount {
+        TaskPriority getPriority();
+        Long getTaskCount();
+    }
+
+    interface ProjectTaskMetrics {
+        String getProjectId();
+        Long getTotalTasks();
+        Long getCompletedTasks();
+        Long getOverdueTasks();
+        Long getDueSoonTasks();
+    }
+
+    interface ProjectCount {
+        String getProjectId();
+        Long getTaskCount();
+    }
+
+    interface MemberTaskMetrics {
+        String getUserId();
+        Long getTotalTasks();
+        Long getActiveTasks();
+    }
+
 }

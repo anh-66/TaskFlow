@@ -178,6 +178,13 @@ public class OrganizationService {
     }
 
     @Transactional(readOnly = true)
+    public java.util.List<InternalMemberResponse> getInternalMembers(UUID orgId) {
+        return memberRepository.findByOrganizationIdAndStatus(orgId, MemberStatus.ACTIVE).stream()
+                .map(InternalMemberResponse::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public boolean shareActiveOrganization(UUID firstUserId, UUID secondUserId) {
         return memberRepository.existsSharedActiveOrganization(
                 firstUserId,

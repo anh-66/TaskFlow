@@ -82,14 +82,18 @@ class GatewayRouteTest {
         registry.add("spring.cloud.gateway.server.webflux.routes[1].uri", () -> "http://localhost:" + projectMock.port());
         registry.add("spring.cloud.gateway.server.webflux.routes[1].predicates[0]", () -> "Path=/api/v1/organizations/*/projects/**");
         registry.add("spring.cloud.gateway.server.webflux.routes[1].predicates[1]", () -> "Method=GET,POST");
-        registry.add("spring.cloud.gateway.server.webflux.routes[2].uri", () -> "http://localhost:" + orgMock.port());
-        registry.add("spring.cloud.gateway.server.webflux.routes[2].predicates[0]", () -> "Path=/api/v1/organizations/**, /api/v1/invitations/**");
-        registry.add("spring.cloud.gateway.server.webflux.routes[3].uri", () -> "http://localhost:" + taskMock.port());
-        registry.add("spring.cloud.gateway.server.webflux.routes[3].predicates[0]", () -> "Path=/api/v1/projects/*/tasks/**, /api/v1/projects/*/board");
-        registry.add("spring.cloud.gateway.server.webflux.routes[4].uri", () -> "http://localhost:" + projectMock.port());
-        registry.add("spring.cloud.gateway.server.webflux.routes[4].predicates[0]", () -> "Path=/api/v1/projects/**");
+        registry.add("spring.cloud.gateway.server.webflux.routes[2].uri", () -> "http://localhost:" + taskMock.port());
+        registry.add("spring.cloud.gateway.server.webflux.routes[2].predicates[0]", () -> "Path=/api/v1/organizations/*/dashboard");
+        registry.add("spring.cloud.gateway.server.webflux.routes[3].uri", () -> "http://localhost:" + orgMock.port());
+        registry.add("spring.cloud.gateway.server.webflux.routes[3].predicates[0]", () -> "Path=/api/v1/organizations/**, /api/v1/invitations/**");
+        registry.add("spring.cloud.gateway.server.webflux.routes[4].uri", () -> "http://localhost:" + taskMock.port());
+        registry.add("spring.cloud.gateway.server.webflux.routes[4].predicates[0]", () -> "Path=/api/v1/projects/*/tasks/**, /api/v1/projects/*/board");
         registry.add("spring.cloud.gateway.server.webflux.routes[5].uri", () -> "http://localhost:" + taskMock.port());
-        registry.add("spring.cloud.gateway.server.webflux.routes[5].predicates[0]", () -> "Path=/api/v1/tasks/**");
+        registry.add("spring.cloud.gateway.server.webflux.routes[5].predicates[0]", () -> "Path=/api/v1/projects/*/dashboard");
+        registry.add("spring.cloud.gateway.server.webflux.routes[6].uri", () -> "http://localhost:" + projectMock.port());
+        registry.add("spring.cloud.gateway.server.webflux.routes[6].predicates[0]", () -> "Path=/api/v1/projects/**");
+        registry.add("spring.cloud.gateway.server.webflux.routes[7].uri", () -> "http://localhost:" + taskMock.port());
+        registry.add("spring.cloud.gateway.server.webflux.routes[7].predicates[0]", () -> "Path=/api/v1/tasks/**, /api/v1/me/dashboard");
     }
 
     @Test

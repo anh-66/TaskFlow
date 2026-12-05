@@ -20,6 +20,8 @@ public interface ProjectRepository extends JpaRepository<Project, UUID> {
     /** Lấy trang project theo organization_id. */
     Page<Project> findByOrganizationId(UUID organizationId, Pageable pageable);
 
+    List<Project> findAllByOrganizationIdOrderByNameAsc(UUID organizationId);
+
     /** Lấy trang project theo organization_id và status. */
     Page<Project> findByOrganizationIdAndStatus(UUID organizationId, ProjectStatus status, Pageable pageable);
 

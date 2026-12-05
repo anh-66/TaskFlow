@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
+import java.util.List;
 
 /**
  * Internal endpoints used by other microservices (e.g. Project Service).
@@ -38,6 +39,12 @@ public class InternalOrganizationController {
     public InternalMemberResponse getMember(@PathVariable UUID orgId,
                                             @PathVariable UUID userId) {
         return organizationService.getInternalMember(orgId, userId);
+    }
+
+    @GetMapping("/{orgId}/members")
+    @Operation(summary = "List active organization members for an internal dashboard")
+    public List<InternalMemberResponse> getMembers(@PathVariable UUID orgId) {
+        return organizationService.getInternalMembers(orgId);
     }
 
     @GetMapping("/members/shared")

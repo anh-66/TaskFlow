@@ -5,8 +5,9 @@ import { normalizeError } from "../api/client";
 import { organizationApi } from "../api/organization";
 import { projectApi } from "../api/project";
 import { taskApi } from "../api/task";
+import DashboardSection from "../components/dashboard/DashboardSection";
 import { useAuthStore } from "../store/auth";
-import type { Organization, PageResponse, Project, TaskResponse } from "../types";
+import type { Organization, Project, TaskResponse } from "../types";
 
 interface ProjectTask extends TaskResponse {
   projectName: string;
@@ -21,8 +22,13 @@ type CalendarMarker = {
 const PAGE_SIZE = 100;
 const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 
+interface PageResult<T> {
+  content: T[];
+  totalPages: number;
+}
+
 const getAllPages = async <T,>(
-  getPage: (page: number) => Promise<PageResponse<T>>
+  getPage: (page: number) => Promise<PageResult<T>>
 ): Promise<T[]> => {
   const firstPage = await getPage(0);
   const results = [...firstPage.content];
@@ -177,6 +183,8 @@ export const HomePage: React.FC = () => {
           Theo dõi lịch bắt đầu và kết thúc task trong các dự án của bạn.
         </p>
       </header>
+
+      <DashboardSection />
 
       <section
         aria-labelledby="home-calendar-title"

@@ -30,6 +30,7 @@ public class TaskMapper {
                 parseUuid(task.getCreatedBy()),
                 task.getCreatedAt(),
                 task.getUpdatedAt(),
+                task.getCompletedAt(),
                 task.getVersion(),
                 task.getAssignees().stream()
                         .map(com.taskflow.task.entity.TaskAssignee::getUserId)

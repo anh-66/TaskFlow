@@ -44,6 +44,8 @@ public interface ProjectMemberRepository extends JpaRepository<ProjectMember, UU
      */
     List<ProjectMember> findByProjectId(UUID projectId);
 
+    List<ProjectMember> findByProjectIdAndStatus(UUID projectId, ProjectMember.ProjectMemberStatus status);
+
     /**
      * Đếm số thành viên có role cụ thể trong project.
      * Dùng để chặn xóa/đổi role PM cuối cùng.
