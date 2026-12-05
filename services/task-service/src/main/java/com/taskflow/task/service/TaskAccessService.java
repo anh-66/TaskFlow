@@ -108,6 +108,15 @@ public class TaskAccessService {
         Task task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Task not found: " + taskId));
-        return requireProjectAccess(task.getProjectId(), userId);
+        ProjectAccess access = requireProjectAccess(task.getProjectId(), userId);
+        boolean isAssignee = task.getAssignees().stream()
+                .anyMatch(assignee -> userId.toString().equals(assignee.getUserId()));
+
+        if (!canManage(access) && !isAssignee) {
+            throw new AccessDeniedException(
+                    "Access denied to task: " + taskId + " for user: " + userId);
+        }
+
+        return access;
     }
 }

@@ -107,8 +107,10 @@ public class TaskService {
     public Page<TaskResponse> getTasksInProject(String projectId, UUID userId,
                                                  TaskStatus status,
                                                  UUID assigneeId, Pageable pageable) {
-        taskAccessService.requireProjectAccess(projectId, userId);
-        String assigneeStr = assigneeId != null ? assigneeId.toString() : null;
+        ProjectAccess access = taskAccessService.requireProjectAccess(projectId, userId);
+        String assigneeStr = taskAccessService.canManage(access)
+                ? (assigneeId != null ? assigneeId.toString() : null)
+                : userId.toString();
         return taskRepository
                 .findByProjectIdWithFilters(projectId, status, assigneeStr, pageable)
                 .map(taskMapper::toResponse);
@@ -435,9 +437,12 @@ public class TaskService {
 
     @Transactional(readOnly = true)
     public Page<TaskStatusHistoryResponse> getProjectTaskHistory(String projectId, UUID userId, Pageable pageable) {
-        taskAccessService.requireProjectAccess(projectId, userId);
-        return taskStatusHistoryRepository
-                .findByProjectIdOrderByChangedAtDesc(projectId, pageable)
+        ProjectAccess access = taskAccessService.requireProjectAccess(projectId, userId);
+        Page<TaskStatusHistory> history = taskAccessService.canManage(access)
+                ? taskStatusHistoryRepository.findByProjectIdOrderByChangedAtDesc(projectId, pageable)
+                : taskStatusHistoryRepository.findByProjectIdAndAssigneeOrderByChangedAtDesc(
+                        projectId, userId.toString(), pageable);
+        return history
                 .map(h -> new TaskStatusHistoryResponse(
                         h.getId(),
                         h.getProjectId(),
@@ -467,7 +472,7 @@ public class TaskService {
     @Transactional
     public BoardResponse getProjectBoard(String projectId, UUID userId) {
         // 1. Kiem tra quyen truy cap project (IDOR protection: 403 neu ngoai project, 404 neu khong ton tai)
-        taskAccessService.requireProjectAccess(projectId, userId);
+        ProjectAccess access = taskAccessService.requireProjectAccess(projectId, userId);
 
         // 2. Dam bao co du 4 cot mac dinh (TODO, IN_PROGRESS, REVIEW, DONE)
         workflowColumnService.ensureDefaultColumns(projectId);
@@ -475,6 +480,13 @@ public class TaskService {
 
         // 3. Lay tat ca task kem assignees trong 1 query co dinh duy nhat de tranh N+1
         List<Task> tasks = taskRepository.findByProjectIdWithAssigneesOrderByPositionAsc(projectId);
+        if (!taskAccessService.canManage(access)) {
+            String currentUserId = userId.toString();
+            tasks = tasks.stream()
+                    .filter(task -> task.getAssignees().stream()
+                            .anyMatch(assignee -> currentUserId.equals(assignee.getUserId())))
+                    .toList();
+        }
 
         // 4. Gom nhom task theo status (tuong ung code cua column)
         Map<String, List<Task>> tasksByStatus = tasks.stream()

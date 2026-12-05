@@ -12,6 +12,17 @@ import type {
 } from "../types";
 
 export const taskApi = {
+  listByProject: async (
+    projectId: string,
+    page = 0,
+    size = 20
+  ): Promise<PageResponse<TaskResponse>> => {
+    const res = await apiClient.get<PageResponse<TaskResponse>>(
+      `/projects/${projectId}/tasks`,
+      { params: { page, size } }
+    );
+    return res.data;
+  },
   getBoard: async (projectId: string): Promise<BoardResponse> => {
     const res = await apiClient.get<BoardResponse>(
       `/projects/${projectId}/board`

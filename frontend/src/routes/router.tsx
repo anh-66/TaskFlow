@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from "react-router-dom";
+import { createBrowserRouter } from "react-router-dom";
 import AppLayout from "../components/Layout";
 import ProtectedRoute from "../components/auth/ProtectedRoute";
 import PublicOnlyRoute from "../components/auth/PublicOnlyRoute";
@@ -10,6 +10,7 @@ import { OrganizationMembersPage } from "../pages/OrganizationMembersPage";
 import { InvitationPage } from "../pages/InvitationPage";
 import { ProjectsPage } from "../pages/ProjectsPage";
 import { ProjectDetailPage } from "../pages/ProjectDetailPage";
+import { HomePage } from "../pages/HomePage";
 
 import ErrorPage403 from "../components/common/ErrorPage403";
 import ErrorPage404 from "../components/common/ErrorPage404";
@@ -25,16 +26,7 @@ export const router = createBrowserRouter([
     children: [
       {
         index: true,
-        Component: () => {
-          const savedOrgId =
-            typeof localStorage !== "undefined"
-              ? localStorage.getItem("taskflow_selected_org_id")
-              : null;
-          if (savedOrgId) {
-            return <Navigate to={`/orgs/${savedOrgId}`} replace />;
-          }
-          return <OrganizationsPage />;
-        },
+        Component: HomePage,
       },
       {
         path: "organizations",
