@@ -40,7 +40,7 @@ class JwtTokenServiceTest {
 
         assertEquals(user.getId().toString(), jwt.getClaimAsString("userId"));
         assertEquals(user.getEmail(), jwt.getClaimAsString("email"));
-        assertEquals(Set.of("userId", "email", "iat", "exp"), jwt.getClaims().keySet());
+        assertEquals(Set.of("sub", "userId", "email", "iat", "exp"), jwt.getClaims().keySet());
         assertFalse(jwt.getClaims().containsKey("role"));
     }
 

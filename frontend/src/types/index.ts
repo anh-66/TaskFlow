@@ -2,6 +2,7 @@ export interface User {
   id: string;
   email?: string;
   displayName: string;
+  platformRole?: "USER" | "SYSTEM_ADMIN";
   active?: boolean;
   createdAt?: string;
   avatarUrl?: string;

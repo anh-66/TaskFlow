@@ -8,17 +8,22 @@ import com.taskflow.organization.exception.ResourceNotFoundException;
 import com.taskflow.organization.exception.UnprocessableEntityException;
 import com.taskflow.organization.repository.OrganizationMemberRepository;
 import com.taskflow.organization.repository.OrganizationRepository;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestClient;
 
 import java.text.Normalizer;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -28,16 +33,19 @@ public class OrganizationService {
     private final OrganizationMemberRepository memberRepository;
     private final OrgAccessService orgAccessService;
     private final Clock clock;
+    private final RestClient authRestClient;
 
     public OrganizationService(
             OrganizationRepository organizationRepository,
             OrganizationMemberRepository memberRepository,
             OrgAccessService orgAccessService,
-            Clock clock) {
+            Clock clock,
+            @Value("${auth-service.url:http://localhost:8081}") String authServiceUrl) {
         this.organizationRepository = organizationRepository;
         this.memberRepository = memberRepository;
         this.orgAccessService = orgAccessService;
         this.clock = clock;
+        this.authRestClient = RestClient.builder().baseUrl(authServiceUrl).build();
     }
 
     // ── ORG-01: Create Organization ──────────────────────────────────────
@@ -103,6 +111,33 @@ public class OrganizationService {
         }
         org.setUpdatedAt(nowUtc());
         return OrganizationResponse.from(organizationRepository.save(org));
+    }
+
+    @Transactional
+    public void deleteOrganization(UUID orgId, UUID userId, String bearerToken, String password) {
+        Organization org = orgAccessService.requireOwner(orgId, userId).getOrganization();
+
+        VerifyPasswordResult result;
+        try {
+            result = authRestClient.post()
+                    .uri("/api/v1/auth/verify-password")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + bearerToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("password", password))
+                    .retrieve()
+                    .body(VerifyPasswordResult.class);
+        } catch (Exception ex) {
+            throw new IllegalArgumentException("Không thể xác thực mật khẩu tài khoản");
+        }
+
+        if (result == null || !result.valid()) {
+            throw new IllegalArgumentException("Mật khẩu tài khoản không chính xác");
+        }
+
+        organizationRepository.delete(org);
+    }
+
+    private record VerifyPasswordResult(boolean valid) {
     }
 
     // ── ORG-09: View Members ─────────────────────────────────────────────

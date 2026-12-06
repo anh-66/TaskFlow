@@ -9,6 +9,8 @@ import com.taskflow.auth.dto.UpdateProfileRequest;
 import com.taskflow.auth.dto.UserResponse;
 import com.taskflow.auth.entity.RefreshToken;
 import com.taskflow.auth.entity.User;
+import com.taskflow.auth.entity.UserStatus;
+import com.taskflow.auth.exception.AccessDeniedException;
 import com.taskflow.auth.exception.AuthenticationException;
 import com.taskflow.auth.exception.ResourceConflictException;
 import com.taskflow.auth.exception.ResourceNotFoundException;
@@ -94,9 +96,17 @@ public class AuthService {
         String email = normalizeEmail(request.email());
         User user = userRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new AuthenticationException("Email or password is incorrect"));
-        if (!user.isActive() || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             throw new AuthenticationException("Email or password is incorrect");
         }
+        if (user.getStatus() == UserStatus.LOCKED) {
+            throw new AccessDeniedException("User account is locked");
+        }
+        if (!user.isActive()) {
+            throw new AuthenticationException("Email or password is incorrect");
+        }
+        user.setLastLoginAt(nowUtc());
+        userRepository.save(user);
         return issueTokenPair(user);
     }
 
@@ -186,6 +196,13 @@ public class AuthService {
         user.setAvatarContentType(null);
         user.setUpdatedAt(nowUtc());
         return UserResponse.from(userRepository.save(user));
+    }
+
+    @Transactional(readOnly = true)
+    public boolean verifyPassword(UUID userId, String password) {
+        validateBcryptPasswordLength(password);
+        User user = requireActiveUser(userId);
+        return passwordEncoder.matches(password, user.getPasswordHash());
     }
 
     @Transactional

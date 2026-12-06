@@ -17,7 +17,7 @@ $env:JWT_PUBLIC_KEY_BASE64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes((
 mvn -pl services/auth-service spring-boot:run
 ```
 
-Flyway applies V1 and V2 when the service starts. Production deployments must supply a durable RSA key pair through a secret manager; rotating the key invalidates existing access tokens unless old public keys remain published during the rotation window.
+Flyway applies versioned schema migrations when the service starts. Production deployments must supply a durable RSA key pair through a secret manager; rotating the key invalidates existing access tokens unless old public keys remain published during the rotation window.
 
 ## API
 
@@ -30,6 +30,16 @@ Flyway applies V1 and V2 when the service starts. Production deployments must su
 | GET | `/api/v1/users/me` | Return current user's profile; requires Bearer access token |
 | PUT | `/api/v1/users/me` | Update current user's full name |
 | GET | `/api/v1/auth/.well-known/jwks.json` | Publish the public key used by other services |
+| GET | `/api/v1/admin/ping` | Verify platform administrator access |
+| GET | `/api/v1/admin/users` | Search and page through account metadata |
+| GET | `/api/v1/admin/users/{id}` | View account metadata and active refresh-token count |
+| POST | `/api/v1/admin/users/{id}/lock` | Lock an account, revoke refresh tokens, and audit |
+| POST | `/api/v1/admin/users/{id}/unlock` | Unlock an account and audit |
+| GET | `/api/v1/admin/audit-logs` | Read paginated administrator audit history |
+| GET | `/api/v1/admin/stats/users` | Read aggregated account statistics |
+
+Admin bootstrap and lock behavior are documented in [`docs/architecture/admin.md`](../../docs/architecture/admin.md).
+The OpenAPI controllers are tagged `Admin`; import [`docs/api/admin-auth.postman_collection.json`](../../docs/api/admin-auth.postman_collection.json) for example requests.
 
 Passwords require at least 8 characters and are stored as BCrypt hashes. Refresh tokens are random opaque values; only their SHA-256 hashes are stored. Access JWTs use RS256 and contain `userId`, `email`, `iat`, and `exp`; no global role is included.
 

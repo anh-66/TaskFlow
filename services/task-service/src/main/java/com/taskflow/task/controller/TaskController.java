@@ -4,6 +4,8 @@ import com.taskflow.task.dto.TaskAssigneeRequest;
 import com.taskflow.task.dto.TaskMoveRequest;
 import com.taskflow.task.dto.TaskRequest;
 import com.taskflow.task.dto.TaskResponse;
+import com.taskflow.task.dto.TaskStatusRequest;
+import com.taskflow.task.dto.TaskUpdateRequest;
 import com.taskflow.task.service.TaskService;
 import com.taskflow.common.security.CurrentUser;
 import io.swagger.v3.oas.annotations.Operation;
@@ -66,6 +68,24 @@ public class TaskController {
         UUID userId = CurrentUser.userId(jwt);
         TaskResponse created = taskService.createTask(request, userId);
         return ResponseEntity.status(201).body(created);
+    }
+
+    @PatchMapping("/{id}")
+    @Operation(summary = "Update task details")
+    @ApiResponse(responseCode = "200", description = "Task updated")
+    @ApiResponse(responseCode = "400", description = "Validation failed")
+    @ApiResponse(responseCode = "401", description = "Missing or invalid token")
+    @ApiResponse(responseCode = "403", description = "Access denied")
+    @ApiResponse(responseCode = "404", description = "Task not found")
+    @ApiResponse(responseCode = "409", description = "Version conflict")
+    @ApiResponse(responseCode = "422", description = "Project archived")
+    @ApiResponse(responseCode = "503", description = "Project Service unavailable")
+    public TaskResponse updateTask(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable String id,
+            @Valid @RequestBody TaskUpdateRequest request) {
+        UUID userId = CurrentUser.userId(jwt);
+        return taskService.updateTask(id, userId, request);
     }
 
     @PutMapping("/{id}/assignees")

@@ -20,6 +20,7 @@ declare -A SERVICE_DB=(
     ["task-service"]="task_db"
     ["collaboration-service"]="collaboration_db"
     ["notification-service"]="notification_db"
+    ["support-service"]="support_db"
 )
 
 declare -A SERVICE_USER=(
@@ -29,6 +30,7 @@ declare -A SERVICE_USER=(
     ["task-service"]="task_user"
     ["collaboration-service"]="collab_user"
     ["notification-service"]="notif_user"
+    ["support-service"]="${SUPPORT_DB_USERNAME:-support_user}"
 )
 
 declare -A SERVICE_PASSWORD=(
@@ -38,6 +40,7 @@ declare -A SERVICE_PASSWORD=(
     ["task-service"]="task_pass_2026"
     ["collaboration-service"]="collab_pass_2026"
     ["notification-service"]="notif_pass_2026"
+    ["support-service"]="${SUPPORT_DB_PASSWORD:-support_pass_2026}"
 )
 
 MYSQL_CMD=(mysql -h "${MYSQL_HOST}" -P "${MYSQL_PORT}" -u "${MYSQL_ROOT_USER}" -p"${MYSQL_ROOT_PASSWORD}")
@@ -91,8 +94,8 @@ echo "============================================================"
 echo ""
 echo "Summary:"
 for service in "${!SERVICE_DB[@]}"; do
-    printf "  %-25s | %-20s | %-15s | %-12s\n" \
-        "${service}" "${SERVICE_DB[$service]}" "${SERVICE_USER[$service]}" "${SERVICE_PASSWORD[$service]}"
+    printf "  %-25s | %-20s | %-15s\n" \
+        "${service}" "${SERVICE_DB[$service]}" "${SERVICE_USER[$service]}"
 done
 echo ""
 echo "IMPORTANT: Update each service's application.properties with:"

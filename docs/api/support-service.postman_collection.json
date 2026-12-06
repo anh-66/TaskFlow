@@ -1,0 +1,140 @@
+{
+  "info": {
+    "name": "TaskFlow Support Service",
+    "description": "Authenticated report submission, user comments, and admin report handling.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "userToken", "value": "" },
+    { "key": "adminToken", "value": "" },
+    { "key": "reportId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "User reports",
+      "item": [
+        {
+          "name": "Create report",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"BUG\",\n  \"title\": \"Cannot save a task\",\n  \"description\": \"The task save action fails.\",\n  \"pageUrl\": \"https://taskflow.example/tasks\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/reports"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('report created', function () { pm.response.to.have.status(201); });",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('reportId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List my reports",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+            "url": "{{baseUrl}}/api/v1/reports?status=OPEN&page=0&size=20"
+          }
+        },
+        {
+          "name": "Get report details",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+            "url": "{{baseUrl}}/api/v1/reports/{{reportId}}"
+          }
+        },
+        {
+          "name": "Reply to report",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"content\": \"Additional details about the issue.\"\n}" },
+            "url": "{{baseUrl}}/api/v1/reports/{{reportId}}/comments"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin report handling",
+      "item": [
+        {
+          "name": "Filter reports",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/reports?status=OPEN&type=BUG&q=save&page=0&size=20&sort=createdAt"
+          }
+        },
+        {
+          "name": "Get report with internal comments and history",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/reports/{{reportId}}"
+          }
+        },
+        {
+          "name": "Start report handling",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"IN_PROGRESS\"\n}" },
+            "url": "{{baseUrl}}/api/v1/admin/reports/{{reportId}}"
+          }
+        },
+        {
+          "name": "Add internal admin comment",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"content\": \"Internal triage note.\",\n  \"internal\": true\n}" },
+            "url": "{{baseUrl}}/api/v1/admin/reports/{{reportId}}/comments"
+          }
+        },
+        {
+          "name": "Resolve report",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"RESOLVED\",\n  \"resolutionNote\": \"Fix deployed.\"\n}" },
+            "url": "{{baseUrl}}/api/v1/admin/reports/{{reportId}}"
+          }
+        },
+        {
+          "name": "Report statistics",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/stats/reports"
+          }
+        }
+      ]
+    }
+  ]
+}

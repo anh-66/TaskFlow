@@ -5,6 +5,7 @@ export interface BackendUserResponse {
   id: string;
   email: string;
   fullName: string;
+  platformRole: "USER" | "SYSTEM_ADMIN";
   active: boolean;
   createdAt: string;
   avatarUrl?: string | null;
@@ -27,6 +28,7 @@ export const userApi = {
       id: res.data.id,
       email: res.data.email,
       displayName: res.data.fullName || "",
+      platformRole: res.data.platformRole,
       active: res.data.active,
       createdAt: res.data.createdAt,
       avatarUrl: res.data.avatarUrl || undefined,
@@ -41,6 +43,7 @@ export const userApi = {
       id: res.data.id,
       email: res.data.email,
       displayName: res.data.fullName || "",
+      platformRole: res.data.platformRole,
       active: res.data.active,
       createdAt: res.data.createdAt,
       avatarUrl: res.data.avatarUrl || undefined,
@@ -56,6 +59,7 @@ export const userApi = {
       id: res.data.id,
       email: res.data.email,
       displayName: res.data.fullName || "",
+      platformRole: res.data.platformRole,
       active: res.data.active,
       createdAt: res.data.createdAt,
       avatarUrl: res.data.avatarUrl || undefined,
@@ -67,6 +71,7 @@ export const userApi = {
       id: res.data.id,
       email: res.data.email,
       displayName: res.data.fullName || "",
+      platformRole: res.data.platformRole,
       active: res.data.active,
       createdAt: res.data.createdAt,
       avatarUrl: res.data.avatarUrl || undefined,

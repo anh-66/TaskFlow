@@ -33,6 +33,12 @@ npm run dev
 
 Mở địa chỉ Vite hiển thị trong terminal (thường là `http://localhost:5173`).
 
+### Tạo quản trị viên nền tảng đầu tiên
+
+Quản trị viên đầu tiên được tạo tự động khi Auth Service khởi động lần đầu nếu cơ sở dữ liệu chưa có `SYSTEM_ADMIN`. Trước khi khởi động, thay các giá trị giả trong `.env` bằng `ADMIN_EMAIL`, `ADMIN_PASSWORD` mạnh và `ADMIN_DISPLAY_NAME` của bạn. Không dùng tài khoản/mật khẩu mẫu hoặc chia sẻ các giá trị này. Sau khi đăng nhập lần đầu, hãy đổi mật khẩu ngay trong hồ sơ tài khoản.
+
+Nếu email cấu hình đã tồn tại dưới dạng tài khoản thường, hệ thống sẽ không tự nâng quyền; hãy dùng một email chưa đăng ký. Chi tiết về bootstrap và vận hành xem [hướng dẫn quản trị](docs/architecture/admin.md).
+
 ### Dừng dự án
 
 - Dừng frontend bằng `Ctrl+C` trong terminal đang chạy `npm run dev`.
@@ -340,6 +346,8 @@ TaskFlow là nền tảng quản lý dự án giúp các tổ chức quản lý 
 
 #### 8.2 Quản lý tổ chức
 - **Trang danh sách tổ chức** – xem các tổ chức đã tham gia, tạo tổ chức mới
+- **Trang chi tiết tổ chức** – xem thông tin tổ chức và danh sách dự án; xóa tổ chức (chỉ Chủ tổ chức, yêu cầu xác nhận bằng mật khẩu tài khoản)
+  - > **Lưu ý:** Trong trang chi tiết tổ chức, danh sách dự án **chỉ hiển thị đúng các dự án thuộc tổ chức mà người dùng hiện tại tham gia** (không hiển thị toàn bộ dự án của tổ chức). Nhấn vào tên dự án để chuyển thẳng vào dự án đó.
 - **Trang thành viên tổ chức** – quản lý thành viên, vai trò, lời mời
 - **Trang xử lý lời mời** – chấp nhận hoặc từ chối lời mời tham gia tổ chức
 
@@ -359,6 +367,13 @@ TaskFlow là nền tảng quản lý dự án giúp các tổ chức quản lý 
 #### 8.5 Tin nhắn trực tiếp
 - Mở cửa sổ chat trực tiếp với thành viên khác trong cùng tổ chức
 - Gửi và nhận tin nhắn thời gian thực
+
+#### 8.6 Trang chủ và thống kê
+- **Trang chủ** – hiển thị tổng quan các thông số quan trọng khi người dùng đăng nhập vào hệ thống
+- **Thống kê công việc** – tổng số công việc, công việc theo trạng thái (To Do, In Progress, Done…), công việc quá hạn, công việc sắp đến hạn
+- **Thống kê dự án** – tổng số dự án, dự án đang hoạt động, dự án đã lưu trữ, dự án đã hủy
+- **Thống kê thành viên** – số lượng thành viên trong tổ chức/dự án, phân bổ công việc theo người phụ trách
+- **Biểu đồ và danh sách gần đây** – các công việc đã tạo gần đây, hoạt động cộng tác mới nhất
 
 
 ### 9. Tính năng bảo mật và phân quyền

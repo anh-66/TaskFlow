@@ -9,6 +9,7 @@ import { useAuthStore } from "../../store/auth";
 import { useAuth } from "../../hooks/useAuth";
 import { useUserNames } from "../../hooks/useUserNames";
 import { DirectChatDialog } from "../chat/DirectChatDialog";
+import { ReportIssueModal } from "../support/ReportIssueModal";
 
 interface HeaderProps {
   onToggleSidebar: () => void;
@@ -26,6 +27,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [invitationMessage, setInvitationMessage] = useState<string | null>(null);
   const [chatTargetUserId, setChatTargetUserId] = useState<string | null>(null);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const notificationsRef = useRef<HTMLDivElement>(null);
 
@@ -166,6 +168,14 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
       </div>
 
       <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setReportModalOpen(true)}
+          className="inline-flex rounded-lg border border-indigo-200 px-2 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-50 sm:px-3 sm:text-sm"
+        >
+          <span className="sm:hidden">Báo cáo</span>
+          <span className="hidden sm:inline">Báo cáo sự cố</span>
+        </button>
         <button
           type="button"
           onClick={() => {
@@ -559,6 +569,16 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
               Hồ sơ
             </Link>
 
+            {user?.platformRole === "SYSTEM_ADMIN" && (
+              <Link
+                to="/admin"
+                onClick={() => setDropdownOpen(false)}
+                className="block px-4 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50"
+              >
+                Quản trị hệ thống
+              </Link>
+            )}
+
             <button
               type="button"
               onClick={handleLogout}
@@ -577,6 +597,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
         onClose={() => setChatTargetUserId(null)}
       />
       )}
+      <ReportIssueModal isOpen={reportModalOpen} onClose={() => setReportModalOpen(false)} />
     </header>
   );
 };

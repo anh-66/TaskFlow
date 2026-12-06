@@ -2,6 +2,7 @@ package com.taskflow.organization.controller;
 
 import com.taskflow.organization.dto.CreateOrganizationRequest;
 import com.taskflow.organization.dto.CreateOrganizationResponse;
+import com.taskflow.organization.dto.DeleteOrganizationRequest;
 import com.taskflow.organization.dto.OrganizationResponse;
 import com.taskflow.organization.dto.UpdateOrganizationRequest;
 import com.taskflow.organization.dto.MemberPageResponse;
@@ -76,6 +77,16 @@ public class OrganizationController extends BaseController {
             @PathVariable UUID id,
             @Valid @RequestBody UpdateOrganizationRequest request) {
         return organizationService.update(id, request, userIdFrom(jwt));
+    }
+
+    @DeleteMapping("/{id}")
+    @Operation(summary = "Delete an organization", description = "Requires organization owner and account password verification.")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id,
+            @Valid @RequestBody DeleteOrganizationRequest request) {
+        organizationService.deleteOrganization(id, userIdFrom(jwt), jwt.getTokenValue(), request.password());
     }
 
     // ── ORG-09: View Members (any ACTIVE org member) ──

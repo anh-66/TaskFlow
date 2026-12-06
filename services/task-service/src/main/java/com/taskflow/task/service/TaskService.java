@@ -13,6 +13,7 @@ import com.taskflow.task.dto.TaskRequest;
 import com.taskflow.task.dto.TaskResponse;
 import com.taskflow.task.dto.TaskAssignedNotificationRequest;
 import com.taskflow.task.dto.TaskStatusHistoryResponse;
+import com.taskflow.task.dto.TaskUpdateRequest;
 import com.taskflow.task.entity.Task;
 import com.taskflow.task.entity.TaskAssignee;
 import com.taskflow.task.entity.TaskStatus;
@@ -25,6 +26,8 @@ import com.taskflow.task.mapper.TaskMapper;
 import com.taskflow.task.repository.TaskRepository;
 import com.taskflow.task.repository.TaskStatusHistoryRepository;
 import com.taskflow.task.repository.WorkflowColumnRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -46,6 +49,7 @@ import java.util.stream.Collectors;
 @Service
 public class TaskService {
 
+    private static final Logger log = LoggerFactory.getLogger(TaskService.class);
     private static final int MAX_TASKS_PER_COLUMN = 200;
 
     private final TaskRepository taskRepository;
@@ -91,7 +95,15 @@ public class TaskService {
         if (task.getStatus() == TaskStatus.DONE) {
             task.setCompletedAt(Instant.now());
         }
+
+        List<UUID> assigneeIds = request.assigneeIds() != null ? request.assigneeIds() : List.of();
+        validateAndAttachAssignees(task, request.projectId(), assigneeIds);
+
         Task saved = taskRepository.save(task);
+        for (UUID assigneeId : assigneeIds) {
+            publishTaskAssignedEvent(saved, assigneeId, access.organizationId());
+        }
+
         taskStatusHistoryRepository.save(new TaskStatusHistory(
                 UUID.randomUUID().toString(),
                 saved.getProjectId(),
@@ -103,6 +115,58 @@ public class TaskService {
                 Instant.now()
         ));
         return taskMapper.toResponse(saved);
+    }
+
+    @Transactional
+    public TaskResponse updateTask(String taskId, UUID userId, TaskUpdateRequest request) {
+        ProjectAccess access = taskAccessService.requireTaskAccess(taskId, userId);
+        taskAccessService.requireManage(access);
+
+        if ("ARCHIVED".equals(access.projectStatus())) {
+            throw new TaskBusinessException("Project is archived", HttpStatus.UNPROCESSABLE_ENTITY);
+        }
+
+        Task task = taskRepository.findById(taskId)
+                .orElseThrow(() -> new ResourceNotFoundException("Task not found: " + taskId));
+
+        if (!request.version().equals(task.getVersion())) {
+            throw new TaskBusinessException("Version conflict: task has been modified by someone else", HttpStatus.CONFLICT);
+        }
+
+        if (request.title() != null && !request.title().isBlank()) {
+            task.setTitle(request.title().trim());
+        }
+        if (request.description() != null) {
+            task.setDescription(request.description());
+        }
+        if (request.priority() != null) {
+            task.setPriority(request.priority());
+        }
+        task.setStartDate(request.startDate());
+        task.setDueDate(request.dueDate());
+        task.setVersion(task.getVersion() + 1);
+
+        return taskMapper.toResponse(taskRepository.save(task));
+    }
+
+    private void validateAndAttachAssignees(Task task, UUID projectId, List<UUID> assigneeIds) {
+        if (assigneeIds.size() > 1) {
+            throw new TaskBusinessException("Only one assignee allowed in MVP", HttpStatus.UNPROCESSABLE_ENTITY);
+        }
+        for (UUID assigneeId : assigneeIds) {
+            boolean isMember;
+            try {
+                isMember = projectClient.getMember(projectId, assigneeId).isPresent();
+            } catch (feign.RetryableException exception) {
+                throw new ServiceUnavailableException("Project service is unavailable", exception);
+            }
+            if (!isMember) {
+                throw new TaskBusinessException(
+                        "Assignee " + assigneeId + " is not an active member of the project",
+                        HttpStatus.UNPROCESSABLE_ENTITY);
+            }
+            task.addAssignee(new TaskAssignee(UUID.randomUUID().toString(), task, assigneeId.toString()));
+        }
     }
 
     // ─── Task 4.7: Danh sach task theo project ────────────────────────────────
@@ -319,8 +383,9 @@ public class TaskService {
                     task.getTitle(),
                     UUID.fromString(task.getProjectId()),
                     organizationId));
-        } catch (feign.RetryableException exception) {
-            throw new ServiceUnavailableException("Notification service is unavailable", exception);
+        } catch (Exception exception) {
+            log.warn("Failed to send task-assigned notification for task {} to {}: {}",
+                    task.getId(), assigneeId, exception.getMessage());
         }
     }
 

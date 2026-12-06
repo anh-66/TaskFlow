@@ -21,6 +21,7 @@
         <module>services/api-gateway</module>
         <module>services/collaboration-service</module>
         <module>services/notification-service</module>
+        <module>services/support-service</module>
     </modules>
 
     <properties>
