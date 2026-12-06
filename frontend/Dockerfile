@@ -5,7 +5,7 @@ WORKDIR /app
 
 # Install dependencies (including only production dependencies)
 COPY package.json package-lock.json* .
-RUN npm ci --omit=dev && npm cache clean --force
+RUN npm ci && npm cache clean --force
 
 # Copy source files
 COPY . .

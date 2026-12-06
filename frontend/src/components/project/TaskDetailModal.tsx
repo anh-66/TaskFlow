@@ -350,6 +350,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
 
   if (!taskId) return null;
 
+  const taskLoadError = normalizeError(error);
   const isAssignee = Boolean(
     currentUser?.id && task?.assigneeIds?.includes(currentUser.id)
   );
@@ -409,8 +410,10 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
             ) : isError || !task ? (
               <div className="py-8 text-center space-y-3">
                 <p className="text-sm text-red-600">
-                  {normalizeError(error).message ||
-                    "Không thể tải chi tiết công việc."}
+                  {taskLoadError.status === 403
+                    ? "Bạn chỉ có thể xem task được giao cho mình."
+                    : taskLoadError.message ||
+                      "Không thể tải chi tiết công việc."}
                 </p>
                 <button
                   type="button"

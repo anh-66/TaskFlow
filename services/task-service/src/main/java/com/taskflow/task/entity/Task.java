@@ -36,6 +36,9 @@ public class Task {
     @Column(name = "project_id", length = 36, nullable = false, columnDefinition = "CHAR(36)")
     private String projectId;
 
+    @Column(name = "organization_id", length = 36, columnDefinition = "CHAR(36)")
+    private String organizationId;
+
     @Column(name = "title", length = 255, nullable = false)
     private String title;
 
@@ -58,6 +61,9 @@ public class Task {
 
     @Column(name = "due_notified_date")
     private LocalDate dueNotifiedDate;
+
+    @Column(name = "completed_at")
+    private Instant completedAt;
 
     @Column(name = "position", nullable = false)
     private Double position;
@@ -135,6 +141,14 @@ public class Task {
         this.projectId = projectId;
     }
 
+    public String getOrganizationId() {
+        return organizationId;
+    }
+
+    public void setOrganizationId(String organizationId) {
+        this.organizationId = organizationId;
+    }
+
     public String getTitle() {
         return title;
     }
@@ -189,6 +203,14 @@ public class Task {
 
     public void setDueNotifiedDate(LocalDate dueNotifiedDate) {
         this.dueNotifiedDate = dueNotifiedDate;
+    }
+
+    public Instant getCompletedAt() {
+        return completedAt;
+    }
+
+    public void setCompletedAt(Instant completedAt) {
+        this.completedAt = completedAt;
     }
 
     public Double getPosition() {

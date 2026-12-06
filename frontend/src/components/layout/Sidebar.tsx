@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { organizationApi } from "../../api/organization";
 import { projectApi } from "../../api/project";
 import type { Organization } from "../../types";
+import { useAuthStore } from "../../store/auth";
 
 const SELECTED_ORG_KEY = "taskflow_selected_org_id";
 
@@ -20,6 +21,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const location = useLocation();
   const navigate = useNavigate();
+  const currentUser = useAuthStore((state) => state.user);
   const params = useParams<{ orgId?: string }>();
 
   // Lấy danh sách tổ chức của người dùng (tất cả các trang đầu)
@@ -307,6 +309,32 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </svg>
                 Hồ sơ cá nhân
               </Link>
+
+              <Link
+                to="/reports"
+                onClick={onClose}
+                className={`flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition ${
+                  location.pathname.startsWith("/reports")
+                    ? "bg-blue-700 text-white"
+                    : "text-gray-400 hover:bg-gray-900 hover:text-white"
+                }`}
+              >
+                Báo cáo của tôi
+              </Link>
+
+              {currentUser?.platformRole === "SYSTEM_ADMIN" && (
+                <Link
+                  to="/admin"
+                  onClick={onClose}
+                  className={`flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-semibold transition ${
+                    location.pathname.startsWith("/admin")
+                      ? "bg-indigo-600 text-white"
+                      : "text-indigo-300 hover:bg-gray-900 hover:text-indigo-200"
+                  }`}
+                >
+                  Quản trị hệ thống
+                </Link>
+              )}
             </nav>
           </div>
 

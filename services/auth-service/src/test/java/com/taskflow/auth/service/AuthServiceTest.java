@@ -3,8 +3,10 @@ package com.taskflow.auth.service;
 import com.taskflow.auth.dto.ChangePasswordRequest;
 import com.taskflow.auth.dto.LoginRequest;
 import com.taskflow.auth.dto.RegisterRequest;
+import com.taskflow.auth.service.JwtTokenService.IssuedAccessToken;
 import com.taskflow.auth.entity.User;
 import com.taskflow.auth.exception.AuthenticationException;
+import com.taskflow.auth.exception.AccessDeniedException;
 import com.taskflow.auth.exception.ResourceConflictException;
 import com.taskflow.auth.repository.RefreshTokenRepository;
 import com.taskflow.auth.repository.UserRepository;
@@ -71,6 +73,40 @@ class AuthServiceTest {
                 () -> authService.login(new LoginRequest("member@example.com", "wrong-password")));
 
         assertEquals("Email or password is incorrect", exception.getMessage());
+        verify(jwtTokenService, never()).issue(any(User.class));
+        verify(refreshTokenRepository, never()).save(any());
+    }
+
+    @Test
+    void successfulLoginRecordsLastLoginTime() {
+        User user = new User();
+        user.setId(UUID.randomUUID());
+        user.setEmail("member@example.com");
+        user.setPasswordHash("bcrypt-hash");
+        user.setActive(true);
+        when(userRepository.findByEmailIgnoreCase("member@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("correct-password", "bcrypt-hash")).thenReturn(true);
+        when(jwtTokenService.issue(user)).thenReturn(new IssuedAccessToken("access-token", 900));
+
+        authService.login(new LoginRequest("member@example.com", "correct-password"));
+
+        assertEquals(java.time.LocalDateTime.of(2026, 1, 1, 0, 0), user.getLastLoginAt());
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    void lockedUserCannotLogIn() {
+        User user = new User();
+        user.setId(UUID.randomUUID());
+        user.setEmail("member@example.com");
+        user.setPasswordHash("bcrypt-hash");
+        user.setStatus(com.taskflow.auth.entity.UserStatus.LOCKED);
+        user.setActive(false);
+        when(userRepository.findByEmailIgnoreCase("member@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("correct-password", "bcrypt-hash")).thenReturn(true);
+
+        assertThrows(AccessDeniedException.class,
+                () -> authService.login(new LoginRequest("member@example.com", "correct-password")));
         verify(jwtTokenService, never()).issue(any(User.class));
         verify(refreshTokenRepository, never()).save(any());
     }

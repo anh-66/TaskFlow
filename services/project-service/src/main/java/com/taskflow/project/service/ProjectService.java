@@ -111,6 +111,29 @@ public class ProjectService {
         );
     }
 
+    @Transactional(readOnly = true)
+    public ProjectResponse getInternalProject(UUID projectId) {
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new ResourceNotFoundException("Project not found: " + projectId));
+        return ProjectResponse.from(project);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProjectResponse> getInternalProjectsByOrganization(UUID organizationId) {
+        return projectRepository.findAllByOrganizationIdOrderByNameAsc(organizationId).stream()
+                .map(ProjectResponse::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<com.taskflow.project.dto.InternalProjectMemberResponse> getInternalProjectMembers(UUID projectId) {
+        return projectMemberRepository.findByProjectIdAndStatus(
+                        projectId, ProjectMember.ProjectMemberStatus.ACTIVE).stream()
+                .map(member -> new com.taskflow.project.dto.InternalProjectMemberResponse(
+                        member.getUserId(), member.getRole().name()))
+                .toList();
+    }
+
     /**
      * Cập nhật một phần project (PATCH).
      * <p>Quyền: PROJECT_MANAGER của project hoặc Owner của organization.

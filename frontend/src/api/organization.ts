@@ -43,6 +43,11 @@ export const organizationApi = {
     const res = await apiClient.post<Organization>("/organizations", dto);
     return res.data;
   },
+  delete: async (id: string, password: string): Promise<void> => {
+    await apiClient.delete(`/organizations/${id}`, {
+      data: { password },
+    });
+  },
   listMembers: async (
     id: string,
     page = 0,

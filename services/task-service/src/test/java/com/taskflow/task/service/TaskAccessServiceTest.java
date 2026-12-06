@@ -3,6 +3,7 @@ package com.taskflow.task.service;
 import com.taskflow.task.dto.ProjectAccess;
 import com.taskflow.task.dto.ProjectAccessResponse;
 import com.taskflow.task.entity.Task;
+import com.taskflow.task.entity.TaskAssignee;
 import com.taskflow.task.entity.TaskPriority;
 import com.taskflow.task.entity.TaskStatus;
 import com.taskflow.task.client.ProjectClient;
@@ -180,6 +181,47 @@ class TaskAccessServiceTest {
         when(taskRepository.findById("task-1")).thenReturn(Optional.empty());
         assertThatThrownBy(() -> taskAccessService.requireTaskAccess("task-1", USER_ID))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("requireTaskAccess MEMBER duoc xem task duoc giao cho minh")
+    void requireTaskAccess_memberAssignedTask_returnsAccess() {
+        Task task = new Task(
+                "task-1", PROJECT_ID, "Assigned Task", null,
+                TaskStatus.TODO, TaskPriority.MEDIUM, null, null, 1.0, "user-1"
+        );
+        task.addAssignee(new TaskAssignee("assignment-1", task, USER_ID.toString()));
+        ProjectAccessResponse response = new ProjectAccessResponse(
+                UUID.fromString(PROJECT_ID), ORG_ID, "ACTIVE", "MEMBER", "MEMBER"
+        );
+        when(taskRepository.findById("task-1")).thenReturn(Optional.of(task));
+        when(projectClient.getAccess(UUID.fromString(PROJECT_ID), USER_ID))
+                .thenReturn(Optional.of(response));
+
+        ProjectAccess access = taskAccessService.requireTaskAccess("task-1", USER_ID);
+
+        assertThat(access.projectRole()).isEqualTo("MEMBER");
+    }
+
+    @Test
+    @DisplayName("requireTaskAccess MEMBER khong duoc xem task giao cho thanh vien khac")
+    void requireTaskAccess_memberOtherTask_throws403() {
+        Task task = new Task(
+                "task-1", PROJECT_ID, "Other Member Task", null,
+                TaskStatus.TODO, TaskPriority.MEDIUM, null, null, 1.0, "user-1"
+        );
+        task.addAssignee(new TaskAssignee(
+                "assignment-1", task, "44444444-4444-4444-4444-444444444444"
+        ));
+        ProjectAccessResponse response = new ProjectAccessResponse(
+                UUID.fromString(PROJECT_ID), ORG_ID, "ACTIVE", "MEMBER", "MEMBER"
+        );
+        when(taskRepository.findById("task-1")).thenReturn(Optional.of(task));
+        when(projectClient.getAccess(UUID.fromString(PROJECT_ID), USER_ID))
+                .thenReturn(Optional.of(response));
+
+        assertThatThrownBy(() -> taskAccessService.requireTaskAccess("task-1", USER_ID))
+                .isInstanceOf(AccessDeniedException.class);
     }
 
     @Test

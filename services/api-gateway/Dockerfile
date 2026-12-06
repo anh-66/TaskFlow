@@ -18,6 +18,7 @@ COPY services/task-service/pom.xml ./services/task-service/pom.xml
 COPY services/api-gateway/pom.xml ./services/api-gateway/pom.xml
 COPY services/collaboration-service/pom.xml ./services/collaboration-service/pom.xml
 COPY services/notification-service/pom.xml ./services/notification-service/pom.xml
+COPY services/support-service/pom.xml ./services/support-service/pom.xml
 
 # --- Copy source code chỉ của api-gateway (không có taskflow-common)
 COPY services/api-gateway/src ./services/api-gateway/src

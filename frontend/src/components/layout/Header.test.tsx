@@ -255,7 +255,7 @@ describe("Header", () => {
       .toBeInTheDocument();
     expect(screen.getByText("sender-1")).toBeInTheDocument();
     await waitFor(() => {
-      expect(notificationApi.markAsRead.mock.calls[0]?.[0]).toBe(
+      expect(vi.mocked(notificationApi.markAsRead).mock.calls[0]?.[0]).toBe(
         "message-notification-1"
       );
     });
@@ -283,7 +283,7 @@ describe("Header", () => {
       "/projects/project-1?taskId=task-1"
     );
     await waitFor(() => {
-      expect(notificationApi.markAsRead.mock.calls[0]?.[0]).toBe(
+      expect(vi.mocked(notificationApi.markAsRead).mock.calls[0]?.[0]).toBe(
         "task-notification-1"
       );
     });

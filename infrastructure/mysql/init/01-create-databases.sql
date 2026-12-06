@@ -9,6 +9,7 @@ CREATE DATABASE IF NOT EXISTS project_db CHARACTER SET utf8mb4 COLLATE utf8mb4_u
 CREATE DATABASE IF NOT EXISTS task_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE DATABASE IF NOT EXISTS collaboration_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE DATABASE IF NOT EXISTS notification_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE IF NOT EXISTS support_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- 2. Create dedicated MySQL user for each service
 -- Auth Service -> auth_db
@@ -34,6 +35,10 @@ GRANT ALL PRIVILEGES ON collaboration_db.* TO 'collab_user'@'%';
 -- Notification Service -> notification_db
 CREATE USER IF NOT EXISTS 'notif_user'@'%' IDENTIFIED BY 'notif_pass_2026';
 GRANT ALL PRIVILEGES ON notification_db.* TO 'notif_user'@'%';
+
+-- Support Service -> support_db
+CREATE USER IF NOT EXISTS 'support_user'@'%' IDENTIFIED BY 'support_pass_2026';
+GRANT ALL PRIVILEGES ON support_db.* TO 'support_user'@'%';
 
 -- 3. Apply privileges
 FLUSH PRIVILEGES;

@@ -4,6 +4,8 @@ import com.taskflow.task.dto.TaskAssigneeRequest;
 import com.taskflow.task.dto.TaskMoveRequest;
 import com.taskflow.task.dto.TaskRequest;
 import com.taskflow.task.dto.TaskResponse;
+import com.taskflow.task.dto.TaskStatusRequest;
+import com.taskflow.task.dto.TaskUpdateRequest;
 import com.taskflow.task.service.TaskService;
 import com.taskflow.common.security.CurrentUser;
 import io.swagger.v3.oas.annotations.Operation;
@@ -37,26 +39,6 @@ public class TaskController {
         return "pong";
     }
 
-    @GetMapping("/api/v1/projects/{projectId}/tasks")
-    @Operation(summary = "List tasks of a project with pagination and filters")
-    @ApiResponse(responseCode = "200", description = "Tasks list")
-    @ApiResponse(responseCode = "401", description = "Missing or invalid token")
-    @ApiResponse(responseCode = "403", description = "Access denied")
-    @ApiResponse(responseCode = "404", description = "Project not found")
-    @ApiResponse(responseCode = "503", description = "Project Service unavailable")
-    public org.springframework.data.domain.Page<com.taskflow.task.dto.TaskResponse> getTasksInProject(
-            @AuthenticationPrincipal Jwt jwt,
-            @PathVariable String projectId,
-            @RequestParam(required = false) com.taskflow.task.entity.TaskStatus status,
-            @RequestParam(required = false, name = "assigneeId") java.util.UUID assigneeId,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        UUID userId = CurrentUser.userId(jwt);
-        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(page, size,
-                org.springframework.data.domain.Sort.by("position").ascending().and(org.springframework.data.domain.Sort.by("createdAt").ascending()));
-        return taskService.getTasksInProject(projectId, userId, status, assigneeId, pageable);
-    }
-
     @GetMapping("/{id}")
     @Operation(summary = "Get a task by id")
     @ApiResponse(responseCode = "200", description = "Task returned")
@@ -86,6 +68,24 @@ public class TaskController {
         UUID userId = CurrentUser.userId(jwt);
         TaskResponse created = taskService.createTask(request, userId);
         return ResponseEntity.status(201).body(created);
+    }
+
+    @PatchMapping("/{id}")
+    @Operation(summary = "Update task details")
+    @ApiResponse(responseCode = "200", description = "Task updated")
+    @ApiResponse(responseCode = "400", description = "Validation failed")
+    @ApiResponse(responseCode = "401", description = "Missing or invalid token")
+    @ApiResponse(responseCode = "403", description = "Access denied")
+    @ApiResponse(responseCode = "404", description = "Task not found")
+    @ApiResponse(responseCode = "409", description = "Version conflict")
+    @ApiResponse(responseCode = "422", description = "Project archived")
+    @ApiResponse(responseCode = "503", description = "Project Service unavailable")
+    public TaskResponse updateTask(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable String id,
+            @Valid @RequestBody TaskUpdateRequest request) {
+        UUID userId = CurrentUser.userId(jwt);
+        return taskService.updateTask(id, userId, request);
     }
 
     @PutMapping("/{id}/assignees")

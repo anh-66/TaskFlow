@@ -2,12 +2,15 @@ package com.taskflow.task.client;
 
 import com.taskflow.task.dto.ProjectAccessResponse;
 import com.taskflow.task.dto.ProjectMemberResponse;
+import com.taskflow.task.dto.ProjectSummaryResponse;
+import com.taskflow.task.dto.InternalProjectMemberResponse;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.Optional;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -40,4 +43,13 @@ public interface ProjectClient {
             @PathVariable UUID projectId,
             @PathVariable UUID userId
     );
+
+    @GetMapping("/internal/projects/{projectId}")
+    ProjectSummaryResponse getProject(@PathVariable UUID projectId);
+
+    @GetMapping("/internal/projects/organizations/{organizationId}/projects")
+    List<ProjectSummaryResponse> getProjectsByOrganization(@PathVariable UUID organizationId);
+
+    @GetMapping("/internal/projects/{projectId}/members")
+    List<InternalProjectMemberResponse> getProjectMembers(@PathVariable UUID projectId);
 }

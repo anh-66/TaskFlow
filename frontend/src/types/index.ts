@@ -2,6 +2,7 @@ export interface User {
   id: string;
   email?: string;
   displayName: string;
+  platformRole?: "USER" | "SYSTEM_ADMIN";
   active?: boolean;
   createdAt?: string;
   avatarUrl?: string;
@@ -229,8 +230,75 @@ export interface TaskResponse {
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+  completedAt?: string | null;
   version: number;
   assigneeIds: string[];
+}
+
+export interface MemberWorkload {
+  userId: string;
+  taskCount: number;
+  activeTaskCount: number;
+}
+
+export interface ProjectDashboard {
+  projectId: string;
+  projectName: string;
+  organizationId: string;
+  projectStatus: string;
+  startDate?: string | null;
+  endDate?: string | null;
+  totalTasks: number;
+  completedTasks: number;
+  completionPercent: number;
+  overdueTasks: number;
+  dueSoonTasks: number;
+  unassignedTasks: number;
+  tasksByStatus: Record<TaskStatus, number>;
+  tasksByPriority: Record<TaskPriority, number>;
+  memberWorkloads: MemberWorkload[];
+  plannedCompletionPercent: number;
+  scheduleStatus: "COMPLETED" | "ON_TRACK" | "BEHIND" | "LATE" | "NO_SCHEDULE" | string;
+  burndown: { date: string; remainingTasks: number }[];
+  throughput: { weekStart: string; completedTasks: number }[];
+  averageCycleTimeDays: number;
+  cycleTimeSampleCount: number;
+}
+
+export interface PersonalDashboard {
+  userId: string;
+  tasksByStatus: Record<TaskStatus, TaskResponse[]>;
+  overdueTasks: TaskResponse[];
+  dueSoonTasks: TaskResponse[];
+  completedThisWeek: number;
+  completedThisMonth: number;
+}
+
+export interface OrganizationProjectProgress {
+  projectId: string;
+  projectName: string;
+  status: string;
+  startDate?: string | null;
+  endDate?: string | null;
+  totalTasks: number;
+  completedTasks: number;
+  completionPercent: number;
+  overdueTasks: number;
+  dueSoonTasks: number;
+  plannedCompletionPercent: number;
+  scheduleStatus: string;
+}
+
+export interface OrganizationDashboard {
+  organizationId: string;
+  totalProjects: number;
+  activeProjects: number;
+  archivedProjects: number;
+  cancelledProjects: number;
+  memberCount: number;
+  projects: OrganizationProjectProgress[];
+  memberWorkloads: MemberWorkload[];
+  mostOverdueProjects: OrganizationProjectProgress[];
 }
 
 export interface CreateTaskDto {

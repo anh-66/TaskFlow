@@ -33,6 +33,12 @@ npm run dev
 
 Mở địa chỉ Vite hiển thị trong terminal (thường là `http://localhost:5173`).
 
+### Tạo quản trị viên nền tảng đầu tiên
+
+Quản trị viên đầu tiên được tạo tự động khi Auth Service khởi động lần đầu nếu cơ sở dữ liệu chưa có `SYSTEM_ADMIN`. Trước khi khởi động, thay các giá trị giả trong `.env` bằng `ADMIN_EMAIL`, `ADMIN_PASSWORD` mạnh và `ADMIN_DISPLAY_NAME` của bạn. Không dùng tài khoản/mật khẩu mẫu hoặc chia sẻ các giá trị này. Sau khi đăng nhập lần đầu, hãy đổi mật khẩu ngay trong hồ sơ tài khoản.
+
+Nếu email cấu hình đã tồn tại dưới dạng tài khoản thường, hệ thống sẽ không tự nâng quyền; hãy dùng một email chưa đăng ký. Chi tiết về bootstrap và vận hành xem [hướng dẫn quản trị](docs/architecture/admin.md).
+
 ### Dừng dự án
 
 - Dừng frontend bằng `Ctrl+C` trong terminal đang chạy `npm run dev`.
@@ -179,3 +185,227 @@ taskflow/
 - **docker-compose.yml:** File orchestration chính để chạy toàn bộ hệ thống với Docker.
 - **.env.example:** Mẫu file biến môi trường để cấu hình hệ thống.
 - **README.md:** Tài liệu hướng dẫn sử dụng và giới thiệu dự án (file này).
+
+## Các chức năng
+
+### 1. Tổng quan hệ thống
+
+TaskFlow là nền tảng quản lý dự án giúp các tổ chức quản lý dự án, công việc (task), thành viên, bình luận, hoạt động cộng tác và thông báo trên một nền tảng dùng chung. Hệ thống đảm bảo phân tách dữ liệu nghiêm ngặt giữa các tổ chức.
+
+#### Kiến trúc
+- **Backend:** Microservices với Java 25 (LTS), Spring Boot 3.5, Spring Cloud Gateway, Spring Security, JWT
+- **Frontend:** React, TypeScript, Tailwind CSS
+- **Cơ sở dữ liệu:** MySQL (Database per Service)
+- **Message broker:** RabbitMQ
+- **Cache:** Redis
+- **Containerization:** Docker, Docker Compose
+
+#### Các dịch vụ vi mô
+| Dịch vụ | Mô tả |
+|---------|-------|
+| API Gateway | Điểm vào duy nhất, định tuyến yêu cầu đến các dịch vụ backend |
+| Auth Service | Xác thực, đăng nhập, đăng ký, JWT, quản lý tài khoản |
+| Organization Service | Quản lý tổ chức và thành viên tổ chức |
+| Project Service | Quản lý dự án (CRUD, thành viên dự án) |
+| Task Service | Quản lý công việc, trạng thái, phân công, Kanban |
+| Collaboration Service | Bình luận, tệp đính kèm, tin nhắn trực tiếp, hoạt động |
+| Notification Service | Thông báo trong ứng dụng, đánh dấu đã đọc |
+
+#### Vai trò người dùng (RBAC)
+| Vai trò | Phạm vi |
+|---------|---------|
+| SYSTEM_ADMIN | Quản trị toàn hệ thống |
+| ORGANIZATION_OWNER | Quản trị tổ chức |
+| PROJECT_MANAGER | Quản lý dự án |
+| MEMBER | Tham gia dự án, thực hiện công việc được phân công |
+| VIEWER | Xem dự án (chỉ đọc) |
+
+
+### 2. Xác thực và quản lý tài khoản (Auth Service)
+
+#### 2.1 Đăng ký và đăng nhập
+- **Đăng ký tài khoản mới** (`POST /api/v1/auth/register`)
+- **Đăng nhập** (`POST /api/v1/auth/login`) – nhận access token và refresh token
+- **Làm mới access token** (`POST /api/v1/auth/refresh`)
+- **Đăng xuất** (`POST /api/v1/auth/logout`)
+
+#### 2.2 Hồ sơ người dùng
+- **Xem hồ sơ cá nhân** (`GET /api/v1/users/me`)
+- **Cập nhật tên hiển thị** (`PUT /api/v1/users/me`)
+- **Đổi mật khẩu** (`PUT /api/v1/users/me/password`)
+- **Tải lên ảnh đại diện** (`POST /api/v1/users/me/avatar`, multipart)
+- **Xóa ảnh đại diện** (`DELETE /api/v1/users/me/avatar`)
+- **Tra cứu thông tin người dùng theo ID** (`POST /api/v1/users/lookup`) – chỉ trả về id và displayName
+
+
+### 3. Quản lý tổ chức (Organization Service)
+
+#### 3.1 Tổ chức
+- **Tạo tổ chức mới** – người tạo tự động trở thành chủ sở hữu (OWNER) (`POST /api/v1/organizations`)
+- **Xem danh sách tổ chức** của người dùng hiện tại (`GET /api/v1/organizations`)
+- **Xem chi tiết tổ chức** (`GET /api/v1/organizations/{id}`)
+- **Cập nhật thông tin tổ chức** – yêu cầu vai trò OWNER (`PATCH /api/v1/organizations/{id}`)
+
+#### 3.2 Thành viên tổ chức
+- **Xem danh sách thành viên** tổ chức (`GET /api/v1/organizations/{id}/members`)
+- **Thay đổi vai trò thành viên** – yêu cầu OWNER, không thể giảm cấp OWNER cuối cùng (`PATCH /api/v1/organizations/{id}/members/{userId}`)
+- **Loại thành viên khỏi tổ chức** (xóa mềm) – yêu cầu OWNER (`DELETE /api/v1/organizations/{id}/members/{userId}`)
+
+#### 3.3 Lời mời tham gia tổ chức
+- **Gửi lời mời** thành viên mới – chỉ OWNER có thể gửi (`POST /api/v1/organizations/{id}/invitations`)
+- **Chấp nhận lời mời** (`POST /api/v1/invitations/{token}/accept`)
+- **Từ chối lời mời** (`POST /api/v1/invitations/{token}/reject`)
+- **Xem danh sách lời mời** – chỉ OWNER (`GET /api/v1/organizations/{id}/invitations`)
+- **Thu hồi lời mời** – chỉ OWNER, chỉ thu hồi lời mời đang chờ (`DELETE /api/v1/organizations/{id}/invitations/{invitationId}`)
+
+
+### 4. Quản lý dự án (Project Service)
+
+#### 4.1 Dự án
+- **Tạo dự án mới** trong tổ chức – yêu cầu OWNER của tổ chức (`POST /api/v1/organizations/{orgId}/projects`)
+- **Xem danh sách dự án** của tổ chức với phân trang và lọc trạng thái (`GET /api/v1/organizations/{orgId}/projects`)
+- **Xem chi tiết dự án** kèm vai trò của người dùng hiện tại (`GET /api/v1/projects/{id}`)
+- **Cập nhật thông tin dự án** – yêu cầu PROJECT_MANAGER hoặc OWNER tổ chức (`PATCH /api/v1/projects/{id}`)
+- **Lưu trữ dự án** (archive) – idempotent (`POST /api/v1/projects/{id}/archive`)
+- **Xóa vĩnh viễn dự án** – chỉ OWNER tổ chức (`DELETE /api/v1/projects/{id}`)
+
+#### 4.2 Thành viên dự án
+- **Xem danh sách thành viên** dự án (`GET /api/v1/projects/{id}/members`)
+- **Thêm thành viên** vào dự án – yêu cầu PROJECT_MANAGER hoặc OWNER (`POST /api/v1/projects/{id}/members`)
+- **Thay đổi vai trò** thành viên dự án (`PATCH /api/v1/projects/{id}/members/{userId}`)
+- **Loại thành viên** khỏi dự án (xóa mềm) (`DELETE /api/v1/projects/{id}/members/{userId}`)
+
+#### 4.3 Thuộc tính dự án
+- Tên dự án, mô tả, độ ưu nhập (Thấp, Trung bình, Cao, Khẩn cấp)
+- Trạng thái (Đang hoạt động, Lưu trữ, Đã hủy)
+- Ngày bắt đầu, ngày kết thúc
+- Vai trò của người dùng trong dự án
+
+
+### 5. Quản lý công việc (Task Service)
+
+#### 5.1 Công việc (Task)
+- **Tạo công việc mới** trong dự án (`POST /api/v1/tasks`)
+- **Xem danh sách công việc** của dự án với phân trang, lọc theo trạng thái và người phụ trách (`GET /api/v1/projects/{projectId}/tasks`)
+- **Xem chi tiết công việc** (`GET /api/v1/tasks/{id}`)
+- **Cập nhật trạng thái công việc** (ví dụ: To Do → In Progress → Done) (`PATCH /api/v1/tasks/{id}/status`)
+- **Di chuyển công việc** (Kanban drag and drop) (`PATCH /api/v1/tasks/{id}/move`)
+- **Thay thế người phụ trách** công việc (MVP: tối đa 1 người) (`PUT /api/v1/tasks/{id}/assignees`)
+- **Xóa công việc** (`DELETE /api/v1/tasks/{id}`)
+
+#### 5.2 Kanban Board
+- **Xem bảng Kanban** của dự án (`GET /api/v1/projects/{projectId}/board`)
+- Hiển thị công việc theo cột trạng thái
+- Hỗ trợ kéo thả công việc giữa các cột
+
+#### 5.3 Lịch sử thay đổi trạng thái
+- **Xem lịch sử thay đổi trạng thái** của công việc trong dự án (`GET /api/v1/projects/{projectId}/history`)
+
+
+### 6. Cộng tác và tương tác (Collaboration Service)
+
+#### 6.1 Bình luận công việc
+- **Xem danh sách bình luận** của công việc (`GET /api/v1/tasks/{taskId}/comments`)
+- **Tạo bình luận** mới (`POST /api/v1/tasks/{taskId}/comments`)
+- **Cập nhật bình luận** (`PUT /api/v1/comments/{commentId}`)
+- **Xóa bình luận** (`DELETE /api/v1/comments/{commentId}`)
+
+#### 6.2 Tệp đính kèm
+- **Xem danh sách tệp đính kèm** của công việc (`GET /api/v1/tasks/{taskId}/attachments`)
+- **Tải lên tệp đính kèm** (multipart/form-data) (`POST /api/v1/tasks/{taskId}/attachments`)
+- **Tải xuống tệp đính kèm** (`GET /api/v1/attachments/{attachmentId}/download`)
+- **Xóa tệp đính kèm** (`DELETE /api/v1/attachments/{attachmentId}`)
+
+#### 6.3 Hoạt động (Activity)
+- **Xem lịch sử hoạt động** của công việc (`GET /api/v1/tasks/{taskId}/activities`)
+
+#### 6.4 Tin nhắn trực tiếp (Direct Message)
+- **Tạo hoặc lấy cuộc trò chuyện trực tiếp** với người dùng khác (`POST /api/v1/conversations/direct/{otherUserId}`)
+- **Xem danh sách tin nhắn** trong cuộc trò chuyện (`GET /api/v1/conversations/{conversationId}/messages`)
+- **Gửi tin nhắn** (`POST /api/v1/conversations/{conversationId}/messages`)
+
+
+### 7. Thông báo (Notification Service)
+
+#### 7.1 Quản lý thông báo
+- **Xem danh sách thông báo** của người dùng (`GET /api/v1/notifications`)
+- **Đánh dấu thông báo là đã đọc** (`PATCH /api/v1/notifications/{id}/read`)
+
+#### 7.2 Loại thông báo
+- Được phân công vào một công việc
+- Trạng thái công việc thay đổi
+- Có bình luận mới trên công việc
+- Được mời tham gia tổ chức
+- Dự án mới được tạo
+
+### 8. Giao diện người dùng (Frontend)
+
+#### 8.1 Trang xác thực
+- **Trang đăng nhập** – nhập email và mật khẩu
+- **Trang đăng ký** – tạo tài khoản mới
+
+#### 8.2 Quản lý tổ chức
+- **Trang danh sách tổ chức** – xem các tổ chức đã tham gia, tạo tổ chức mới
+- **Trang chi tiết tổ chức** – xem thông tin tổ chức và danh sách dự án; xóa tổ chức (chỉ Chủ tổ chức, yêu cầu xác nhận bằng mật khẩu tài khoản)
+  - > **Lưu ý:** Trong trang chi tiết tổ chức, danh sách dự án **chỉ hiển thị đúng các dự án thuộc tổ chức mà người dùng hiện tại tham gia** (không hiển thị toàn bộ dự án của tổ chức). Nhấn vào tên dự án để chuyển thẳng vào dự án đó.
+- **Trang thành viên tổ chức** – quản lý thành viên, vai trò, lời mời
+- **Trang xử lý lời mời** – chấp nhận hoặc từ chối lời mời tham gia tổ chức
+
+#### 8.3 Quản lý dự án
+- **Trang danh sách dự án** – tạo, chỉnh sửa, lưu trữ, xóa dự án; lọc theo trạng thái; phân trang
+- **Trang chi tiết dự án** với các tab:
+  - **Board** – bảng Kanban quản lý công việc
+  - **Thành viên** – quản lý thành viên dự án
+  - **Thông tin** – chi tiết dự án (tên, mô tả, trạng thái, ưu tiên, ngày tháng, người tạo)
+  - **Lịch sử** – lịch sử thay đổi trạng thái công việc
+
+#### 8.4 Hồ sơ cá nhân
+- **Trang hồ sơ** – xem và cập nhật tên hiển thị, email (chỉ đọc)
+- **Quản lý ảnh đại diện** – tải lên, xem trước, xóa ảnh (hỗ trợ JPEG, PNG, GIF, WebP, tối đa 2 MB)
+- **Đặt lại mật khẩu** – nhập mật khẩu hiện tại và mật khẩu mới
+
+#### 8.5 Tin nhắn trực tiếp
+- Mở cửa sổ chat trực tiếp với thành viên khác trong cùng tổ chức
+- Gửi và nhận tin nhắn thời gian thực
+
+#### 8.6 Trang chủ và thống kê
+- **Trang chủ** – hiển thị tổng quan các thông số quan trọng khi người dùng đăng nhập vào hệ thống
+- **Thống kê công việc** – tổng số công việc, công việc theo trạng thái (To Do, In Progress, Done…), công việc quá hạn, công việc sắp đến hạn
+- **Thống kê dự án** – tổng số dự án, dự án đang hoạt động, dự án đã lưu trữ, dự án đã hủy
+- **Thống kê thành viên** – số lượng thành viên trong tổ chức/dự án, phân bổ công việc theo người phụ trách
+- **Biểu đồ và danh sách gần đây** – các công việc đã tạo gần đây, hoạt động cộng tác mới nhất
+
+
+### 9. Tính năng bảo mật và phân quyền
+
+- **Xác thực JWT** – tất cả API yêu cầu Bearer token
+- **Phân quyền theo vai trò (RBAC)** – SYSTEM_ADMIN, ORGANIZATION_OWNER, PROJECT_MANAGER, MEMBER, VIEWER
+- **Kiểm soát truy cập tài nguyên (IDOR protection)** – xác thực quyền truy cập dự án, tổ chức, công việc trước khi thao tác
+- **Phân tách dữ liệu tổ chức** – người dùng không thể truy cập tài nguyên của tổ chức khác nếu không phải thành viên
+- **Mã hóa mật khẩu** – không lưu mật khẩu dạng plain text
+- **Refresh token** – hỗ trợ làm mới phiên đăng nhập và thu hồi token
+
+### 10. Cơ sở hạ tầng và triển khai
+
+- **Docker Compose** – khởi chạy toàn bộ hệ thống (backend, frontend, MySQL, RabbitMQ, Redis)
+- **Flyway** – quản lý phiên bản cơ sở dữ liệu (migration)
+- **OpenAPI/Swagger** – tài liệu API cho từng dịch vụ
+- **API Gateway** – định tuyến `/api/v1/auth/**`, `/api/v1/organizations/**`, `/api/v1/projects/**`, `/api/v1/tasks/**`, `/api/v1/collaboration/**`, `/api/v1/notifications/**`
+
+### 11. Các tính năng có kế hoạch phát triển (triển khai sau)
+
+Theo ARCHITECTURE.md, các tính năng sau chưa được triển khai trong giai đoạn đầu và có thể bổ sung sau:
+- Service Discovery (Eureka/Consul)
+- Quản lý cấu hình tập trung
+- Distributed tracing và centralized logging
+- WebSocket-based real-time notifications
+- Object storage (MinIO) cho tệp đính kèm lớn
+- Saga orchestration cho các workflow phức tạp
+- Triển khai trên Kubernetes
+- CI/CD automation
+
+---
+
+**Tác giả:** TaskFlow Team  
+**Phiên bản:** 1.0  
+**Ngày cập nhật:** 05/12/2026
