@@ -1,5 +1,5 @@
 -- TaskFlow Database Initialization
--- Creates 6 databases and dedicated MySQL users per service (Database per Service principle)
+-- Creates databases and dedicated MySQL users per service (Database per Service principle)
 -- This file is automatically executed by MySQL Docker on first startup.
 
 -- 1. Create databases
@@ -35,10 +35,6 @@ GRANT ALL PRIVILEGES ON collaboration_db.* TO 'collab_user'@'%';
 -- Notification Service -> notification_db
 CREATE USER IF NOT EXISTS 'notif_user'@'%' IDENTIFIED BY 'notif_pass_2026';
 GRANT ALL PRIVILEGES ON notification_db.* TO 'notif_user'@'%';
-
--- Support Service -> support_db
-CREATE USER IF NOT EXISTS 'support_user'@'%' IDENTIFIED BY 'support_pass_2026';
-GRANT ALL PRIVILEGES ON support_db.* TO 'support_user'@'%';
 
 -- 3. Apply privileges
 FLUSH PRIVILEGES;

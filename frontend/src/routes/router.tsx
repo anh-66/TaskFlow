@@ -18,6 +18,7 @@ import ErrorPage403 from "../components/common/ErrorPage403";
 import ErrorPage404 from "../components/common/ErrorPage404";
 import ErrorPage503 from "../components/common/ErrorPage503";
 import AdminRoute from "../components/auth/AdminRoute";
+import UserWorkspaceRoute from "../components/auth/UserWorkspaceRoute";
 
 const AdminLayout = lazy(() => import("../admin/AdminLayout"));
 const AdminOverviewPage = lazy(() => import("../admin/pages/AdminOverviewPage"));
@@ -37,7 +38,9 @@ export const router = createBrowserRouter([
     path: "/",
     element: (
       <ProtectedRoute>
-        <AppLayout />
+        <UserWorkspaceRoute>
+          <AppLayout />
+        </UserWorkspaceRoute>
       </ProtectedRoute>
     ),
     children: [
@@ -136,6 +139,7 @@ export const router = createBrowserRouter([
       { path: "reports", element: <Suspense fallback={<RouteLoading />}><AdminReportsPage /></Suspense> },
       { path: "reports/:reportId", element: <Suspense fallback={<RouteLoading />}><AdminReportDetailPage /></Suspense> },
       { path: "audit-logs", element: <Suspense fallback={<RouteLoading />}><AdminAuditLogsPage /></Suspense> },
+      { path: "profile", Component: ProfilePage },
     ],
   },
   {
@@ -158,7 +162,9 @@ export const router = createBrowserRouter([
     path: "/invitations/:token",
     element: (
       <ProtectedRoute>
-        <InvitationPage />
+        <UserWorkspaceRoute>
+          <InvitationPage />
+        </UserWorkspaceRoute>
       </ProtectedRoute>
     ),
   },

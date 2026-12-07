@@ -30,7 +30,7 @@ export default function AdminReportsPage() {
   return (
     <section className="space-y-6">
       <header>
-        <p className="text-sm font-semibold uppercase tracking-wider text-indigo-700">Admin</p>
+        <p className="text-sm font-semibold uppercase tracking-wider text-blue-700">Admin</p>
         <h1 className="mt-1 text-2xl font-bold text-slate-950">Báo cáo sự cố</h1>
         <p className="mt-1 text-sm text-slate-500">Chỉ xem nội dung người dùng chủ động gửi.</p>
       </header>
@@ -93,7 +93,7 @@ export default function AdminReportsPage() {
                 {reports.data?.content.map((report) => (
                   <tr key={report.id} className="hover:bg-slate-50">
                     <td className="px-4 py-3">
-                      <button type="button" onClick={() => navigate(`/admin/reports/${report.id}`)} className="text-left font-medium text-indigo-700 hover:underline">{report.title}</button>
+                      <button type="button" onClick={() => navigate(`/admin/reports/${report.id}`)} className="text-left font-medium text-blue-700 hover:underline">{report.title}</button>
                       <p className="mt-1 text-xs text-slate-500">Người gửi: {shortId(report.reporterUserId)}</p>
                     </td>
                     <td className="px-4 py-3 text-slate-600">{report.type}</td>

@@ -34,7 +34,7 @@ export default function AdminAuditLogsPage() {
   return (
     <section className="space-y-6">
       <header>
-        <p className="text-sm font-semibold uppercase tracking-wider text-indigo-700">Admin · chỉ đọc</p>
+        <p className="text-sm font-semibold uppercase tracking-wider text-blue-700">Admin · chỉ đọc</p>
         <h1 className="mt-1 text-2xl font-bold text-slate-950">Nhật ký hoạt động</h1>
         <p className="mt-1 text-sm text-slate-500">Các thao tác quản trị được ghi nhận để truy vết.</p>
       </header>
@@ -84,7 +84,7 @@ export default function AdminAuditLogsPage() {
                   <tr key={log.id} className="align-top">
                     <td className="whitespace-nowrap px-4 py-3 text-slate-600">{formatDate(log.createdAt)}</td>
                     <td className="px-4 py-3 font-medium text-slate-800">{getName(log.adminUserId)}</td>
-                    <td className="px-4 py-3"><span className="rounded bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-800">{log.action}</span></td>
+                    <td className="px-4 py-3"><span className="rounded bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-800">{log.action}</span></td>
                     <td className="px-4 py-3 text-slate-700">
                       <span className="font-medium">{log.targetType}</span>
                       <span className="block text-xs text-slate-500">{log.targetId ? getName(log.targetId) : "—"}</span>

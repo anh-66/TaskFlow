@@ -15,7 +15,7 @@ describe("AdminLayout", () => {
     });
   });
 
-  it("renders admin navigation, identity, app link and nested content", () => {
+  it("renders grouped admin navigation, identity, logout and nested content", () => {
     render(
       <MemoryRouter initialEntries={["/admin"]}>
         <Routes>
@@ -27,13 +27,17 @@ describe("AdminLayout", () => {
     );
 
     expect(screen.getByText("Khu vực quản trị")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Tổng quan/ })).toHaveAttribute("href", "/admin");
-    expect(screen.getByRole("link", { name: /Người dùng/ })).toHaveAttribute("href", "/admin/users");
-    expect(screen.getByRole("link", { name: /Báo cáo sự cố/ })).toHaveAttribute("href", "/admin/reports");
+    expect(screen.getByRole("heading", { name: "Quản trị hệ thống" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Tổng quan hệ thống/ })).toHaveAttribute("href", "/admin");
+    expect(screen.getByRole("link", { name: /Quản lý người dùng/ })).toHaveAttribute("href", "/admin/users");
+    expect(screen.getByRole("heading", { name: "Tiếp nhận báo cáo" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Báo cáo từ người dùng/ })).toHaveAttribute("href", "/admin/reports");
     expect(screen.getByRole("link", { name: /Nhật ký hoạt động/ })).toHaveAttribute("href", "/admin/audit-logs");
-    expect(screen.getByText("Sắp có").parentElement).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("heading", { name: "Cá nhân" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Hồ sơ cá nhân" })).toHaveAttribute("href", "/admin/profile");
     expect(screen.getAllByText("System Admin")).toHaveLength(2);
-    expect(screen.getByRole("link", { name: /Quay lại ứng dụng/ })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("button", { name: "Đăng xuất" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Quay lại ứng dụng/ })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Tổng quan quản trị" })).toBeInTheDocument();
   });
 });

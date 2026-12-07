@@ -20,7 +20,7 @@ export default function AdminOverviewPage() {
     <section className="space-y-6">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-sm font-semibold uppercase tracking-wider text-indigo-700">Admin</p>
+          <p className="text-sm font-semibold uppercase tracking-wider text-blue-700">Admin</p>
           <h1 className="mt-1 text-2xl font-bold text-slate-950">Tổng quan</h1>
           <p className="mt-1 text-sm text-slate-500">Chỉ số tài khoản và báo cáo do người dùng gửi.</p>
         </div>
@@ -134,8 +134,8 @@ function SignupChart({ points }: { points: Array<{ date: string; count: number }
             </g>
           );
         })}
-        <polyline points={polyline} fill="none" className="stroke-indigo-600" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
-        {coordinates.map((point) => <circle key={point.date} cx={point.x} cy={point.y} r="3" className="fill-indigo-600" />)}
+        <polyline points={polyline} fill="none" className="stroke-blue-600" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+        {coordinates.map((point) => <circle key={point.date} cx={point.x} cy={point.y} r="3" className="fill-blue-600" />)}
         {labels.map((point) => (
           <text key={point.date} x={point.x} y={height - 24} textAnchor="middle" className="fill-slate-500 text-[10px]">
             {formatChartDate(point.date)}

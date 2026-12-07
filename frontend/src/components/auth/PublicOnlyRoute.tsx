@@ -8,7 +8,7 @@ export interface PublicOnlyRouteProps {
 export default function PublicOnlyRoute({
   children,
 }: PublicOnlyRouteProps) {
-  const { accessToken, isLoading } = useAuthStore();
+  const { accessToken, isLoading, user } = useAuthStore();
   const location = useLocation();
 
   // Đang khôi phục phiên: hiển thị màn hình chờ
@@ -16,11 +16,12 @@ export default function PublicOnlyRoute({
     return null;
   }
 
-  // Đã đăng nhập: chuyển về trang trước đó hoặc trang chủ
+  // Đã đăng nhập: admin vào khu vực quản trị, user về trang trước đó hoặc trang chủ
   if (accessToken) {
+    const defaultPath = user?.platformRole === "SYSTEM_ADMIN" ? "/admin" : "/";
     return (
       <Navigate
-        to={(location.state as { from?: string })?.from ?? "/"}
+        to={(location.state as { from?: string })?.from ?? defaultPath}
         replace
       />
     );

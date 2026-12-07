@@ -77,10 +77,10 @@ export default function AdminReportDetailPage() {
 
   return (
     <section className="mx-auto max-w-5xl space-y-6">
-      <Link to="/admin/reports" className="text-sm font-medium text-indigo-700 hover:underline">← Tất cả báo cáo</Link>
+      <Link to="/admin/reports" className="text-sm font-medium text-blue-700 hover:underline">← Tất cả báo cáo</Link>
       <header className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-start sm:justify-between sm:p-6">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">{report.type} · {shortId(report.id)}</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-blue-700">{report.type} · {shortId(report.id)}</p>
           <h1 className="mt-2 break-words text-2xl font-bold text-slate-950">{report.title}</h1>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-500">
             <ReportStatusBadge status={report.status} />
@@ -92,7 +92,7 @@ export default function AdminReportDetailPage() {
           type="button"
           disabled={!adminId || report.assignedAdminId === adminId || mutation.isPending}
           onClick={() => adminId && mutation.mutate({ assignedAdminId: adminId })}
-          className="shrink-0 rounded-lg border border-indigo-200 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-50"
+          className="shrink-0 rounded-lg border border-blue-200 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {report.assignedAdminId === adminId ? "Đã nhận xử lý" : "Nhận xử lý"}
         </button>
@@ -138,7 +138,7 @@ export default function AdminReportDetailPage() {
             </label>
             <div className="mt-4 flex items-center justify-between">
               <span className="text-xs text-slate-500">{comment.length}/2000</span>
-              <button type="button" disabled={!comment.trim() || comment.length > 2000 || commentMutation.isPending} onClick={() => commentMutation.mutate()} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Gửi phản hồi</button>
+              <button type="button" disabled={!comment.trim() || comment.length > 2000 || commentMutation.isPending} onClick={() => commentMutation.mutate()} className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Gửi phản hồi</button>
             </div>
           </section>
         </article>
