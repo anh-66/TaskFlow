@@ -385,14 +385,43 @@ TaskFlow là nền tảng quản lý dự án giúp các tổ chức quản lý 
 - **Mã hóa mật khẩu** – không lưu mật khẩu dạng plain text
 - **Refresh token** – hỗ trợ làm mới phiên đăng nhập và thu hồi token
 
-### 10. Cơ sở hạ tầng và triển khai
+### 10. Quản trị hệ thống (Admin / SYSTEM_ADMIN)
+
+Vai trò **SYSTEM_ADMIN** có quyền quản trị toàn nền tảng thông qua các API `/api/v1/admin/**`. Chức năng quản trị chỉ xem metadata tài khoản, không đọc nội dung tổ chức, dự án, công việc hoặc bình luận. Chỉ tài khoản SYSTEM_ADMIN có trạng thái `ACTIVE` mới được truy cập các API quản trị.
+
+#### 10.1 Quản lý người dùng
+- **Xem danh sách người dùng** với lọc và phân trang (`GET /api/v1/admin/users`) – lọc theo từ khóa, trạng thái, vai trò, khoảng thời gian tạo, sắp xếp
+- **Xem chi tiết người dùng** (`GET /api/v1/admin/users/{id}`) – trạng thái, ngày khóa, lý do khóa, số lượng refresh token đang hiệu lực
+- **Khóa tài khoản** (`POST /api/v1/admin/users/{id}/lock`) – chặn đăng nhập, thu hồi tất cả refresh token, cần lý do khóa
+- **Mở khóa tài khoản** (`POST /api/v1/admin/users/{id}/unlock`)
+- **Thống kê người dùng** (`GET /api/v1/admin/stats/users`) – tổng số, hoạt động, bị khóa, admin, người mới theo ngày/tuần/tháng
+
+#### 10.2 Nhật ký hoạt động quản trị
+- **Xem nhật ký hành động admin** (`GET /api/v1/admin/audit-logs`) – lọc theo admin thực hiện, hành động, loại đối tượng, khoảng thời gian, phân trang
+
+#### 10.3 Quản lý báo cáo sự cố / phản hồi
+- **Xem thống kê báo cáo** (`GET /api/v1/admin/stats/reports`) – tổng số, theo trạng thái, theo loại, thời gian giải quyết trung bình
+- **Xem danh sách báo cáo** (`GET /api/v1/admin/reports`) – lọc theo trạng thái, loại, từ khóa, admin phụ trách, phân trang
+- **Xem chi tiết báo cáo** (`GET /api/v1/admin/reports/{id}`) – mô tả, URL trang, tổ chức, dự án, ghi chú giải quyết, bình luận, sự kiện
+- **Cập nhật báo cáo** (`PATCH /api/v1/admin/reports/{id}`) – thay đổi trạng thái, gán admin xử lý, ghi chú giải quyết
+- **Thêm bình luận vào báo cáo** (`POST /api/v1/admin/reports/{id}/comments`) – bình luận nội bộ (chỉ admin thấy) hoặc công khai
+
+#### 10.4 Giao diện quản trị (Frontend)
+- **Trang tổng quan** (`/admin`) – thống kê người dùng và báo cáo
+- **Trang quản lý người dùng** (`/admin/users`) – danh sách, khóa/mở khóa, xem chi tiết
+- **Trang báo cáo sự cố** (`/admin/reports`) – danh sách, chi tiết, cập nhật trạng thái, thêm bình luận
+- **Trang nhật ký hoạt động** (`/admin/audit-logs`) – xem lịch sử các hành động quản trị
+
+Khởi tạo admin đầu tiên: xem mục **Tạo quản trị viên nền tảng đầu tiên** ở trên.
+
+### 11. Cơ sở hạ tầng và triển khai
 
 - **Docker Compose** – khởi chạy toàn bộ hệ thống (backend, frontend, MySQL, RabbitMQ, Redis)
 - **Flyway** – quản lý phiên bản cơ sở dữ liệu (migration)
 - **OpenAPI/Swagger** – tài liệu API cho từng dịch vụ
 - **API Gateway** – định tuyến `/api/v1/auth/**`, `/api/v1/organizations/**`, `/api/v1/projects/**`, `/api/v1/tasks/**`, `/api/v1/collaboration/**`, `/api/v1/notifications/**`
 
-### 11. Các tính năng có kế hoạch phát triển (triển khai sau)
+### 12. Các tính năng có kế hoạch phát triển (triển khai sau)
 
 Theo ARCHITECTURE.md, các tính năng sau chưa được triển khai trong giai đoạn đầu và có thể bổ sung sau:
 - Service Discovery (Eureka/Consul)

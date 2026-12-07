@@ -84,7 +84,7 @@ export default function AdminUsersPage() {
     <section className="space-y-6">
       <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-sm font-semibold uppercase tracking-wider text-indigo-700">Quản trị</p>
+          <p className="text-sm font-semibold uppercase tracking-wider text-blue-700">Quản trị</p>
           <h1 className="mt-1 text-2xl font-bold text-slate-950">Người dùng</h1>
           <p className="mt-1 text-sm text-slate-500">Chỉ quản lý thông tin tài khoản nền tảng.</p>
         </div>
@@ -101,7 +101,7 @@ export default function AdminUsersPage() {
             value={searchText}
             onChange={(event) => setSearchText(event.target.value)}
             placeholder="Email hoặc tên hiển thị"
-            className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+            className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
           />
         </label>
         <label className="text-sm font-medium text-slate-700">
@@ -172,7 +172,7 @@ export default function AdminUsersPage() {
                   <tr key={user.id} className="hover:bg-slate-50">
                     <td className="px-4 py-3">
                       <button type="button" onClick={() => { setSelectedId(user.id); setActionError(""); }} className="text-left">
-                        <span className="block font-medium text-indigo-700 hover:underline">{user.email}</span>
+                        <span className="block font-medium text-blue-700 hover:underline">{user.email}</span>
                         <span className="mt-0.5 block text-xs text-slate-500">{user.displayName}</span>
                       </button>
                     </td>
@@ -202,7 +202,7 @@ export default function AdminUsersPage() {
           <aside role="dialog" aria-modal="true" aria-labelledby="user-drawer-title" className="h-full w-full max-w-xl overflow-y-auto bg-white p-5 shadow-2xl sm:p-7">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">Tài khoản nền tảng</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-blue-700">Tài khoản nền tảng</p>
                 <h2 id="user-drawer-title" className="mt-1 text-xl font-bold text-slate-950">Chi tiết người dùng</h2>
               </div>
               <button type="button" onClick={() => setSelectedId(null)} aria-label="Đóng chi tiết" className="rounded-lg border px-3 py-1.5 text-sm">Đóng</button>
@@ -341,7 +341,7 @@ function StatusBadge({ status }: { status: AdminUser["status"] }) {
 }
 
 function RoleBadge({ role }: { role: PlatformRole }) {
-  return <span className={`rounded px-2 py-1 text-xs font-semibold ${role === "SYSTEM_ADMIN" ? "bg-indigo-50 text-indigo-700" : "bg-slate-100 text-slate-600"}`}>{role}</span>;
+  return <span className={`rounded px-2 py-1 text-xs font-semibold ${role === "SYSTEM_ADMIN" ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-600"}`}>{role}</span>;
 }
 
 function Detail({ label, value }: { label: string; value: string }) {
