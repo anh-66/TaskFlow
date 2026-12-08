@@ -15,6 +15,7 @@ TaskFlow sử dụng kiến trúc microservices. Mỗi dịch vụ backend là m
 - Docker Desktop đang chạy.
 - Node.js và npm đã cài đặt.
 - Có file `.env` ở thư mục gốc. Nếu chưa có, sao chép `.env.example` thành `.env` và điền các giá trị cần thiết.
+- Đăng nhập bằng Google: cần cấu hình `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` và `TASKFLOW_FRONTEND_URL` trong `.env`, và đăng ký redirect URI `http://localhost:8080/login/oauth2/code/google` trên Google Cloud Console cho môi trường phát triển.
 
 ### Khởi động
 
@@ -238,6 +239,21 @@ TaskFlow là nền tảng quản lý dự án giúp các tổ chức quản lý 
 - **Tra cứu thông tin người dùng theo ID** (`POST /api/v1/users/lookup`) – chỉ trả về id và displayName
 
 
+#### 2.3 Đăng nhập/đăng ký bằng Google
+
+TaskFlow hỗ trợ xác thực qua Google OAuth 2.0 (mã ủy quyền). Người dùng có thể nhấn nút **"Tiếp tục với Google"** trên trang Đăng nhập hoặc Đăng ký để bắt đầu luồng đăng nhập.
+
+- **Bắt đầu đăng nhập Google** (`GET /api/v1/auth/google`) – chuyển hướng trình duyệt đến trang cấp quyền của Google.
+- **Tra đổi mã xác thực** (`POST /api/v1/auth/google/exchange`) – gửi mã tạm thời nhận được từ Google để đổi lấy access token và refresh token của TaskFlow.
+
+Quy tắc xử lý tài khoản:
+- Nếu email từ Google (đã xác thực) chưa tồn tại trong TaskFlow, hệ thống sẽ **tự động tạo tài khoản mới** và liên kết với Google.
+- Nếu email đã tồn tại, hệ thống sẽ **liên kết đăng nhập Google** với tài khoản đó.
+- Nếu email đã được liên kết với một tài khoản Google khác, đăng nhập sẽ bị từ chối.
+- Tài khoản bị khóa hoặc không hoạt động không thể đăng nhập bằng Google.
+
+Để sử dụng tính năng này, cần cấu hình các biến môi trường `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` và `TASKFLOW_FRONTEND_URL` trong file `.env` (xem mục cấu hình bên dưới), và đăng ký redirect URI `http://localhost:8080/login/oauth2/code/google` trên Google Cloud Console cho môi trường phát triển.
+
 ### 3. Quản lý tổ chức (Organization Service)
 
 #### 3.1 Tổ chức
@@ -341,8 +357,9 @@ TaskFlow là nền tảng quản lý dự án giúp các tổ chức quản lý 
 ### 8. Giao diện người dùng (Frontend)
 
 #### 8.1 Trang xác thực
-- **Trang đăng nhập** – nhập email và mật khẩu
-- **Trang đăng ký** – tạo tài khoản mới
+- **Trang đăng nhập** – nhập email và mật khẩu; hỗ trợ nút **"Tiếp tục với Google"** để đăng nhập/đăng ký qua Google OAuth 2.0
+- **Trang đăng ký** – tạo tài khoản mới; hỗ trợ nút **"Tiếp tục với Google"**
+- **Trang xử lý callback OAuth** (`/oauth/callback`) – nhận mã xác thực từ Google, trao đổi lấy token và khôi phục phiên làm việc
 
 #### 8.2 Quản lý tổ chức
 - **Trang danh sách tổ chức** – xem các tổ chức đã tham gia, tạo tổ chức mới
@@ -437,4 +454,4 @@ Theo ARCHITECTURE.md, các tính năng sau chưa được triển khai trong gia
 
 **Tác giả:** TaskFlow Team  
 **Phiên bản:** 1.0  
-**Ngày cập nhật:** 05/12/2026
+**Ngày cập nhật:** 08/12/2026

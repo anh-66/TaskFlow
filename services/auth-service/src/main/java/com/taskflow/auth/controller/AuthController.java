@@ -1,6 +1,7 @@
 package com.taskflow.auth.controller;
 
 import com.taskflow.auth.dto.AuthResponse;
+import com.taskflow.auth.dto.GoogleLoginExchangeRequest;
 import com.taskflow.auth.dto.LoginRequest;
 import com.taskflow.auth.dto.RefreshTokenRequest;
 import com.taskflow.auth.dto.RegisterRequest;
@@ -8,8 +9,10 @@ import com.taskflow.auth.dto.VerifyPasswordRequest;
 import com.taskflow.auth.dto.VerifyPasswordResponse;
 import com.taskflow.auth.exception.AuthenticationException;
 import com.taskflow.auth.service.AuthService;
+import com.taskflow.auth.service.GoogleOAuthService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -19,14 +22,17 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
+import java.net.URI;
 
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
     private final AuthService authService;
+    private final GoogleOAuthService googleOAuthService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, GoogleOAuthService googleOAuthService) {
         this.authService = authService;
+        this.googleOAuthService = googleOAuthService;
     }
 
     @PostMapping("/register")
@@ -37,6 +43,18 @@ public class AuthController {
     @PostMapping("/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest request) {
         return authService.login(request);
+    }
+
+    @org.springframework.web.bind.annotation.GetMapping("/google")
+    public ResponseEntity<Void> startGoogleLogin() {
+        return ResponseEntity.status(HttpStatus.FOUND)
+                .header(HttpHeaders.LOCATION, URI.create("/oauth2/authorization/google").toString())
+                .build();
+    }
+
+    @PostMapping("/google/exchange")
+    public AuthResponse exchangeGoogleLoginCode(@Valid @RequestBody GoogleLoginExchangeRequest request) {
+        return googleOAuthService.exchangeLoginCode(request.code());
     }
 
     @PostMapping("/refresh")

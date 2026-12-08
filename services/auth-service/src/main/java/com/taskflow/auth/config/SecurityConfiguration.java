@@ -3,6 +3,8 @@ package com.taskflow.auth.config;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.taskflow.auth.dto.ErrorResponse;
 import com.taskflow.auth.security.InternalApiTokenFilter;
+import com.taskflow.auth.security.GoogleOAuthFailureHandler;
+import com.taskflow.auth.security.GoogleOAuthSuccessHandler;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -47,21 +49,31 @@ public class SecurityConfiguration {
 
     @Bean
     @Order(2)
-    SecurityFilterChain authSecurityFilterChain(HttpSecurity http, ObjectMapper objectMapper) throws Exception {
+    SecurityFilterChain authSecurityFilterChain(
+            HttpSecurity http,
+            ObjectMapper objectMapper,
+            GoogleOAuthSuccessHandler googleOAuthSuccessHandler,
+            GoogleOAuthFailureHandler googleOAuthFailureHandler) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/auth/register",
                                 "/api/v1/auth/login",
+                                "/api/v1/auth/google/exchange",
                                 "/api/v1/auth/refresh",
                                 "/api/v1/auth/logout").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/google").permitAll()
+                        .requestMatchers("/oauth2/**", "/login/oauth2/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/.well-known/jwks.json").permitAll()
                         .requestMatchers(HttpMethod.GET, "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()))
+                .oauth2Login(oauth2 -> oauth2
+                        .successHandler(googleOAuthSuccessHandler)
+                        .failureHandler(googleOAuthFailureHandler))
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(
                         (request, response, exception) -> writeUnauthorized(objectMapper, response, request.getRequestURI())));
         return http.build();

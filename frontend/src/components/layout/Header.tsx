@@ -171,7 +171,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
         <button
           type="button"
           onClick={() => setReportModalOpen(true)}
-          className="inline-flex rounded-lg border border-indigo-200 px-2 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-50 sm:px-3 sm:text-sm"
+          className="inline-flex rounded-lg border border-blue-200 px-2 py-2 text-xs font-medium text-blue-700 hover:bg-blue-50 sm:px-3 sm:text-sm"
         >
           <span className="sm:hidden">Báo cáo</span>
           <span className="hidden sm:inline">Báo cáo sự cố</span>

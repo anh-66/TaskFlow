@@ -80,7 +80,11 @@ const processQueue = (error: unknown | null, token: string | null) => {
 
 const isAuthEndpoint = (url: string | undefined) => {
   if (!url) return false;
-  return url.includes("/auth/login") || url.includes("/auth/refresh");
+  return (
+    url.includes("/auth/login") ||
+    url.includes("/auth/refresh") ||
+    url.includes("/auth/google/exchange")
+  );
 };
 
 apiClient.interceptors.response.use(

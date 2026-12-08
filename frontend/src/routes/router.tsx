@@ -5,6 +5,7 @@ import ProtectedRoute from "../components/auth/ProtectedRoute";
 import PublicOnlyRoute from "../components/auth/PublicOnlyRoute";
 import { LoginPage } from "../pages/auth/LoginPage";
 import { RegisterPage } from "../pages/auth/RegisterPage";
+import { OAuthCallbackPage } from "../pages/auth/OAuthCallbackPage";
 import { ProfilePage } from "../pages/ProfilePage";
 import { OrganizationsPage } from "../pages/OrganizationsPage";
 import { OrganizationDetailPage } from "../pages/OrganizationDetailPage";
@@ -26,8 +27,6 @@ const AdminUsersPage = lazy(() => import("../admin/pages/AdminUsersPage"));
 const AdminReportsPage = lazy(() => import("../admin/pages/AdminReportsPage"));
 const AdminReportDetailPage = lazy(() => import("../admin/pages/AdminReportDetailPage"));
 const AdminAuditLogsPage = lazy(() => import("../admin/pages/AdminAuditLogsPage"));
-const ReportsPage = lazy(() => import("../pages/ReportsPage"));
-const ReportDetailPage = lazy(() => import("../pages/ReportDetailPage"));
 
 const RouteLoading = () => (
   <div className="p-8 text-sm text-gray-500" role="status">Đang tải trang...</div>
@@ -75,22 +74,6 @@ export const router = createBrowserRouter([
       {
         path: "profile",
         Component: ProfilePage,
-      },
-      {
-        path: "reports",
-        element: (
-          <Suspense fallback={<RouteLoading />}>
-            <ReportsPage />
-          </Suspense>
-        ),
-      },
-      {
-        path: "reports/:reportId",
-        element: (
-          <Suspense fallback={<RouteLoading />}>
-            <ReportDetailPage />
-          </Suspense>
-        ),
       },
       {
         path: "403",
@@ -141,6 +124,10 @@ export const router = createBrowserRouter([
       { path: "audit-logs", element: <Suspense fallback={<RouteLoading />}><AdminAuditLogsPage /></Suspense> },
       { path: "profile", Component: ProfilePage },
     ],
+  },
+  {
+    path: "/oauth/callback",
+    Component: OAuthCallbackPage,
   },
   {
     path: "/login",
