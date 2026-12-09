@@ -71,7 +71,7 @@ export function ReportIssueModal({ isOpen, onClose }: ReportIssueModalProps) {
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">Hỗ trợ TaskFlow</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-blue-700">Hỗ trợ TaskFlow</p>
             <h2 id="report-issue-title" className="mt-1 text-xl font-bold text-slate-950">Báo cáo sự cố</h2>
             <p className="mt-1 text-sm text-slate-500">Chỉ gửi thông tin bạn muốn đội ngũ hỗ trợ xem.</p>
           </div>
@@ -105,7 +105,7 @@ export function ReportIssueModal({ isOpen, onClose }: ReportIssueModalProps) {
           {errorMessage && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{errorMessage}</p>}
           <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
             <button type="button" onClick={onClose} disabled={mutation.isPending} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700">Hủy</button>
-            <button type="submit" disabled={!title.trim() || !description.trim() || mutation.isPending} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+            <button type="submit" disabled={!title.trim() || !description.trim() || mutation.isPending} className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50">
               {mutation.isPending ? "Đang gửi..." : "Gửi báo cáo"}
             </button>
           </div>

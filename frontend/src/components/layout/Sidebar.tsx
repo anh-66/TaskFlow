@@ -310,18 +310,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 Hồ sơ cá nhân
               </Link>
 
-              <Link
-                to="/reports"
-                onClick={onClose}
-                className={`flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition ${
-                  location.pathname.startsWith("/reports")
-                    ? "bg-blue-700 text-white"
-                    : "text-gray-400 hover:bg-gray-900 hover:text-white"
-                }`}
-              >
-                Báo cáo của tôi
-              </Link>
-
               {currentUser?.platformRole === "SYSTEM_ADMIN" && (
                 <Link
                   to="/admin"

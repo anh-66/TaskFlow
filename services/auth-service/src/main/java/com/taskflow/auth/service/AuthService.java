@@ -96,7 +96,7 @@ public class AuthService {
         String email = normalizeEmail(request.email());
         User user = userRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new AuthenticationException("Email or password is incorrect"));
-        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+        if (user.getPasswordHash() == null || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             throw new AuthenticationException("Email or password is incorrect");
         }
         if (user.getStatus() == UserStatus.LOCKED) {
@@ -123,6 +123,20 @@ public class AuthService {
         oldToken.setRevokedAt(now);
         refreshTokenRepository.save(oldToken);
         return issueTokenPair(oldToken.getUser());
+    }
+
+    @Transactional
+    public AuthResponse createSessionForOAuthUser(UUID userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new AuthenticationException("User account was not found"));
+        if (user.getStatus() == UserStatus.LOCKED) {
+            throw new AccessDeniedException("User account is locked");
+        }
+        if (!user.isActive()) {
+            throw new AuthenticationException("User account is inactive");
+        }
+        user.setLastLoginAt(nowUtc());
+        return issueTokenPair(userRepository.save(user));
     }
 
     @Transactional
@@ -202,7 +216,7 @@ public class AuthService {
     public boolean verifyPassword(UUID userId, String password) {
         validateBcryptPasswordLength(password);
         User user = requireActiveUser(userId);
-        return passwordEncoder.matches(password, user.getPasswordHash());
+        return user.getPasswordHash() != null && passwordEncoder.matches(password, user.getPasswordHash());
     }
 
     @Transactional
@@ -211,7 +225,7 @@ public class AuthService {
         validateBcryptPasswordLength(request.newPassword());
 
         User user = requireActiveUser(userId);
-        if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+        if (user.getPasswordHash() == null || !passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
             throw new IllegalArgumentException("Mật khẩu hiện tại không đúng");
         }
         if (passwordEncoder.matches(request.newPassword(), user.getPasswordHash())) {

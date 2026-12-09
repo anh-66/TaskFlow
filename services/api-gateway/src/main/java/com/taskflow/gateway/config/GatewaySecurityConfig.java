@@ -41,10 +41,13 @@ public class GatewaySecurityConfig {
                         .permitAll()
                         .pathMatchers(HttpMethod.POST,
                                 "/api/v1/auth/register", "/api/v1/auth/login",
+                                "/api/v1/auth/google/exchange",
                                 "/api/v1/auth/refresh", "/api/v1/auth/logout",
                                 "/api/v1/organizations/invitations/*/accept",
                                 "/api/v1/organizations/invitations/*/reject")
                         .permitAll()
+                        .pathMatchers(HttpMethod.GET, "/api/v1/auth/google").permitAll()
+                        .pathMatchers("/oauth2/**", "/login/oauth2/**").permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/v1/auth/.well-known/jwks.json").permitAll()
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .anyExchange().authenticated())

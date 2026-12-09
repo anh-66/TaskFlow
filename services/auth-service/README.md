@@ -19,12 +19,33 @@ mvn -pl services/auth-service spring-boot:run
 
 Flyway applies versioned schema migrations when the service starts. Production deployments must supply a durable RSA key pair through a secret manager; rotating the key invalidates existing access tokens unless old public keys remain published during the rotation window.
 
+## Google sign-in setup
+
+Google sign-in and registration use the backend OAuth 2.0 authorization-code flow. Docker Compose passes these values from the root `.env` file:
+
+```dotenv
+GOOGLE_CLIENT_ID=your-google-client-id.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=your-google-client-secret
+GOOGLE_REDIRECT_URI=http://localhost:8080/login/oauth2/code/google
+TASKFLOW_FRONTEND_URL=http://localhost:5173
+```
+
+For a direct `mvn spring-boot:run`, set the same environment variables in the launch terminal. In Google Cloud Console, create a **Web application** OAuth client and add this authorized redirect URI for local development:
+
+```text
+http://localhost:8080/login/oauth2/code/google
+```
+
+For deployment, set `GOOGLE_REDIRECT_URI` to the public gateway callback URL and `TASKFLOW_FRONTEND_URL` to the public frontend origin. Keep the client secret in the backend environment; do not add it to the Vite frontend environment. The first successful Google sign-in creates a TaskFlow account. A verified Google email that already belongs to a TaskFlow account links Google sign-in to that account.
+
 ## API
 
 | Method | Path | Result |
 |---|---|---|
 | POST | `/api/v1/auth/register` | Create account and issue access/refresh tokens |
 | POST | `/api/v1/auth/login` | Verify credentials and issue tokens |
+| GET | `/api/v1/auth/google` | Start Google sign-in or registration |
+| POST | `/api/v1/auth/google/exchange` | Exchange the short-lived Google login code for TaskFlow tokens |
 | POST | `/api/v1/auth/refresh` | Revoke old refresh token and rotate token pair |
 | POST | `/api/v1/auth/logout` | Revoke refresh token; returns 204 |
 | GET | `/api/v1/users/me` | Return current user's profile; requires Bearer access token |

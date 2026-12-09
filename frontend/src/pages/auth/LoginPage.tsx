@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import { AuthLayout } from "./AuthLayout";
+import { GoogleLoginButton } from "../../components/auth/GoogleLoginButton";
 
 const loginSchema = z.object({
   email: z.string().email("Email không hợp lệ"),
@@ -205,6 +206,8 @@ export const LoginPage = () => {
           Hoặc
           <span className="h-px flex-1 bg-slate-200" />
         </div>
+
+        <GoogleLoginButton />
 
         <p className="text-center text-sm text-slate-500">
           Bạn chưa có tài khoản?{" "}

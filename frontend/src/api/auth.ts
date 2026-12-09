@@ -21,7 +21,21 @@ export interface RefreshDto {
   refreshToken: string;
 }
 
+export interface GoogleLoginExchangeDto {
+  code: string;
+}
+
+const API_BASE_URL =
+  import.meta.env["VITE_API_BASE_URL"] ?? "http://localhost:8080/api/v1";
+
 export const authApi = {
+  startGoogleLogin: () => {
+    window.location.assign(`${API_BASE_URL.replace(/\/+$/, "")}/auth/google`);
+  },
+  exchangeGoogleLoginCode: async (dto: GoogleLoginExchangeDto): Promise<AuthResponse> => {
+    const res = await apiClient.post<AuthResponse>("/auth/google/exchange", dto);
+    return res.data;
+  },
   register: async (dto: RegisterDto): Promise<AuthResponse> => {
     const res = await apiClient.post<AuthResponse>("/auth/register", dto);
     return res.data;
