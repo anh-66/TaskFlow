@@ -225,7 +225,8 @@ TaskFlow là nền tảng quản lý dự án giúp các tổ chức quản lý 
 ### 2. Xác thực và quản lý tài khoản (Auth Service)
 
 #### 2.1 Đăng ký và đăng nhập
-- **Đăng ký tài khoản mới** (`POST /api/v1/auth/register`)
+- **Gửi mã OTP đăng ký** (`POST /api/v1/auth/register/otp`) – gửi mã 6 chữ số về email (hiệu lực 5 phút, chờ 60 giây giữa các lần gửi lại)
+- **Đăng ký tài khoản mới** (`POST /api/v1/auth/register`) – yêu cầu mã `otp` đã gửi về email
 - **Đăng nhập** (`POST /api/v1/auth/login`) – nhận access token và refresh token
 - **Làm mới access token** (`POST /api/v1/auth/refresh`)
 - **Đăng xuất** (`POST /api/v1/auth/logout`)
@@ -233,7 +234,8 @@ TaskFlow là nền tảng quản lý dự án giúp các tổ chức quản lý 
 #### 2.2 Hồ sơ người dùng
 - **Xem hồ sơ cá nhân** (`GET /api/v1/users/me`)
 - **Cập nhật tên hiển thị** (`PUT /api/v1/users/me`)
-- **Đổi mật khẩu** (`PUT /api/v1/users/me/password`)
+- **Gửi mã OTP đổi mật khẩu** (`POST /api/v1/users/me/password/otp`) – gửi mã 6 chữ số về email của tài khoản đang đăng nhập
+- **Đổi mật khẩu** (`PUT /api/v1/users/me/password`) – yêu cầu mật khẩu hiện tại, mật khẩu mới và mã `otp`
 - **Tải lên ảnh đại diện** (`POST /api/v1/users/me/avatar`, multipart)
 - **Xóa ảnh đại diện** (`DELETE /api/v1/users/me/avatar`)
 - **Tra cứu thông tin người dùng theo ID** (`POST /api/v1/users/lookup`) – chỉ trả về id và displayName

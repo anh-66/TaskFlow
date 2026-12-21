@@ -1,6 +1,7 @@
 package com.taskflow.auth.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record ChangePasswordRequest(
@@ -10,6 +11,10 @@ public record ChangePasswordRequest(
 
         @NotBlank(message = "New password is required")
         @Size(min = 8, max = 72, message = "New password must be between 8 and 72 characters")
-        String newPassword
+        String newPassword,
+
+        @NotBlank(message = "Mã OTP không được để trống")
+        @Pattern(regexp = "\\d{6}", message = "Mã OTP phải gồm đúng 6 chữ số")
+        String otp
 ) {
 }

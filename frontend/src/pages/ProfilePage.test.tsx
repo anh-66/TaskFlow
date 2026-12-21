@@ -20,6 +20,7 @@ vi.mock("../api/user", () => ({
     updateProfile: vi.fn(),
     uploadAvatar: vi.fn(),
     removeAvatar: vi.fn(),
+    sendPasswordOtp: vi.fn(),
     changePassword: vi.fn(),
   },
 }));
@@ -140,6 +141,11 @@ describe("ProfilePage", () => {
       email: "test@example.com",
       displayName: "Nguyễn Văn A",
     });
+    vi.mocked(userApi.sendPasswordOtp).mockResolvedValueOnce({
+      message: "Mã OTP đã được gửi đến email của bạn",
+      expiresInSeconds: 300,
+      resendAfterSeconds: 60,
+    });
     vi.mocked(userApi.changePassword).mockResolvedValueOnce(undefined);
 
     render(<ProfilePage />, { wrapper: createWrapper() });
@@ -147,12 +153,20 @@ describe("ProfilePage", () => {
     const currentInput = await screen.findByLabelText(/Mật khẩu hiện tại/i);
     const newInput = screen.getByLabelText(/^Mật khẩu mới/i);
     const confirmInput = screen.getByLabelText(/Xác nhận mật khẩu mới/i);
+    const otpInput = screen.getByLabelText(/Mã OTP xác thực email/i);
+    const sendOtpBtn = screen.getByRole("button", { name: "Gửi mã OTP" });
     const submitBtn = screen.getByRole("button", { name: "Đặt lại mật khẩu" });
+
+    fireEvent.click(sendOtpBtn);
+    await waitFor(() => {
+      expect(userApi.sendPasswordOtp).toHaveBeenCalledTimes(1);
+    });
 
     // Mật khẩu xác nhận không khớp
     fireEvent.change(currentInput, { target: { value: "oldPass123" } });
     fireEvent.change(newInput, { target: { value: "newPass123" } });
     fireEvent.change(confirmInput, { target: { value: "otherPass123" } });
+    fireEvent.change(otpInput, { target: { value: "123456" } });
     fireEvent.click(submitBtn);
 
     expect(
@@ -168,6 +182,7 @@ describe("ProfilePage", () => {
       expect(userApi.changePassword).toHaveBeenCalledWith({
         currentPassword: "oldPass123",
         newPassword: "newPass123",
+        otp: "123456",
       });
       expect(
         screen.getByText("Đặt lại mật khẩu thành công!")
