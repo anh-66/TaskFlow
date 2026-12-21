@@ -3,6 +3,7 @@ package com.taskflow.auth.controller;
 import com.taskflow.auth.dto.ChangePasswordRequest;
 import com.taskflow.auth.dto.LookupRequest;
 import com.taskflow.auth.dto.LookupUserResponse;
+import com.taskflow.auth.dto.OtpSentResponse;
 import com.taskflow.auth.dto.UpdateProfileRequest;
 import com.taskflow.auth.dto.UserResponse;
 import com.taskflow.auth.exception.AuthenticationException;
@@ -43,6 +44,11 @@ public class UserController {
             @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody UpdateProfileRequest request) {
         return authService.updateProfile(userIdFrom(jwt), request);
+    }
+
+    @PostMapping("/me/password/otp")
+    public OtpSentResponse sendChangePasswordOtp(@AuthenticationPrincipal Jwt jwt) {
+        return authService.sendChangePasswordOtp(userIdFrom(jwt));
     }
 
     @PutMapping("/me/password")

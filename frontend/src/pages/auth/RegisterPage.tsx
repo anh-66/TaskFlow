@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
+import { authApi } from "../../api/auth";
+import { normalizeError } from "../../api/client";
 import { AuthLayout } from "./AuthLayout";
 import { GoogleLoginButton } from "../../components/auth/GoogleLoginButton";
 
@@ -15,6 +17,7 @@ const registerSchema = z.object({
     .regex(/[A-Za-z]/, "Mật khẩu phải chứa ít nhất một chữ cái")
     .regex(/[0-9]/, "Mật khẩu phải chứa ít nhất một chữ số"),
   displayName: z.string().min(1, "Tên hiển thị không được để trống"),
+  otp: z.string().regex(/^\d{6}$/, "Mã OTP phải gồm đúng 6 chữ số"),
 });
 
 type RegisterFormValues = z.infer<typeof registerSchema>;
@@ -91,6 +94,9 @@ const fieldClassName =
 
 export const RegisterPage = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [otpSuccessMessage, setOtpSuccessMessage] = useState<string | null>(null);
+  const [isSendingOtp, setIsSendingOtp] = useState(false);
+  const [otpCountdown, setOtpCountdown] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
   const { register: registerAuth } = useAuth();
@@ -98,14 +104,44 @@ export const RegisterPage = () => {
   const {
     register,
     handleSubmit,
+    getValues,
+    trigger,
     formState: { errors, isSubmitting },
   } = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
     mode: "onBlur",
   });
 
+  useEffect(() => {
+    if (otpCountdown <= 0) return;
+    const timer = window.setInterval(() => {
+      setOtpCountdown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [otpCountdown]);
+
+  const handleSendOtp = async () => {
+    setErrorMessage(null);
+    setOtpSuccessMessage(null);
+    const validEmail = await trigger("email");
+    if (!validEmail) return;
+
+    setIsSendingOtp(true);
+    try {
+      const res = await authApi.sendRegisterOtp(getValues("email").trim());
+      setOtpSuccessMessage(res.message || "Mã OTP đã được gửi đến email của bạn");
+      setOtpCountdown(res.resendAfterSeconds || 60);
+    } catch (err: unknown) {
+      const normalized = normalizeError(err);
+      setErrorMessage(normalized.message || "Không thể gửi mã OTP");
+    } finally {
+      setIsSendingOtp(false);
+    }
+  };
+
   const onSubmit = async (data: RegisterFormValues) => {
     setErrorMessage(null);
+    setOtpSuccessMessage(null);
     const result = await registerAuth(data);
     if (result.success) {
       navigate("/login");
@@ -126,6 +162,15 @@ export const RegisterPage = () => {
         >
           <span className="mt-0.5 shrink-0" aria-hidden="true">!</span>
           {errorMessage}
+        </div>
+      )}
+
+      {otpSuccessMessage && (
+        <div
+          role="status"
+          className="mb-5 flex items-start gap-2 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700"
+        >
+          {otpSuccessMessage}
         </div>
       )}
 
@@ -203,6 +248,44 @@ export const RegisterPage = () => {
           </div>
           {errors.password && (
             <p className="mt-2 text-sm text-red-500">{errors.password.message}</p>
+          )}
+        </div>
+
+        <div className="mb-5">
+          <label
+            htmlFor="otp"
+            className="mb-2 flex items-center gap-3 text-sm font-semibold text-[#263957]"
+          >
+            <span><FieldIcon type="password" /></span>
+            Mã OTP xác thực email
+          </label>
+          <div className="flex gap-2">
+            <input
+              id="otp"
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              autoComplete="one-time-code"
+              {...register("otp")}
+              className={`${fieldClassName} ${errors.otp ? "border-red-500" : "border-slate-300"}`}
+              disabled={isSubmitting}
+              placeholder="Nhập 6 chữ số OTP"
+            />
+            <button
+              type="button"
+              onClick={handleSendOtp}
+              disabled={isSendingOtp || isSubmitting || otpCountdown > 0}
+              className="shrink-0 rounded-xl border border-blue-200 bg-blue-50 px-4 py-[11px] text-sm font-semibold text-blue-700 transition hover:bg-blue-100 focus:outline-none focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isSendingOtp
+                ? "Đang gửi..."
+                : otpCountdown > 0
+                  ? `Gửi lại (${otpCountdown}s)`
+                  : "Gửi mã OTP"}
+            </button>
+          </div>
+          {errors.otp && (
+            <p className="mt-2 text-sm text-red-500">{errors.otp.message}</p>
           )}
         </div>
 

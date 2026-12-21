@@ -5,8 +5,10 @@ import com.taskflow.auth.dto.ChangePasswordRequest;
 import com.taskflow.auth.dto.LoginRequest;
 import com.taskflow.auth.dto.RegisterRequest;
 import com.taskflow.auth.dto.LookupUserResponse;
+import com.taskflow.auth.dto.OtpSentResponse;
 import com.taskflow.auth.dto.UpdateProfileRequest;
 import com.taskflow.auth.dto.UserResponse;
+import com.taskflow.auth.entity.OtpPurpose;
 import com.taskflow.auth.entity.RefreshToken;
 import com.taskflow.auth.entity.User;
 import com.taskflow.auth.entity.UserStatus;
@@ -44,6 +46,7 @@ public class AuthService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenService jwtTokenService;
+    private final EmailOtpService emailOtpService;
     private final Clock clock;
     private final Duration refreshTokenTtl;
 
@@ -52,6 +55,7 @@ public class AuthService {
             RefreshTokenRepository refreshTokenRepository,
             PasswordEncoder passwordEncoder,
             JwtTokenService jwtTokenService,
+            EmailOtpService emailOtpService,
             Clock clock,
             @Value("${jwt.refresh-token-ttl}") Duration refreshTokenTtl) {
         if (refreshTokenTtl.isNegative() || refreshTokenTtl.isZero()) {
@@ -61,8 +65,18 @@ public class AuthService {
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenService = jwtTokenService;
+        this.emailOtpService = emailOtpService;
         this.clock = clock;
         this.refreshTokenTtl = refreshTokenTtl;
+    }
+
+    @Transactional
+    public OtpSentResponse sendRegistrationOtp(String rawEmail) {
+        String email = normalizeEmail(rawEmail);
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new ResourceConflictException("An account with this email already exists");
+        }
+        return emailOtpService.sendOtp(email, OtpPurpose.REGISTER);
     }
 
     @Transactional
@@ -72,6 +86,8 @@ public class AuthService {
         if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new ResourceConflictException("An account with this email already exists");
         }
+
+        emailOtpService.verifyAndConsume(email, OtpPurpose.REGISTER, request.otp());
 
         Instant now = clock.instant();
         User user = new User();
@@ -220,6 +236,12 @@ public class AuthService {
     }
 
     @Transactional
+    public OtpSentResponse sendChangePasswordOtp(UUID userId) {
+        User user = requireActiveUser(userId);
+        return emailOtpService.sendOtp(user.getEmail(), OtpPurpose.CHANGE_PASSWORD);
+    }
+
+    @Transactional
     public void changePassword(UUID userId, ChangePasswordRequest request) {
         validateBcryptPasswordLength(request.currentPassword());
         validateBcryptPasswordLength(request.newPassword());
@@ -231,6 +253,8 @@ public class AuthService {
         if (passwordEncoder.matches(request.newPassword(), user.getPasswordHash())) {
             throw new IllegalArgumentException("Mật khẩu mới phải khác mật khẩu hiện tại");
         }
+
+        emailOtpService.verifyAndConsume(user.getEmail(), OtpPurpose.CHANGE_PASSWORD, request.otp());
 
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         user.setUpdatedAt(nowUtc());

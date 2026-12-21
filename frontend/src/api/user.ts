@@ -1,4 +1,5 @@
 import { apiClient } from "./client";
+import type { OtpSentResponse } from "./auth";
 import type { User, LookupUser } from "../types";
 
 export interface BackendUserResponse {
@@ -19,6 +20,7 @@ export interface UpdateProfileDto {
 export interface ChangePasswordDto {
   currentPassword: string;
   newPassword: string;
+  otp: string;
 }
 
 export const userApi = {
@@ -76,6 +78,10 @@ export const userApi = {
       createdAt: res.data.createdAt,
       avatarUrl: res.data.avatarUrl || undefined,
     };
+  },
+  sendPasswordOtp: async (): Promise<OtpSentResponse> => {
+    const res = await apiClient.post<OtpSentResponse>("/users/me/password/otp");
+    return res.data;
   },
   changePassword: async (dto: ChangePasswordDto): Promise<void> => {
     await apiClient.put("/users/me/password", dto);

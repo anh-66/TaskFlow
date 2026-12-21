@@ -30,6 +30,9 @@ const passwordSchema = z
     confirmPassword: z
       .string()
       .min(1, "Vui lòng xác nhận mật khẩu mới"),
+    otp: z
+      .string()
+      .regex(/^\d{6}$/, "Mã OTP phải gồm đúng 6 chữ số"),
   })
   .refine((data) => data.newPassword === data.confirmPassword, {
     message: "Mật khẩu xác nhận không khớp",
@@ -47,6 +50,8 @@ export const ProfilePage: React.FC = () => {
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordOtpInfo, setPasswordOtpInfo] = useState<string | null>(null);
+  const [passwordOtpCountdown, setPasswordOtpCountdown] = useState(0);
 
   // Lấy thông tin user hiện tại qua GET /users/me
   const {
@@ -180,6 +185,29 @@ export const ProfilePage: React.FC = () => {
       currentPassword: "",
       newPassword: "",
       confirmPassword: "",
+      otp: "",
+    },
+  });
+
+  useEffect(() => {
+    if (passwordOtpCountdown <= 0) return;
+    const timer = window.setInterval(() => {
+      setPasswordOtpCountdown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [passwordOtpCountdown]);
+
+  const sendPasswordOtpMutation = useMutation({
+    mutationFn: () => userApi.sendPasswordOtp(),
+    onSuccess: (res) => {
+      setPasswordOtpInfo(res.message || "Mã OTP đã được gửi đến email của bạn");
+      setPasswordError(null);
+      setPasswordOtpCountdown(res.resendAfterSeconds || 60);
+    },
+    onError: (err: unknown) => {
+      const normalized = normalizeError(err);
+      setPasswordError(normalized.message || "Không thể gửi mã OTP");
+      setPasswordOtpInfo(null);
     },
   });
 
@@ -188,10 +216,13 @@ export const ProfilePage: React.FC = () => {
       userApi.changePassword({
         currentPassword: values.currentPassword,
         newPassword: values.newPassword,
+        otp: values.otp,
       }),
     onSuccess: () => {
       setPasswordSuccess("Đặt lại mật khẩu thành công!");
       setPasswordError(null);
+      setPasswordOtpInfo(null);
+      setPasswordOtpCountdown(0);
       resetPasswordForm();
     },
     onError: (err: unknown) => {
@@ -500,6 +531,54 @@ export const ProfilePage: React.FC = () => {
               )}
             </div>
 
+            <div>
+              <label
+                htmlFor="passwordOtp"
+                className="block text-sm font-medium text-gray-700 mb-1"
+              >
+                Mã OTP xác thực email <span className="text-red-500">*</span>
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="passwordOtp"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  autoComplete="one-time-code"
+                  placeholder="Nhập 6 chữ số OTP"
+                  {...registerPassword("otp")}
+                  className={`w-full px-3.5 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 ${
+                    passwordErrors.otp ? "border-red-500" : "border-gray-300"
+                  }`}
+                  disabled={changePasswordMutation.isPending}
+                />
+                <button
+                  type="button"
+                  onClick={() => sendPasswordOtpMutation.mutate()}
+                  disabled={
+                    sendPasswordOtpMutation.isPending ||
+                    changePasswordMutation.isPending ||
+                    passwordOtpCountdown > 0
+                  }
+                  className="shrink-0 px-3.5 py-2 text-sm font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-md hover:bg-blue-100 disabled:opacity-50 disabled:cursor-not-allowed transition"
+                >
+                  {sendPasswordOtpMutation.isPending
+                    ? "Đang gửi..."
+                    : passwordOtpCountdown > 0
+                      ? `Gửi lại (${passwordOtpCountdown}s)`
+                      : "Gửi mã OTP"}
+                </button>
+              </div>
+              {passwordOtpInfo && (
+                <p className="mt-1 text-xs text-green-700">{passwordOtpInfo}</p>
+              )}
+              {passwordErrors.otp && (
+                <p className="mt-1 text-sm text-red-600">
+                  {passwordErrors.otp.message}
+                </p>
+              )}
+            </div>
+
             <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
               <button
                 type="button"
@@ -507,6 +586,7 @@ export const ProfilePage: React.FC = () => {
                   resetPasswordForm();
                   setPasswordError(null);
                   setPasswordSuccess(null);
+                  setPasswordOtpInfo(null);
                 }}
                 disabled={changePasswordMutation.isPending}
                 className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition"

@@ -4,6 +4,7 @@ import com.taskflow.auth.dto.ChangePasswordRequest;
 import com.taskflow.auth.dto.LoginRequest;
 import com.taskflow.auth.dto.RegisterRequest;
 import com.taskflow.auth.service.JwtTokenService.IssuedAccessToken;
+import com.taskflow.auth.entity.OtpPurpose;
 import com.taskflow.auth.entity.User;
 import com.taskflow.auth.exception.AuthenticationException;
 import com.taskflow.auth.exception.AccessDeniedException;
@@ -35,6 +36,7 @@ class AuthServiceTest {
     private RefreshTokenRepository refreshTokenRepository;
     private PasswordEncoder passwordEncoder;
     private JwtTokenService jwtTokenService;
+    private EmailOtpService emailOtpService;
     private AuthService authService;
 
     @BeforeEach
@@ -43,9 +45,10 @@ class AuthServiceTest {
         refreshTokenRepository = mock(RefreshTokenRepository.class);
         passwordEncoder = mock(PasswordEncoder.class);
         jwtTokenService = mock(JwtTokenService.class);
+        emailOtpService = mock(EmailOtpService.class);
         Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
         authService = new AuthService(userRepository, refreshTokenRepository, passwordEncoder,
-                jwtTokenService, clock, Duration.ofDays(30));
+                jwtTokenService, emailOtpService, clock, Duration.ofDays(30));
     }
 
     @Test
@@ -53,10 +56,23 @@ class AuthServiceTest {
         when(userRepository.existsByEmailIgnoreCase("member@example.com")).thenReturn(true);
 
         ResourceConflictException exception = assertThrows(ResourceConflictException.class,
-                () -> authService.register(new RegisterRequest(" Member@Example.com ", "password123", "Member")));
+                () -> authService.register(new RegisterRequest(" Member@Example.com ", "password123", "Member", "123456")));
 
         assertEquals("An account with this email already exists", exception.getMessage());
         verify(userRepository, never()).saveAndFlush(any(User.class));
+        verify(emailOtpService, never()).verifyAndConsume(any(), any(), any());
+    }
+
+    @Test
+    void registerVerifiesOtpBeforeCreatingAccount() {
+        when(userRepository.existsByEmailIgnoreCase("member@example.com")).thenReturn(false);
+        when(passwordEncoder.encode("password123")).thenReturn("encoded-password");
+        when(jwtTokenService.issue(any(User.class))).thenReturn(new IssuedAccessToken("access-token", 900));
+
+        authService.register(new RegisterRequest("member@example.com", "password123", "Member", "654321"));
+
+        verify(emailOtpService).verifyAndConsume("member@example.com", OtpPurpose.REGISTER, "654321");
+        verify(userRepository).saveAndFlush(any(User.class));
     }
 
     @Test
@@ -146,8 +162,9 @@ class AuthServiceTest {
         when(passwordEncoder.matches("new-pass-123", "old-hash")).thenReturn(false);
         when(passwordEncoder.encode("new-pass-123")).thenReturn("new-hash");
 
-        authService.changePassword(userId, new ChangePasswordRequest("old-pass-123", "new-pass-123"));
+        authService.changePassword(userId, new ChangePasswordRequest("old-pass-123", "new-pass-123", "123456"));
 
+        verify(emailOtpService).verifyAndConsume("member@example.com", OtpPurpose.CHANGE_PASSWORD, "123456");
         assertEquals("new-hash", user.getPasswordHash());
         verify(userRepository).save(user);
     }
@@ -164,9 +181,10 @@ class AuthServiceTest {
         when(passwordEncoder.matches("wrong-pass", "old-hash")).thenReturn(false);
 
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
-                () -> authService.changePassword(userId, new ChangePasswordRequest("wrong-pass", "new-pass-123")));
+                () -> authService.changePassword(userId, new ChangePasswordRequest("wrong-pass", "new-pass-123", "123456")));
 
         assertEquals("Mật khẩu hiện tại không đúng", exception.getMessage());
+        verify(emailOtpService, never()).verifyAndConsume(any(), any(), any());
         verify(userRepository, never()).save(any(User.class));
     }
 }

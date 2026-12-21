@@ -3,8 +3,10 @@ package com.taskflow.auth.controller;
 import com.taskflow.auth.dto.AuthResponse;
 import com.taskflow.auth.dto.GoogleLoginExchangeRequest;
 import com.taskflow.auth.dto.LoginRequest;
+import com.taskflow.auth.dto.OtpSentResponse;
 import com.taskflow.auth.dto.RefreshTokenRequest;
 import com.taskflow.auth.dto.RegisterRequest;
+import com.taskflow.auth.dto.SendOtpRequest;
 import com.taskflow.auth.dto.VerifyPasswordRequest;
 import com.taskflow.auth.dto.VerifyPasswordResponse;
 import com.taskflow.auth.exception.AuthenticationException;
@@ -33,6 +35,11 @@ public class AuthController {
     public AuthController(AuthService authService, GoogleOAuthService googleOAuthService) {
         this.authService = authService;
         this.googleOAuthService = googleOAuthService;
+    }
+
+    @PostMapping("/register/otp")
+    public OtpSentResponse sendRegistrationOtp(@Valid @RequestBody SendOtpRequest request) {
+        return authService.sendRegistrationOtp(request.email());
     }
 
     @PostMapping("/register")
