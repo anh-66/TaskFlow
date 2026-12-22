@@ -227,6 +227,8 @@ TaskFlow là nền tảng quản lý dự án giúp các tổ chức quản lý 
 #### 2.1 Đăng ký và đăng nhập
 - **Gửi mã OTP đăng ký** (`POST /api/v1/auth/register/otp`) – gửi mã 6 chữ số về email (hiệu lực 5 phút, chờ 60 giây giữa các lần gửi lại)
 - **Đăng ký tài khoản mới** (`POST /api/v1/auth/register`) – yêu cầu mã `otp` đã gửi về email
+- **Gửi mã OTP quên mật khẩu** (`POST /api/v1/auth/forgot-password/otp`) – gửi mã 6 chữ số về email tài khoản
+- **Đặt lại mật khẩu bằng OTP** (`POST /api/v1/auth/forgot-password/reset`) – xác thực OTP, cập nhật mật khẩu mới và thu hồi các refresh token đang hiệu lực
 - **Đăng nhập** (`POST /api/v1/auth/login`) – nhận access token và refresh token
 - **Làm mới access token** (`POST /api/v1/auth/refresh`)
 - **Đăng xuất** (`POST /api/v1/auth/logout`)
@@ -454,6 +456,6 @@ Theo ARCHITECTURE.md, các tính năng sau chưa được triển khai trong gia
 
 ---
 
-**Tác giả:** TaskFlow Team  
+**Tác giả:** NguyenHoangAnh
 **Phiên bản:** 1.0  
-**Ngày cập nhật:** 08/12/2026
+**Ngày cập nhật:** 22/12/2026

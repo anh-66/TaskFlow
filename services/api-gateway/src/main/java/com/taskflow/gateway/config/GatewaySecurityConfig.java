@@ -40,7 +40,10 @@ public class GatewaySecurityConfig {
                                 "/swagger-ui/**", "/swagger-ui.html")
                         .permitAll()
                         .pathMatchers(HttpMethod.POST,
-                                "/api/v1/auth/register", "/api/v1/auth/login",
+                                "/api/v1/auth/register", "/api/v1/auth/register/otp",
+                                "/api/v1/auth/forgot-password/otp",
+                                "/api/v1/auth/forgot-password/reset",
+                                "/api/v1/auth/login",
                                 "/api/v1/auth/google/exchange",
                                 "/api/v1/auth/refresh", "/api/v1/auth/logout",
                                 "/api/v1/organizations/invitations/*/accept",

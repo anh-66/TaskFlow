@@ -2,5 +2,6 @@ package com.taskflow.auth.entity;
 
 public enum OtpPurpose {
     REGISTER,
-    CHANGE_PASSWORD
+    CHANGE_PASSWORD,
+    RESET_PASSWORD
 }

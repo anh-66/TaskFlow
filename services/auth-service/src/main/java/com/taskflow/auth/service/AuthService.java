@@ -6,6 +6,7 @@ import com.taskflow.auth.dto.LoginRequest;
 import com.taskflow.auth.dto.RegisterRequest;
 import com.taskflow.auth.dto.LookupUserResponse;
 import com.taskflow.auth.dto.OtpSentResponse;
+import com.taskflow.auth.dto.ResetPasswordRequest;
 import com.taskflow.auth.dto.UpdateProfileRequest;
 import com.taskflow.auth.dto.UserResponse;
 import com.taskflow.auth.entity.OtpPurpose;
@@ -233,6 +234,42 @@ public class AuthService {
         validateBcryptPasswordLength(password);
         User user = requireActiveUser(userId);
         return user.getPasswordHash() != null && passwordEncoder.matches(password, user.getPasswordHash());
+    }
+
+    @Transactional
+    public OtpSentResponse sendResetPasswordOtp(String rawEmail) {
+        String email = normalizeEmail(rawEmail);
+        User user = userRepository.findByEmailIgnoreCase(email)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản với email này"));
+        if (user.getStatus() == UserStatus.LOCKED) {
+            throw new AccessDeniedException("Tài khoản đã bị khóa");
+        }
+        if (!user.isActive()) {
+            throw new AuthenticationException("Tài khoản đang bị vô hiệu hóa");
+        }
+        return emailOtpService.sendOtp(user.getEmail(), OtpPurpose.RESET_PASSWORD);
+    }
+
+    @Transactional
+    public void resetPassword(ResetPasswordRequest request) {
+        validateBcryptPasswordLength(request.newPassword());
+        String email = normalizeEmail(request.email());
+        User user = userRepository.findByEmailIgnoreCase(email)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản với email này"));
+        if (user.getStatus() == UserStatus.LOCKED) {
+            throw new AccessDeniedException("Tài khoản đã bị khóa");
+        }
+        if (!user.isActive()) {
+            throw new AuthenticationException("Tài khoản đang bị vô hiệu hóa");
+        }
+
+        emailOtpService.verifyAndConsume(user.getEmail(), OtpPurpose.RESET_PASSWORD, request.otp());
+
+        LocalDateTime now = nowUtc();
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        user.setUpdatedAt(now);
+        userRepository.save(user);
+        refreshTokenRepository.revokeAllActiveByUserId(user.getId(), now);
     }
 
     @Transactional

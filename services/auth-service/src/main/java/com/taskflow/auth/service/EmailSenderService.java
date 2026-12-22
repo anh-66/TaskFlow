@@ -56,12 +56,16 @@ public class EmailSenderService {
         }
 
         long minutes = Math.max(1, ttl.toMinutes());
-        String subject = purpose == OtpPurpose.REGISTER
-                ? "[TaskFlow] Mã xác thực OTP đăng ký tài khoản"
-                : "[TaskFlow] Mã xác thực OTP đổi mật khẩu";
-        String actionText = purpose == OtpPurpose.REGISTER
-                ? "đăng ký tài khoản TaskFlow"
-                : "đổi mật khẩu tài khoản TaskFlow";
+        String subject = switch (purpose) {
+            case REGISTER -> "[TaskFlow] Mã xác thực OTP đăng ký tài khoản";
+            case CHANGE_PASSWORD -> "[TaskFlow] Mã xác thực OTP đổi mật khẩu";
+            case RESET_PASSWORD -> "[TaskFlow] Mã xác thực OTP đặt lại mật khẩu";
+        };
+        String actionText = switch (purpose) {
+            case REGISTER -> "đăng ký tài khoản TaskFlow";
+            case CHANGE_PASSWORD -> "đổi mật khẩu tài khoản TaskFlow";
+            case RESET_PASSWORD -> "đặt lại mật khẩu tài khoản TaskFlow";
+        };
 
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(resolveFromAddress());

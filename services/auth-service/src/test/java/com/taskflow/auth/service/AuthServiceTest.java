@@ -3,6 +3,7 @@ package com.taskflow.auth.service;
 import com.taskflow.auth.dto.ChangePasswordRequest;
 import com.taskflow.auth.dto.LoginRequest;
 import com.taskflow.auth.dto.RegisterRequest;
+import com.taskflow.auth.dto.ResetPasswordRequest;
 import com.taskflow.auth.service.JwtTokenService.IssuedAccessToken;
 import com.taskflow.auth.entity.OtpPurpose;
 import com.taskflow.auth.entity.User;
@@ -186,5 +187,34 @@ class AuthServiceTest {
         assertEquals("Mật khẩu hiện tại không đúng", exception.getMessage());
         verify(emailOtpService, never()).verifyAndConsume(any(), any(), any());
         verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void resetPasswordVerifiesOtpUpdatesPasswordAndRevokesTokens() {
+        UUID userId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setEmail("member@example.com");
+        user.setPasswordHash("old-hash");
+        user.setActive(true);
+
+        when(userRepository.findByEmailIgnoreCase("member@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.encode("new-pass-123")).thenReturn("new-hash");
+
+        authService.resetPassword(new ResetPasswordRequest("Member@Example.com", "654321", "new-pass-123"));
+
+        verify(emailOtpService).verifyAndConsume("member@example.com", OtpPurpose.RESET_PASSWORD, "654321");
+        assertEquals("new-hash", user.getPasswordHash());
+        verify(userRepository).save(user);
+        verify(refreshTokenRepository).revokeAllActiveByUserId(userId, java.time.LocalDateTime.of(2026, 1, 1, 0, 0));
+    }
+
+    @Test
+    void sendResetPasswordOtpRejectsUnknownEmail() {
+        when(userRepository.findByEmailIgnoreCase("missing@example.com")).thenReturn(Optional.empty());
+
+        assertThrows(com.taskflow.auth.exception.ResourceNotFoundException.class,
+                () -> authService.sendResetPasswordOtp("missing@example.com"));
+        verify(emailOtpService, never()).sendOtp(any(), any());
     }
 }

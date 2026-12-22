@@ -6,6 +6,7 @@ import com.taskflow.auth.dto.LoginRequest;
 import com.taskflow.auth.dto.OtpSentResponse;
 import com.taskflow.auth.dto.RefreshTokenRequest;
 import com.taskflow.auth.dto.RegisterRequest;
+import com.taskflow.auth.dto.ResetPasswordRequest;
 import com.taskflow.auth.dto.SendOtpRequest;
 import com.taskflow.auth.dto.VerifyPasswordRequest;
 import com.taskflow.auth.dto.VerifyPasswordResponse;
@@ -40,6 +41,17 @@ public class AuthController {
     @PostMapping("/register/otp")
     public OtpSentResponse sendRegistrationOtp(@Valid @RequestBody SendOtpRequest request) {
         return authService.sendRegistrationOtp(request.email());
+    }
+
+    @PostMapping("/forgot-password/otp")
+    public OtpSentResponse sendResetPasswordOtp(@Valid @RequestBody SendOtpRequest request) {
+        return authService.sendResetPasswordOtp(request.email());
+    }
+
+    @PostMapping("/forgot-password/reset")
+    public ResponseEntity<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        authService.resetPassword(request);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/register")
