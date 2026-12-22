@@ -1,6 +1,7 @@
 import { useState, type FC } from "react";
 import { useAuthStore } from "../../store/auth";
 import { DirectChatDialog } from "./DirectChatDialog";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 interface MemberChatLauncherProps {
   userId: string;
@@ -12,6 +13,7 @@ export const MemberChatLauncher: FC<MemberChatLauncherProps> = ({
   displayName,
 }) => {
   const currentUserId = useAuthStore((state) => state.user?.id);
+  const { text } = useLanguage();
   const [menuOpen, setMenuOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const initials = displayName.charAt(0).toUpperCase();
@@ -32,7 +34,7 @@ export const MemberChatLauncher: FC<MemberChatLauncherProps> = ({
       <div className="relative shrink-0">
         <button
           type="button"
-          aria-label={`Tùy chọn chat với ${displayName}`}
+          aria-label={text(`Tùy chọn chat với ${displayName}`, `Chat options for ${displayName}`)}
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen((open) => !open)}
           className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100 text-xs font-semibold text-blue-800 hover:bg-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-600"

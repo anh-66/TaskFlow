@@ -8,6 +8,7 @@ import { authApi } from "../../api/auth";
 import { normalizeError } from "../../api/client";
 import { AuthLayout } from "./AuthLayout";
 import { GoogleLoginButton } from "../../components/auth/GoogleLoginButton";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 const registerSchema = z.object({
   email: z.string().email("Email không hợp lệ"),
@@ -93,6 +94,7 @@ const fieldClassName =
   "w-full rounded-xl border bg-white px-4 py-[11px] text-[15px] text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100";
 
 export const RegisterPage = () => {
+  const { language, text } = useLanguage();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [otpSuccessMessage, setOtpSuccessMessage] = useState<string | null>(null);
   const [isSendingOtp, setIsSendingOtp] = useState(false);
@@ -129,11 +131,11 @@ export const RegisterPage = () => {
     setIsSendingOtp(true);
     try {
       const res = await authApi.sendRegisterOtp(getValues("email").trim());
-      setOtpSuccessMessage(res.message || "Mã OTP đã được gửi đến email của bạn");
+      setOtpSuccessMessage(language === "vi" ? res.message || "Mã OTP đã được gửi đến email của bạn" : "A verification code was sent to your email.");
       setOtpCountdown(res.resendAfterSeconds || 60);
     } catch (err: unknown) {
       const normalized = normalizeError(err);
-      setErrorMessage(normalized.message || "Không thể gửi mã OTP");
+      setErrorMessage(language === "vi" ? normalized.message || "Không thể gửi mã OTP" : "Could not send the verification code.");
     } finally {
       setIsSendingOtp(false);
     }
@@ -146,14 +148,14 @@ export const RegisterPage = () => {
     if (result.success) {
       navigate("/login");
     } else if (result.error) {
-      setErrorMessage(result.error.message || "Đăng ký thất bại");
+      setErrorMessage(language === "vi" ? result.error.message || "Đăng ký thất bại" : "Registration failed.");
     }
   };
 
   return (
     <AuthLayout
-      title="Tạo tài khoản mới"
-      subtitle="Bắt đầu quản lý công việc hiệu quả cùng TaskFlow."
+      title={text("Tạo tài khoản mới", "Create your account")}
+      subtitle={text("Bắt đầu quản lý công việc hiệu quả cùng TaskFlow.", "Start managing your work with TaskFlow.")}
     >
       {errorMessage && (
         <div
@@ -181,7 +183,7 @@ export const RegisterPage = () => {
             className="mb-2 flex items-center gap-3 text-sm font-semibold text-[#263957]"
           >
             <span><FieldIcon type="name" /></span>
-            Tên hiển thị
+            {text("Tên hiển thị", "Display name")}
           </label>
           <input
             id="displayName"
@@ -190,10 +192,10 @@ export const RegisterPage = () => {
             {...register("displayName")}
             className={`${fieldClassName} ${errors.displayName ? "border-red-500" : "border-slate-300"}`}
             disabled={isSubmitting}
-            placeholder="Nhập tên của bạn..."
+            placeholder={text("Nhập tên của bạn...", "Enter your name...")}
           />
           {errors.displayName && (
-            <p className="mt-2 text-sm text-red-500">{errors.displayName.message}</p>
+            <p className="mt-2 text-sm text-red-500">{language === "vi" ? errors.displayName.message : "Display name is required."}</p>
           )}
         </div>
 
@@ -212,10 +214,10 @@ export const RegisterPage = () => {
             {...register("email")}
             className={`${fieldClassName} ${errors.email ? "border-red-500" : "border-slate-300"}`}
             disabled={isSubmitting}
-            placeholder="Nhập email của bạn..."
+            placeholder={text("Nhập email của bạn...", "Enter your email...")}
           />
           {errors.email && (
-            <p className="mt-2 text-sm text-red-500">{errors.email.message}</p>
+            <p className="mt-2 text-sm text-red-500">{language === "vi" ? errors.email.message : "Enter a valid email address."}</p>
           )}
         </div>
 
@@ -225,7 +227,7 @@ export const RegisterPage = () => {
             className="mb-2 flex items-center gap-3 text-sm font-semibold text-[#263957]"
           >
             <span><FieldIcon type="password" /></span>
-            Mật khẩu
+            {text("Mật khẩu", "Password")}
           </label>
           <div className="relative">
             <input
@@ -235,19 +237,19 @@ export const RegisterPage = () => {
               {...register("password")}
               className={`${fieldClassName} pr-12 ${errors.password ? "border-red-500" : "border-slate-300"}`}
               disabled={isSubmitting}
-              placeholder="Tối thiểu 8 ký tự"
+              placeholder={text("Tối thiểu 8 ký tự", "At least 8 characters")}
             />
             <button
               type="button"
               onClick={() => setShowPassword((visible) => !visible)}
               className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 transition hover:text-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+              aria-label={showPassword ? text("Ẩn mật khẩu", "Hide password") : text("Hiện mật khẩu", "Show password")}
             >
               <EyeIcon crossed={!showPassword} />
             </button>
           </div>
           {errors.password && (
-            <p className="mt-2 text-sm text-red-500">{errors.password.message}</p>
+            <p className="mt-2 text-sm text-red-500">{language === "vi" ? errors.password.message : errors.password.message === "Mật khẩu tối thiểu 8 ký tự" ? "Password must be at least 8 characters." : errors.password.message === "Mật khẩu phải chứa ít nhất một chữ cái" ? "Password must contain at least one letter." : "Password must contain at least one number."}</p>
           )}
         </div>
 
@@ -257,7 +259,7 @@ export const RegisterPage = () => {
             className="mb-2 flex items-center gap-3 text-sm font-semibold text-[#263957]"
           >
             <span><FieldIcon type="password" /></span>
-            Mã OTP xác thực email
+            {text("Mã OTP xác thực email", "Email verification code")}
           </label>
           <div className="flex gap-2">
             <input
@@ -269,7 +271,7 @@ export const RegisterPage = () => {
               {...register("otp")}
               className={`${fieldClassName} ${errors.otp ? "border-red-500" : "border-slate-300"}`}
               disabled={isSubmitting}
-              placeholder="Nhập 6 chữ số OTP"
+              placeholder={text("Nhập 6 chữ số OTP", "Enter the 6-digit code")}
             />
             <button
               type="button"
@@ -278,14 +280,14 @@ export const RegisterPage = () => {
               className="shrink-0 rounded-xl border border-blue-200 bg-blue-50 px-4 py-[11px] text-sm font-semibold text-blue-700 transition hover:bg-blue-100 focus:outline-none focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSendingOtp
-                ? "Đang gửi..."
+                ? text("Đang gửi...", "Sending...")
                 : otpCountdown > 0
-                  ? `Gửi lại (${otpCountdown}s)`
-                  : "Gửi mã OTP"}
+                  ? `${text("Gửi lại", "Resend")} (${otpCountdown}s)`
+                  : text("Gửi mã OTP", "Send code")}
             </button>
           </div>
           {errors.otp && (
-            <p className="mt-2 text-sm text-red-500">{errors.otp.message}</p>
+            <p className="mt-2 text-sm text-red-500">{language === "vi" ? errors.otp.message : "The verification code must contain exactly 6 digits."}</p>
           )}
         </div>
 
@@ -294,24 +296,24 @@ export const RegisterPage = () => {
           disabled={isSubmitting}
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-4 py-[13px] font-semibold text-white shadow-md shadow-blue-200 transition hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-70"
         >
-          {isSubmitting ? "Đang đăng ký..." : "Tạo tài khoản"}
+          {isSubmitting ? text("Đang đăng ký...", "Creating account...") : text("Tạo tài khoản", "Create account")}
         </button>
 
         <div className="my-5 flex items-center gap-4 text-sm text-slate-400">
           <span className="h-px flex-1 bg-slate-200" />
-          Hoặc
+          {text("Hoặc", "Or")}
           <span className="h-px flex-1 bg-slate-200" />
         </div>
 
         <GoogleLoginButton />
 
         <p className="text-center text-sm text-slate-500">
-          Bạn đã có tài khoản?{" "}
+          {text("Bạn đã có tài khoản?", "Already have an account?")}{" "}
           <Link
             to="/login"
             className="font-semibold text-blue-600 transition hover:text-blue-700"
           >
-            Đăng nhập ngay
+            {text("Đăng nhập ngay", "Sign in")}
           </Link>
         </p>
       </form>

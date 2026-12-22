@@ -7,6 +7,7 @@ import { organizationApi } from '../../api/organization';
 import { projectApi } from '../../api/project';
 import { useUserNames } from '../../hooks/useUserNames';
 import { useAuthStore } from '../../store/auth';
+import { useLanguage } from '../../i18n/LanguageContext';
 import type {
   Organization,
   OrganizationDashboard,
@@ -32,18 +33,18 @@ interface DashboardSectionProps {
   }) => void;
 }
 
-const STATUS_LABELS: Record<TaskStatus, string> = {
-  TODO: 'Cần làm',
-  IN_PROGRESS: 'Đang làm',
-  REVIEW: 'Đang duyệt',
-  DONE: 'Hoàn thành',
-};
-const PRIORITY_LABELS: Record<TaskPriority, string> = {
-  LOW: 'Thấp',
-  MEDIUM: 'Trung bình',
-  HIGH: 'Cao',
-  URGENT: 'Khẩn cấp',
-};
+const getStatusLabels = (text: (vietnamese: string, english: string) => string): Record<TaskStatus, string> => ({
+  TODO: text('Cần làm', 'To do'),
+  IN_PROGRESS: text('Đang làm', 'In progress'),
+  REVIEW: text('Đang duyệt', 'In review'),
+  DONE: text('Hoàn thành', 'Done'),
+});
+const getPriorityLabels = (text: (vietnamese: string, english: string) => string): Record<TaskPriority, string> => ({
+  LOW: text('Thấp', 'Low'),
+  MEDIUM: text('Trung bình', 'Medium'),
+  HIGH: text('Cao', 'High'),
+  URGENT: text('Khẩn cấp', 'Urgent'),
+});
 const STATUS_COLORS: Record<TaskStatus, string> = {
   TODO: 'bg-slate-500',
   IN_PROGRESS: 'bg-sky-500',
@@ -77,10 +78,12 @@ const loadDashboardResources = async (): Promise<DashboardResources> => {
   return { organizations, projects: projectPages.flat() };
 };
 
-const formatDate = (value?: string | null): string => {
-  if (!value) return 'Chưa thiết lập';
+const formatDate = (value: string | null | undefined, language: 'vi' | 'en'): string => {
+  if (!value) return language === 'vi' ? 'Chưa thiết lập' : 'Not set';
   const date = new Date(value.slice(0, 10) + 'T00:00:00');
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('vi-VN');
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleDateString(language === 'vi' ? 'vi-VN' : 'en-US');
 };
 
 const StatCard: React.FC<{
@@ -131,8 +134,10 @@ const SectionTitle: React.FC<{ children: React.ReactNode }> = ({ children }) => 
 const TaskRows: React.FC<{
   tasks: TaskResponse[];
   projectsById: Map<string, Project>;
+  statusLabels: Record<TaskStatus, string>;
+  language: 'vi' | 'en';
   empty: string;
-}> = ({ tasks, projectsById, empty }) => (
+}> = ({ tasks, projectsById, statusLabels, language, empty }) => (
   <div className="space-y-2">
     {tasks.length === 0 ? (
       <p className="rounded-lg bg-gray-50 px-4 py-4 text-xs text-gray-500">{empty}</p>
@@ -152,11 +157,11 @@ const TaskRows: React.FC<{
             <span className="min-w-0">
               <span className="block truncate text-sm font-medium text-gray-900">{task.title}</span>
               <span className="mt-0.5 block truncate text-xs text-gray-500">
-                {project?.name ?? 'Dự án'} · {STATUS_LABELS[task.status]}
+                {project?.name ?? (language === 'vi' ? 'Dự án' : 'Project')} · {statusLabels[task.status]}
               </span>
             </span>
             <span className="shrink-0 text-xs font-medium text-rose-700">
-              {formatDate(task.dueDate)}
+              {formatDate(task.dueDate, language)}
             </span>
           </Link>
         );
@@ -170,6 +175,7 @@ const DashboardSection: React.FC<DashboardSectionProps> = ({
   onModeChange,
   onContextChange,
 }) => {
+  const { language, text } = useLanguage();
   const userId = useAuthStore((state) => state.user?.id);
   const [organizationId, setOrganizationId] = useState('');
   const [projectId, setProjectId] = useState('');
@@ -242,16 +248,16 @@ const DashboardSection: React.FC<DashboardSectionProps> = ({
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-xl font-bold text-gray-900">Tổng quan công việc</h1>
+            <h1 className="text-xl font-bold text-gray-900">{text('Tổng quan công việc', 'Work overview')}</h1>
             <p className="mt-0.5 text-xs text-gray-500">
-              Theo dõi tiến độ, hạn chót và tải công việc ngay tại trang chủ
+              {text('Theo dõi tiến độ, hạn chót và tải công việc ngay tại trang chủ', 'Track progress, deadlines, and workload from your dashboard')}
             </p>
           </div>
 
           {mode !== 'mine' && (
             <div className="flex flex-wrap items-center gap-2.5">
               <select
-                aria-label="Chọn tổ chức"
+                aria-label={text('Chọn tổ chức', 'Select organization')}
                 value={currentOrganizationId}
                 onChange={(event) => {
                   const nextId = event.target.value;
@@ -276,7 +282,7 @@ const DashboardSection: React.FC<DashboardSectionProps> = ({
 
               {mode === 'project' && (
                 <select
-                  aria-label="Chọn dự án"
+                  aria-label={text('Chọn dự án', 'Select project')}
                   value={currentProjectId}
                   onChange={(event) => setProjectId(event.target.value)}
                   className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-gray-800 shadow-sm focus:border-teal-600 focus:outline-none focus:ring-1 focus:ring-teal-600"
@@ -296,7 +302,7 @@ const DashboardSection: React.FC<DashboardSectionProps> = ({
         <div
           className="flex flex-wrap items-center gap-2"
           role="tablist"
-          aria-label="Phạm vi thống kê"
+          aria-label={text('Phạm vi thống kê', 'Dashboard scope')}
         >
           <button
             type="button"
@@ -309,7 +315,7 @@ const DashboardSection: React.FC<DashboardSectionProps> = ({
                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
             }`}
           >
-            Dự án
+            {text('Dự án', 'Project')}
           </button>
           <button
             type="button"
@@ -322,7 +328,7 @@ const DashboardSection: React.FC<DashboardSectionProps> = ({
                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
             }`}
           >
-            Việc của tôi
+            {text('Việc của tôi', 'My tasks')}
           </button>
           {isOwner && (
             <button
@@ -336,7 +342,7 @@ const DashboardSection: React.FC<DashboardSectionProps> = ({
                   : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
               }`}
             >
-              Tổ chức
+              {text('Tổ chức', 'Organization')}
             </button>
           )}
         </div>
@@ -361,41 +367,51 @@ const DashboardSection: React.FC<DashboardSectionProps> = ({
           <OrganizationView query={organizationQuery} getName={names.getName} />
         ) : (
           <p className="rounded-xl border border-gray-200 bg-white p-4 text-sm text-gray-500">
-            Chỉ Owner mới xem được thống kê cấp tổ chức.
+            {text('Chỉ Owner mới xem được thống kê cấp tổ chức.', 'Only organization owners can view organization statistics.')}
           </p>
         ))}
     </section>
   );
 };
 
-const DashboardLoading: React.FC = () => (
-  <div className="grid grid-cols-2 gap-3 md:grid-cols-6" aria-label="Đang tải thống kê">
-    {Array.from({ length: 6 }, (_, index) => (
-      <div key={index} className="h-24 animate-pulse rounded-xl bg-gray-200" />
-    ))}
-  </div>
-);
+const DashboardLoading: React.FC = () => {
+  const { text } = useLanguage();
+  return (
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-6" aria-label={text('Đang tải thống kê', 'Loading statistics')}>
+      {Array.from({ length: 6 }, (_, index) => (
+        <div key={index} className="h-24 animate-pulse rounded-xl bg-gray-200" />
+      ))}
+    </div>
+  );
+};
 
-const ErrorMessage: React.FC<{ error: unknown }> = ({ error }) => (
-  <p
-    role="alert"
-    className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-  >
-    {normalizeError(error).message || 'Không thể tải thống kê.'}
-  </p>
-);
+const ErrorMessage: React.FC<{ error: unknown }> = ({ error }) => {
+  const { language, text } = useLanguage();
+  return (
+    <p
+      role="alert"
+      className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+    >
+      {language === 'vi'
+        ? normalizeError(error).message || text('Không thể tải thống kê.', 'Could not load statistics.')
+        : text('Không thể tải thống kê.', 'Could not load statistics.')}
+    </p>
+  );
+};
 
 const ProjectView: React.FC<{
   query: ReturnType<typeof useQuery<ProjectDashboard>>;
   names: (id?: string | null) => string;
 }> = ({ query, names }) => {
+  const { language, text } = useLanguage();
+  const statusLabels = getStatusLabels(text);
   if (query.isLoading) return <DashboardLoading />;
   if (query.isError) return <ErrorMessage error={query.error} />;
   const data = query.data;
   if (!data) {
     return (
       <div className="rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-500">
-        Chọn một dự án để xem thống kê.
+        {text('Chọn một dự án để xem thống kê.', 'Select a project to view its statistics.')}
       </div>
     );
   }
@@ -405,46 +421,46 @@ const ProjectView: React.FC<{
       {/* 6 KPI Cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <StatCard
-          label="Tổng số task"
+          label={text('Tổng số task', 'Total tasks')}
           value={data.totalTasks}
-          detail={`${data.completedTasks} đã hoàn thành`}
+          detail={`${data.completedTasks} ${text('đã hoàn thành', 'completed')}`}
         />
         <StatCard
-          label="Hoàn thành"
+          label={text('Hoàn thành', 'Completed')}
           value={`${data.completionPercent}%`}
           detail={`${data.completedTasks} / ${data.totalTasks} task`}
           accent="text-teal-700"
         />
         <StatCard
-          label="Quá hạn"
+          label={text('Quá hạn', 'Overdue')}
           value={data.overdueTasks}
           accent={data.overdueTasks ? 'text-rose-700' : 'text-gray-900'}
         />
         <StatCard
-          label="Đến hạn 7 ngày"
+          label={text('Đến hạn 7 ngày', 'Due in 7 days')}
           value={data.dueSoonTasks}
           accent="text-amber-600"
         />
-        <StatCard label="Chưa giao" value={data.unassignedTasks} />
+        <StatCard label={text('Chưa giao', 'Unassigned')} value={data.unassignedTasks} />
         <StatCard
-          label="Cycle time trung bình"
-          value={data.cycleTimeSampleCount ? `${data.averageCycleTimeDays} ngày` : '--'}
-          detail={`${data.cycleTimeSampleCount} task đã đo`}
+          label={text('Cycle time trung bình', 'Average cycle time')}
+          value={data.cycleTimeSampleCount ? `${data.averageCycleTimeDays} ${text('ngày', 'days')}` : '--'}
+          detail={`${data.cycleTimeSampleCount} ${text('task đã đo', 'tasks measured')}`}
         />
       </div>
 
       {/* Middle 2 Cards: Tiến độ so với thời gian & Tải công việc theo thành viên */}
       <div className="grid gap-4 md:grid-cols-2">
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <SectionTitle>Tiến độ so với thời gian</SectionTitle>
+          <SectionTitle>{text('Tiến độ so với thời gian', 'Progress over time')}</SectionTitle>
           <div className="space-y-0.5 text-xs text-gray-600">
-            <p>Bắt đầu: {formatDate(data.startDate)}</p>
-            <p>Kết thúc: {formatDate(data.endDate)}</p>
+            <p>{text('Bắt đầu:', 'Start:')} {formatDate(data.startDate, language)}</p>
+            <p>{text('Kết thúc:', 'End:')} {formatDate(data.endDate, language)}</p>
           </div>
           <div className="mt-4 space-y-3">
             <div>
               <div className="mb-1 flex justify-between text-xs text-gray-700">
-                <span>Đã hoàn thành {data.completionPercent}%</span>
+                <span>{text('Đã hoàn thành', 'Completed')} {data.completionPercent}%</span>
                 <span className="font-medium text-gray-600">{data.completionPercent}%</span>
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-gray-100">
@@ -457,7 +473,7 @@ const ProjectView: React.FC<{
 
             <div>
               <div className="mb-1 flex justify-between text-xs text-gray-700">
-                <span>Kỳ vọng: {data.plannedCompletionPercent}%</span>
+                <span>{text('Kỳ vọng:', 'Planned:')} {data.plannedCompletionPercent}%</span>
                 <span className="font-medium text-gray-600">{data.plannedCompletionPercent}%</span>
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-gray-100">
@@ -472,9 +488,9 @@ const ProjectView: React.FC<{
 
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm flex flex-col justify-between">
           <div>
-            <SectionTitle>Tải công việc theo thành viên</SectionTitle>
+            <SectionTitle>{text('Tải công việc theo thành viên', 'Workload by member')}</SectionTitle>
             {data.memberWorkloads.length === 0 ? (
-              <p className="text-xs text-gray-500">Chưa có thành viên trong dự án.</p>
+              <p className="text-xs text-gray-500">{text('Chưa có thành viên trong dự án.', 'No members in this project yet.')}</p>
             ) : (
               <div className="space-y-2.5">
                 {data.memberWorkloads.slice(0, 4).map((member) => (
@@ -483,7 +499,7 @@ const ProjectView: React.FC<{
                       {names(member.userId)}
                     </p>
                     <p className="text-xs text-gray-500">
-                      {member.taskCount} task · {member.activeTaskCount} đang mở
+                      {member.taskCount} task · {member.activeTaskCount} {text('đang mở', 'active')}
                     </p>
                   </div>
                 ))}
@@ -512,26 +528,26 @@ const ProjectView: React.FC<{
       {/* Bottom 2 Compact Chart Cards: Burndown & Throughput */}
       <div className="grid gap-4 md:grid-cols-2">
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <SectionTitle>Burndown • task còn lại theo tuần</SectionTitle>
-          <BurndownCompact points={data.burndown} />
+          <SectionTitle>{text('Burndown • task còn lại theo tuần', 'Burndown • tasks remaining by week')}</SectionTitle>
+          <BurndownCompact points={data.burndown} language={language} text={text} />
         </div>
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <SectionTitle>Throughput • task hoàn thành mỗi tuần</SectionTitle>
-          <ThroughputCompact points={data.throughput} />
+          <SectionTitle>{text('Throughput • task hoàn thành mỗi tuần', 'Throughput • tasks completed per week')}</SectionTitle>
+          <ThroughputCompact points={data.throughput} language={language} text={text} />
         </div>
       </div>
 
       {/* Status & Priority breakdown */}
       <div className="grid gap-4 md:grid-cols-2">
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <SectionTitle>Task theo trạng thái</SectionTitle>
-          <BarList values={data.tasksByStatus} labels={STATUS_LABELS} colors={STATUS_COLORS} />
+          <SectionTitle>{text('Task theo trạng thái', 'Tasks by status')}</SectionTitle>
+          <BarList values={data.tasksByStatus} labels={statusLabels} colors={STATUS_COLORS} />
         </div>
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <SectionTitle>Task theo mức ưu tiên</SectionTitle>
+          <SectionTitle>{text('Task theo mức ưu tiên', 'Tasks by priority')}</SectionTitle>
           <BarList
             values={data.tasksByPriority}
-            labels={PRIORITY_LABELS}
+            labels={getPriorityLabels(text)}
             colors={PRIORITY_COLORS}
           />
         </div>
@@ -540,8 +556,12 @@ const ProjectView: React.FC<{
   );
 };
 
-const BurndownCompact: React.FC<{ points: ProjectDashboard['burndown'] }> = ({ points }) => {
-  if (points.length === 0) return <p className="text-xs text-gray-500">Chưa có dữ liệu lịch sử.</p>;
+const BurndownCompact: React.FC<{
+  points: ProjectDashboard['burndown'];
+  language: 'vi' | 'en';
+  text: (vietnamese: string, english: string) => string;
+}> = ({ points, language, text }) => {
+  if (points.length === 0) return <p className="text-xs text-gray-500">{text('Chưa có dữ liệu lịch sử.', 'No historical data yet.')}</p>;
   const first = points[0];
   const last = points[points.length - 1];
   const max = Math.max(1, ...points.map((p) => p.remainingTasks));
@@ -568,21 +588,25 @@ const BurndownCompact: React.FC<{ points: ProjectDashboard['burndown'] }> = ({ p
               className="text-teal-600"
             />
           </svg>
-          <span className="text-xs text-gray-500">12 tuần gần nhất</span>
+          <span className="text-xs text-gray-500">{text('12 tuần gần nhất', 'Last 12 weeks')}</span>
         </div>
         <span className="text-lg font-bold text-gray-900">
           {first.remainingTasks}→{last.remainingTasks}
         </span>
       </div>
       <p className="text-xs text-gray-500">
-        {formatDate(first.date)} → {formatDate(last.date)}
+        {formatDate(first.date, language)} → {formatDate(last.date, language)}
       </p>
     </div>
   );
 };
 
-const ThroughputCompact: React.FC<{ points: ProjectDashboard['throughput'] }> = ({ points }) => {
-  if (points.length === 0) return <p className="text-xs text-gray-500">Chưa có dữ liệu lịch sử.</p>;
+const ThroughputCompact: React.FC<{
+  points: ProjectDashboard['throughput'];
+  language: 'vi' | 'en';
+  text: (vietnamese: string, english: string) => string;
+}> = ({ points, language, text }) => {
+  if (points.length === 0) return <p className="text-xs text-gray-500">{text('Chưa có dữ liệu lịch sử.', 'No historical data yet.')}</p>;
   const first = points[0];
   const last = points[points.length - 1];
   const max = Math.max(1, ...points.map((p) => p.completedTasks));
@@ -594,7 +618,7 @@ const ThroughputCompact: React.FC<{ points: ProjectDashboard['throughput'] }> = 
           {points.map((p) => (
             <div
               key={p.weekStart}
-              title={`${formatDate(p.weekStart)}: ${p.completedTasks} task`}
+              title={`${formatDate(p.weekStart, language)}: ${p.completedTasks} ${text('task', 'tasks')}`}
               className="w-1.5 rounded-t bg-indigo-500"
               style={{
                 height: `${Math.max(p.completedTasks ? 20 : 8, (p.completedTasks / max) * 100)}%`,
@@ -607,7 +631,7 @@ const ThroughputCompact: React.FC<{ points: ProjectDashboard['throughput'] }> = 
         </span>
       </div>
       <p className="text-xs text-gray-500">
-        {formatDate(first.weekStart)} → {formatDate(last.weekStart)}
+        {formatDate(first.weekStart, language)} → {formatDate(last.weekStart, language)}
       </p>
     </div>
   );
@@ -617,6 +641,7 @@ const PersonalView: React.FC<{
   query: ReturnType<typeof useQuery<PersonalDashboard>>;
   projectsById: Map<string, Project>;
 }> = ({ query, projectsById }) => {
+  const { language, text } = useLanguage();
   if (query.isLoading) return <DashboardLoading />;
   if (query.isError) return <ErrorMessage error={query.error} />;
   const data = query.data;
@@ -628,41 +653,45 @@ const PersonalView: React.FC<{
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
-          label="Hoàn thành tuần này"
+          label={text('Hoàn thành tuần này', 'Completed this week')}
           value={data.completedThisWeek}
           accent="text-emerald-700"
         />
         <StatCard
-          label="Hoàn thành tháng này"
+          label={text('Hoàn thành tháng này', 'Completed this month')}
           value={data.completedThisMonth}
           accent="text-emerald-700"
         />
         <StatCard
-          label="Quá hạn"
+          label={text('Quá hạn', 'Overdue')}
           value={data.overdueTasks.length}
           accent={data.overdueTasks.length ? 'text-rose-700' : 'text-gray-900'}
         />
-        <StatCard label="Đến hạn 7 ngày" value={data.dueSoonTasks.length} accent="text-amber-700" />
+        <StatCard label={text('Đến hạn 7 ngày', 'Due in 7 days')} value={data.dueSoonTasks.length} accent="text-amber-700" />
       </div>
       <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-        <SectionTitle>Việc được giao cho tôi theo trạng thái</SectionTitle>
-        <BarList values={counts} labels={STATUS_LABELS} colors={STATUS_COLORS} />
+        <SectionTitle>{text('Việc được giao cho tôi theo trạng thái', 'My assigned tasks by status')}</SectionTitle>
+        <BarList values={counts} labels={getStatusLabels(text)} colors={STATUS_COLORS} />
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <SectionTitle>Task quá hạn</SectionTitle>
+          <SectionTitle>{text('Task quá hạn', 'Overdue tasks')}</SectionTitle>
           <TaskRows
             tasks={data.overdueTasks}
             projectsById={projectsById}
-            empty="Bạn không có task quá hạn."
+            statusLabels={getStatusLabels(text)}
+            language={language}
+            empty={text('Bạn không có task quá hạn.', 'You have no overdue tasks.')}
           />
         </div>
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <SectionTitle>Sắp đến hạn</SectionTitle>
+          <SectionTitle>{text('Sắp đến hạn', 'Due soon')}</SectionTitle>
           <TaskRows
             tasks={data.dueSoonTasks}
             projectsById={projectsById}
-            empty="Không có task đến hạn trong 7 ngày tới."
+            statusLabels={getStatusLabels(text)}
+            language={language}
+            empty={text('Không có task đến hạn trong 7 ngày tới.', 'No tasks are due in the next 7 days.')}
           />
         </div>
       </div>
@@ -674,6 +703,7 @@ const OrganizationView: React.FC<{
   query: ReturnType<typeof useQuery<OrganizationDashboard>>;
   getName: (id?: string | null) => string;
 }> = ({ query, getName }) => {
+  const { text } = useLanguage();
   if (query.isLoading) return <DashboardLoading />;
   if (query.isError) return <ErrorMessage error={query.error} />;
   const data = query.data;
@@ -682,16 +712,16 @@ const OrganizationView: React.FC<{
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Tổng số project" value={data.totalProjects} />
-        <StatCard label="Đang hoạt động" value={data.activeProjects} accent="text-teal-700" />
-        <StatCard label="Đã lưu trữ" value={data.archivedProjects} />
-        <StatCard label="Thành viên" value={data.memberCount} />
+        <StatCard label={text('Tổng số project', 'Total projects')} value={data.totalProjects} />
+        <StatCard label={text('Đang hoạt động', 'Active')} value={data.activeProjects} accent="text-teal-700" />
+        <StatCard label={text('Đã lưu trữ', 'Archived')} value={data.archivedProjects} />
+        <StatCard label={text('Thành viên', 'Members')} value={data.memberCount} />
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <SectionTitle>Tiến độ project</SectionTitle>
+          <SectionTitle>{text('Tiến độ project', 'Project progress')}</SectionTitle>
           {data.projects.length === 0 ? (
-            <p className="text-xs text-gray-500">Tổ chức chưa có project.</p>
+            <p className="text-xs text-gray-500">{text('Tổ chức chưa có project.', 'This organization has no projects yet.')}</p>
           ) : (
             <div className="max-h-80 space-y-3 overflow-y-auto">
               {data.projects.map((project) => (
@@ -713,7 +743,7 @@ const OrganizationView: React.FC<{
                       {project.completionPercent}% · {project.completedTasks}/{project.totalTasks}{' '}
                       task
                     </span>
-                    <span>{project.overdueTasks} quá hạn</span>
+                    <span>{project.overdueTasks} {text('quá hạn', 'overdue')}</span>
                   </div>
                 </div>
               ))}
@@ -721,9 +751,9 @@ const OrganizationView: React.FC<{
           )}
         </div>
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <SectionTitle>Tải công việc toàn tổ chức</SectionTitle>
+          <SectionTitle>{text('Tải công việc toàn tổ chức', 'Organization workload')}</SectionTitle>
           {data.memberWorkloads.length === 0 ? (
-            <p className="text-xs text-gray-500">Chưa có thành viên.</p>
+            <p className="text-xs text-gray-500">{text('Chưa có thành viên.', 'No members yet.')}</p>
           ) : (
             <div className="max-h-80 space-y-3 overflow-y-auto">
               {data.memberWorkloads
@@ -734,7 +764,7 @@ const OrganizationView: React.FC<{
                     <div className="mb-1 flex justify-between gap-3 text-xs">
                       <span className="truncate text-gray-700">{getName(member.userId)}</span>
                       <span className="shrink-0 text-gray-600">
-                        {member.activeTaskCount} đang mở · {member.taskCount} tổng
+                        {member.activeTaskCount} {text('đang mở', 'active')} · {member.taskCount} {text('tổng', 'total')}
                       </span>
                     </div>
                     <div className="h-2 rounded-full bg-gray-100">

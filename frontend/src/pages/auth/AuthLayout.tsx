@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 interface AuthLayoutProps {
   title: string;
@@ -24,12 +25,12 @@ const CheckIcon = ({ className = "" }: { className?: string }) => (
   </svg>
 );
 
-const AuthIllustration = () => (
+const AuthIllustration = ({ label }: { label: string }) => (
   <svg
     viewBox="0 0 440 250"
     className="h-auto w-full max-w-[440px]"
     role="img"
-    aria-label="Minh họa danh sách công việc và đồng hồ"
+    aria-label={label}
   >
     <defs>
       <linearGradient id="task-card" x1="0" x2="1" y1="0" y2="1">
@@ -70,14 +71,20 @@ const AuthIllustration = () => (
   </svg>
 );
 
-export const AuthLayout = ({ title, subtitle, children }: AuthLayoutProps) => (
+export const AuthLayout = ({ title, subtitle, children }: AuthLayoutProps) => {
+  const { language, toggleLanguage, t, text } = useLanguage();
+  return (
   <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#f3f6ff] px-4 py-8 sm:px-8 lg:py-12">
+    <button type="button" onClick={toggleLanguage} aria-label={t("switchLanguage")} title={t("switchLanguage")} className="absolute right-5 top-5 z-20 inline-flex items-center gap-1 rounded-full p-2 text-sm font-semibold text-slate-600 hover:bg-white/80">
+      <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeWidth={1.8} d="M3 12h18M12 3a15 15 0 010 18M12 3a15 15 0 000 18" /></svg>
+      {language.toUpperCase()}
+    </button>
     <div className="pointer-events-none absolute -right-36 -top-56 h-[440px] w-[440px] rounded-full border-[64px] border-blue-100/60" />
     <div className="pointer-events-none absolute -bottom-64 -left-48 h-[470px] w-[650px] rounded-[50%] bg-gradient-to-tr from-blue-200/60 to-blue-50/20" />
     <div className="pointer-events-none absolute -left-28 -top-40 h-[360px] w-[360px] rounded-full bg-white/70 blur-3xl" />
 
     <div className="relative z-10 grid w-full max-w-[1136px] items-center gap-8 lg:grid-cols-[minmax(0,1fr)_496px] lg:gap-16">
-      <section className="hidden px-2 lg:block" aria-label="Giới thiệu TaskFlow">
+      <section className="hidden px-2 lg:block" aria-label={text("Giới thiệu TaskFlow", "About TaskFlow")}>
         <div className="mb-9 flex items-center gap-4">
           <span className="flex h-[50px] w-[50px] items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 text-white shadow-lg shadow-blue-200">
             <CheckIcon />
@@ -88,17 +95,17 @@ export const AuthLayout = ({ title, subtitle, children }: AuthLayoutProps) => (
         </div>
 
         <h1 className="max-w-[510px] text-[44px] font-bold leading-[1.13] tracking-tight text-[#17294e] xl:text-[48px]">
-          Organize your work,
+          {text("Sắp xếp công việc,", "Organize your work,")}
           <span className="relative mt-1 block w-fit text-blue-600">
-            get more done
+            {text("hoàn thành nhiều hơn", "get more done")}
             <span className="absolute -bottom-1 left-[56%] h-[3px] w-28 -rotate-2 rounded-full bg-blue-400" />
           </span>
         </h1>
         <p className="mt-7 max-w-[370px] text-[18px] leading-7 text-slate-500">
-          Lên kế hoạch, theo dõi tiến độ và hoàn thành công việc dễ dàng hơn.
+          {text("Lên kế hoạch, theo dõi tiến độ và hoàn thành công việc dễ dàng hơn.", "Plan, track progress, and get your work done with ease.")}
         </p>
         <div className="mt-7">
-          <AuthIllustration />
+          <AuthIllustration label={text("Minh họa danh sách công việc và đồng hồ", "Task list and clock illustration")} />
         </div>
       </section>
 
@@ -121,4 +128,5 @@ export const AuthLayout = ({ title, subtitle, children }: AuthLayoutProps) => (
       </section>
     </div>
   </main>
-);
+  );
+};

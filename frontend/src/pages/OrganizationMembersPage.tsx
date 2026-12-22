@@ -9,11 +9,18 @@ import { ConfirmDialog } from "../components/common/ConfirmDialog";
 import { normalizeError } from "../api/client";
 import { MemberChatLauncher } from "../components/chat/MemberChatLauncher";
 import type { OrganizationMember, Invitation, Organization } from "../types";
+import { useLanguage } from "../i18n/LanguageContext";
 
 export const OrganizationMembersPage: React.FC = () => {
   const { orgId } = useParams<{ orgId: string }>();
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((s) => s.user);
+  const { language, text } = useLanguage();
+  const roleLabel = (role: string) => {
+    if (role === "OWNER" || role === "ORGANIZATION_OWNER") return text("Chủ sở hữu", "Owner");
+    if (role === "ADMIN") return text("Quản trị viên", "Administrator");
+    return text("Thành viên", "Member");
+  };
 
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [memberToRemove, setMemberToRemove] = useState<OrganizationMember | null>(null);
@@ -78,7 +85,7 @@ export const OrganizationMembersPage: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ["orgMembers", orgId] });
       setNotification({
         type: "success",
-        message: "Cập nhật vai trò thành công!",
+        message: text("Cập nhật vai trò thành công!", "Role updated successfully!"),
       });
     },
     onError: (err: unknown) => {
@@ -86,18 +93,18 @@ export const OrganizationMembersPage: React.FC = () => {
       if (norm.status === 403) {
         setNotification({
           type: "error",
-          message: "Bạn không có quyền thay đổi vai trò thành viên.",
+          message: text("Bạn không có quyền thay đổi vai trò thành viên.", "You cannot change this member's role."),
         });
       } else if (norm.status === 409 || norm.status === 422) {
         setNotification({
           type: "error",
           message:
-            norm.message || "Không thể hạ quyền Owner duy nhất của tổ chức.",
+            language === "vi" ? norm.message || "Không thể hạ quyền Owner duy nhất của tổ chức." : "The organization's only owner cannot be demoted.",
         });
       } else {
         setNotification({
           type: "error",
-          message: norm.message || "Lỗi thay đổi vai trò",
+          message: language === "vi" ? norm.message || "Lỗi thay đổi vai trò" : "Could not update the role.",
         });
       }
     },
@@ -111,7 +118,7 @@ export const OrganizationMembersPage: React.FC = () => {
       setMemberToRemove(null);
       setNotification({
         type: "success",
-        message: "Đã xóa thành viên khỏi tổ chức.",
+        message: text("Đã xóa thành viên khỏi tổ chức.", "Member removed from the organization."),
       });
     },
     onError: (err: unknown) => {
@@ -119,18 +126,18 @@ export const OrganizationMembersPage: React.FC = () => {
       if (norm.status === 403) {
         setNotification({
           type: "error",
-          message: "Bạn không có quyền xóa thành viên này.",
+          message: text("Bạn không có quyền xóa thành viên này.", "You cannot remove this member."),
         });
       } else if (norm.status === 409 || norm.status === 422) {
         setNotification({
           type: "error",
           message:
-            norm.message || "Không thể xóa chủ sở hữu (Owner) cuối cùng của tổ chức.",
+            language === "vi" ? norm.message || "Không thể xóa chủ sở hữu (Owner) cuối cùng của tổ chức." : "The organization's only owner cannot be removed.",
         });
       } else {
         setNotification({
           type: "error",
-          message: norm.message || "Lỗi xóa thành viên",
+          message: language === "vi" ? norm.message || "Lỗi xóa thành viên" : "Could not remove the member.",
         });
       }
       setMemberToRemove(null);
@@ -145,14 +152,14 @@ export const OrganizationMembersPage: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ["orgInvitations", orgId] });
       setNotification({
         type: "success",
-        message: "Đã thu hồi lời mời thành công.",
+        message: text("Đã thu hồi lời mời thành công.", "Invitation revoked."),
       });
     },
     onError: (err: unknown) => {
       const norm = normalizeError(err);
       setNotification({
         type: "error",
-        message: norm.message || "Lỗi thu hồi lời mời",
+        message: language === "vi" ? norm.message || "Lỗi thu hồi lời mời" : "Could not revoke the invitation.",
       });
     },
   });
@@ -160,7 +167,7 @@ export const OrganizationMembersPage: React.FC = () => {
   if (!orgId) {
     return (
       <div className="p-6 bg-white rounded-lg shadow-sm border border-gray-200">
-        <p className="text-gray-600">Vui lòng chọn một tổ chức hợp lệ.</p>
+        <p className="text-gray-600">{text("Vui lòng chọn một tổ chức hợp lệ.", "Please select a valid organization.")}</p>
       </div>
     );
   }
@@ -172,16 +179,16 @@ export const OrganizationMembersPage: React.FC = () => {
         <div>
           <div className="flex items-center gap-2 text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
             <Link to={`/orgs/${orgId}`} className="hover:text-blue-700">
-              {orgData?.name || "Tổ chức"}
+              {orgData?.name || text("Tổ chức", "Organization")}
             </Link>
             <span>/</span>
-            <span>Thành viên</span>
+            <span>{text("Thành viên", "Members")}</span>
           </div>
           <h1 className="text-2xl font-bold text-gray-900">
-            Quản lý thành viên & Lời mời
+            {text("Quản lý thành viên & Lời mời", "Members & invitations")}
           </h1>
           <p className="text-sm text-gray-500 mt-0.5">
-            Xem danh sách thành viên, phân quyền và quản lý lời mời tham gia
+            {text("Xem danh sách thành viên, phân quyền và quản lý lời mời tham gia", "View members, manage roles, and review invitations")}
           </p>
         </div>
 
@@ -194,7 +201,7 @@ export const OrganizationMembersPage: React.FC = () => {
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
-            Mời thành viên
+            {text("Mời thành viên", "Invite member")}
           </button>
         )}
       </div>
@@ -223,26 +230,26 @@ export const OrganizationMembersPage: React.FC = () => {
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
         <div className="px-6 py-4 border-b border-gray-200 bg-gray-50/50 flex items-center justify-between">
           <h2 className="text-base font-semibold text-gray-900">
-            Thành viên hiện tại ({members.length})
+            {text("Thành viên hiện tại", "Current members")} ({members.length})
           </h2>
           {!isOwner && (
             <span className="text-xs text-gray-500 bg-gray-100 px-2.5 py-1 rounded">
-              Chế độ xem (Chỉ Owner mới có quyền chỉnh sửa)
+              {text("Chế độ xem (Chỉ Owner mới có quyền chỉnh sửa)", "View only (only owners can make changes)")}
             </span>
           )}
         </div>
 
         {isMembersLoading ? (
           <div className="p-8 text-center text-gray-500 text-sm animate-pulse">
-            Đang tải danh sách thành viên...
+            {text("Đang tải danh sách thành viên...", "Loading members...")}
           </div>
         ) : isMembersError ? (
           <div className="p-6 text-center text-red-600 text-sm">
-            {normalizeError(membersError).message || "Không thể tải danh sách thành viên"}
+            {language === "vi" ? normalizeError(membersError).message || "Không thể tải danh sách thành viên" : "Could not load members."}
           </div>
         ) : members.length === 0 ? (
           <div className="p-8 text-center text-gray-500 text-sm">
-            Chưa có thành viên nào trong tổ chức.
+            {text("Chưa có thành viên nào trong tổ chức.", "There are no members in this organization yet.")}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -250,17 +257,17 @@ export const OrganizationMembersPage: React.FC = () => {
               <thead className="bg-gray-50 text-gray-600 font-medium text-xs uppercase tracking-wider">
                 <tr>
                   <th scope="col" className="px-6 py-3 text-left">
-                    Tên hiển thị / Thành viên
+                    {text("Tên hiển thị / Thành viên", "Display name / Member")}
                   </th>
                   <th scope="col" className="px-6 py-3 text-left">
-                    Vai trò
+                    {text("Vai trò", "Role")}
                   </th>
                   <th scope="col" className="px-6 py-3 text-left">
-                    Trạng thái
+                    {text("Trạng thái", "Status")}
                   </th>
                   {isOwner && (
                     <th scope="col" className="px-6 py-3 text-right">
-                      Thao tác
+                      {text("Thao tác", "Actions")}
                     </th>
                   )}
                 </tr>
@@ -283,7 +290,7 @@ export const OrganizationMembersPage: React.FC = () => {
                               <span>{displayName}</span>
                               {isCurrent && (
                                 <span className="text-[10px] bg-blue-100 text-blue-800 font-semibold px-1.5 py-0.5 rounded">
-                                  Bạn
+                                  {text("Bạn", "You")}
                                 </span>
                               )}
                             </div>
@@ -307,8 +314,8 @@ export const OrganizationMembersPage: React.FC = () => {
                             disabled={updateRoleMutation.isPending}
                             className="bg-white border border-gray-300 rounded px-2.5 py-1 text-xs font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer"
                           >
-                            <option value="MEMBER">Thành viên (Member)</option>
-                            <option value="OWNER">Chủ sở hữu (Owner)</option>
+                            <option value="MEMBER">{text("Thành viên", "Member")}</option>
+                            <option value="OWNER">{text("Chủ sở hữu", "Owner")}</option>
                           </select>
                         ) : (
                           <span
@@ -320,11 +327,7 @@ export const OrganizationMembersPage: React.FC = () => {
                                 : "bg-gray-100 text-gray-800"
                             }`}
                           >
-                            {isOwnerRole(member.role)
-                              ? "Chủ sở hữu"
-                              : member.role === "ADMIN"
-                              ? "Quản trị viên"
-                              : "Thành viên"}
+                            {roleLabel(member.role)}
                           </span>
                         )}
                       </td>
@@ -332,21 +335,21 @@ export const OrganizationMembersPage: React.FC = () => {
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className="inline-flex items-center gap-1.5 text-xs text-green-700 font-medium">
                           <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
-                          {member.status === "ACTIVE" ? "Đang hoạt động" : member.status}
+                          {member.status === "ACTIVE" ? text("Đang hoạt động", "Active") : member.status}
                         </span>
                       </td>
 
                       {isOwner && (
                         <td className="px-6 py-4 whitespace-nowrap text-right text-xs">
                           {isCurrent ? (
-                            <span className="text-gray-400 italic">Không thể tự xóa</span>
+                            <span className="text-gray-400 italic">{text("Không thể tự xóa", "You cannot remove yourself")}</span>
                           ) : (
                             <button
                               type="button"
                               onClick={() => setMemberToRemove(member)}
                               className="text-red-600 hover:text-red-800 font-medium transition"
                             >
-                              Xóa khỏi tổ chức
+                              {text("Xóa khỏi tổ chức", "Remove from organization")}
                             </button>
                           )}
                         </td>
@@ -365,20 +368,20 @@ export const OrganizationMembersPage: React.FC = () => {
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
           <div className="px-6 py-4 border-b border-gray-200 bg-gray-50/50">
             <h2 className="text-base font-semibold text-gray-900">
-              Lời mời đang chờ ({pendingInvitations.length})
+              {text("Lời mời đang chờ", "Pending invitations")} ({pendingInvitations.length})
             </h2>
             <p className="text-xs text-gray-500 mt-0.5">
-              Danh sách những người đã được mời nhưng chưa xác nhận tham gia
+              {text("Danh sách những người đã được mời nhưng chưa xác nhận tham gia", "People invited who have not joined yet")}
             </p>
           </div>
 
           {isInvitationsLoading ? (
             <div className="p-6 text-center text-gray-500 text-sm animate-pulse">
-              Đang tải danh sách lời mời...
+              {text("Đang tải danh sách lời mời...", "Loading invitations...")}
             </div>
           ) : pendingInvitations.length === 0 ? (
             <div className="p-6 text-center text-gray-500 text-sm">
-              Không có lời mời nào đang chờ.
+              {text("Không có lời mời nào đang chờ.", "There are no pending invitations.")}
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -386,16 +389,16 @@ export const OrganizationMembersPage: React.FC = () => {
                 <thead className="bg-gray-50 text-gray-600 font-medium text-xs uppercase tracking-wider">
                   <tr>
                     <th scope="col" className="px-6 py-3 text-left">
-                      Email người nhận
+                      {text("Email người nhận", "Recipient email")}
                     </th>
                     <th scope="col" className="px-6 py-3 text-left">
-                      Vai trò mời
+                      {text("Vai trò mời", "Invited role")}
                     </th>
                     <th scope="col" className="px-6 py-3 text-left">
-                      Hết hạn
+                      {text("Hết hạn", "Expires")}
                     </th>
                     <th scope="col" className="px-6 py-3 text-right">
-                      Thao tác
+                      {text("Thao tác", "Actions")}
                     </th>
                   </tr>
                 </thead>
@@ -407,11 +410,11 @@ export const OrganizationMembersPage: React.FC = () => {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className="inline-flex px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-800">
-                          {inv.role}
+                          {roleLabel(inv.role)}
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-xs text-gray-500">
-                        {new Date(inv.expiresAt).toLocaleDateString("vi-VN")}
+                        {new Date(inv.expiresAt).toLocaleDateString(language === "vi" ? "vi-VN" : "en-US")}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right">
                         <button
@@ -420,7 +423,7 @@ export const OrganizationMembersPage: React.FC = () => {
                           disabled={revokeInvitationMutation.isPending}
                           className="text-xs text-red-600 hover:text-red-800 font-medium transition"
                         >
-                          Thu hồi
+                          {text("Thu hồi", "Revoke")}
                         </button>
                       </td>
                     </tr>
@@ -442,12 +445,13 @@ export const OrganizationMembersPage: React.FC = () => {
       {/* Confirm Dialog Xóa thành viên */}
       <ConfirmDialog
         isOpen={Boolean(memberToRemove)}
-        title="Xóa thành viên"
-        message={`Bạn có chắc chắn muốn xóa thành viên "${
-          memberToRemove ? getName(memberToRemove.userId) : ""
-        }" khỏi tổ chức? Họ sẽ mất quyền truy cập vào tất cả các dự án trong tổ chức này.`}
-        confirmText="Xóa thành viên"
-        cancelText="Hủy bỏ"
+        title={text("Xóa thành viên", "Remove member")}
+        message={text(
+          `Bạn có chắc chắn muốn xóa thành viên "${memberToRemove ? getName(memberToRemove.userId) : ""}" khỏi tổ chức? Họ sẽ mất quyền truy cập vào tất cả các dự án trong tổ chức này.`,
+          `Remove "${memberToRemove ? getName(memberToRemove.userId) : ""}" from this organization? They will lose access to all of its projects.`
+        )}
+        confirmText={text("Xóa thành viên", "Remove member")}
+        cancelText={text("Hủy bỏ", "Cancel")}
         isDestructive={true}
         isLoading={removeMemberMutation.isPending}
         onConfirm={() => {

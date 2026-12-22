@@ -7,6 +7,7 @@ import { ProjectMembersTab } from "../components/project/ProjectMembersTab";
 import { ProjectBoardTab } from "../components/project/ProjectBoardTab";
 import { ProjectHistoryTab } from "../components/project/ProjectHistoryTab";
 import { useUserNames } from "../hooks/useUserNames";
+import { useLanguage } from "../i18n/LanguageContext";
 
 type ProjectTabKey = "board" | "members" | "info" | "history";
 
@@ -38,11 +39,11 @@ const ROLE_LABELS: Record<string, string> = {
   VIEWER: "Người xem",
 };
 
-const formatDate = (value?: string): string => {
-  if (!value) return "Chưa thiết lập";
+const formatDate = (value: string | undefined, language: "vi" | "en"): string => {
+  if (!value) return language === "vi" ? "Chưa thiết lập" : "Not set";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString("vi-VN");
+  return date.toLocaleDateString(language === "vi" ? "vi-VN" : "en-US");
 };
 
 const parseTab = (raw: string | null): ProjectTabKey => {
@@ -53,6 +54,7 @@ const parseTab = (raw: string | null): ProjectTabKey => {
 };
 
 export const ProjectDetailPage: React.FC = () => {
+  const { language, text } = useLanguage();
   const { projectId, orgId: paramOrgId } = useParams<{
     projectId: string;
     orgId?: string;
@@ -93,7 +95,7 @@ export const ProjectDetailPage: React.FC = () => {
   if (!projectId) {
     return (
       <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-        <p className="text-gray-600">Không tìm thấy mã dự án hợp lệ.</p>
+        <p className="text-gray-600">{text("Không tìm thấy mã dự án hợp lệ.", "The project ID is invalid.")}</p>
       </div>
     );
   }
@@ -101,7 +103,7 @@ export const ProjectDetailPage: React.FC = () => {
   if (isLoading) {
     return (
       <div className="max-w-6xl mx-auto bg-white p-8 rounded-lg shadow-sm border border-gray-200 text-center text-gray-500 text-sm animate-pulse">
-        Đang tải thông tin dự án...
+        {text("Đang tải thông tin dự án...", "Loading project...")}
       </div>
     );
   }
@@ -112,25 +114,25 @@ export const ProjectDetailPage: React.FC = () => {
       <div className="max-w-6xl mx-auto bg-white p-8 rounded-lg shadow-sm border border-red-200 text-center space-y-3">
         <h2 className="text-lg font-semibold text-red-700">
           {norm.status === 403
-            ? "Bạn không có quyền truy cập dự án này"
+            ? text("Bạn không có quyền truy cập dự án này", "You do not have access to this project")
             : norm.status === 404
-            ? "Không tìm thấy dự án"
-            : "Không thể tải thông tin dự án"}
+            ? text("Không tìm thấy dự án", "Project not found")
+            : text("Không thể tải thông tin dự án", "Could not load the project")}
         </h2>
-        <p className="text-sm text-gray-600">{norm.message}</p>
+        <p className="text-sm text-gray-600">{language === "vi" ? norm.message : text("Đã có lỗi xảy ra.", "Something went wrong.")}</p>
         <div className="flex justify-center gap-3 pt-2">
           <button
             type="button"
             onClick={() => refetch()}
             className="px-4 py-2 text-sm font-medium text-blue-700 border border-blue-200 rounded-md hover:bg-blue-50"
           >
-            Thử lại
+            {text("Thử lại", "Try again")}
           </button>
           <Link
             to={paramOrgId ? `/orgs/${paramOrgId}/projects` : "/organizations"}
             className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200"
           >
-            Quay lại
+            {text("Quay lại", "Go back")}
           </Link>
         </div>
       </div>
@@ -152,7 +154,7 @@ export const ProjectDetailPage: React.FC = () => {
                   to={`/orgs/${resolvedOrgId}/projects`}
                   className="hover:text-blue-700"
                 >
-                  Danh sách dự án
+                  {text("Danh sách dự án", "Projects")}
                 </Link>
                 <span>/</span>
                 <span className="truncate max-w-xs">{project.name}</span>
@@ -180,7 +182,7 @@ export const ProjectDetailPage: React.FC = () => {
                     "bg-gray-100 text-gray-700"
                   }`}
                 >
-                  Ưu tiên: {PRIORITY_LABELS[project.priority] || project.priority}
+                  {text("Ưu tiên:", "Priority:")} {text(PRIORITY_LABELS[project.priority] || project.priority, project.priority === "LOW" ? "Low" : project.priority === "MEDIUM" ? "Medium" : project.priority === "HIGH" ? "High" : project.priority === "URGENT" ? "Urgent" : project.priority)}
                 </span>
               )}
             </div>
@@ -191,8 +193,8 @@ export const ProjectDetailPage: React.FC = () => {
 
           {project.myProjectRole && (
             <div className="flex-shrink-0 text-xs bg-blue-50 text-blue-800 border border-blue-200 px-3 py-1.5 rounded-md font-medium">
-              Vai trò của bạn:{" "}
-              {ROLE_LABELS[project.myProjectRole] || project.myProjectRole}
+              {text("Vai trò của bạn:", "Your role:")}{" "}
+              {text(ROLE_LABELS[project.myProjectRole] || project.myProjectRole, ({ PROJECT_MANAGER: "Project manager (PM)", OWNER: "Owner", ADMIN: "Administrator", MEMBER: "Member", VIEWER: "Viewer" } as Record<string, string>)[project.myProjectRole] || project.myProjectRole)}
             </div>
           )}
         </div>
@@ -200,7 +202,7 @@ export const ProjectDetailPage: React.FC = () => {
         {/* Thanh Tabs */}
         <div
           role="tablist"
-          aria-label="Điều hướng dự án"
+          aria-label={text("Điều hướng dự án", "Project navigation")}
           className="mt-6 flex border-b border-gray-200 gap-6 overflow-x-auto"
         >
           <button
@@ -228,7 +230,7 @@ export const ProjectDetailPage: React.FC = () => {
                 : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
             }`}
           >
-            Thành viên
+            {text("Thành viên", "Members")}
           </button>
 
           <button
@@ -242,7 +244,7 @@ export const ProjectDetailPage: React.FC = () => {
                 : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
             }`}
           >
-            Thông tin
+            {text("Thông tin", "Details")}
           </button>
 
           <button
@@ -256,7 +258,7 @@ export const ProjectDetailPage: React.FC = () => {
                 : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
             }`}
           >
-            Lịch sử
+            {text("Lịch sử", "History")}
           </button>
         </div>
       </div>
@@ -275,7 +277,7 @@ export const ProjectDetailPage: React.FC = () => {
       )}
 
       {activeTab === "members" && (
-        <div role="tabpanel" aria-label="Thành viên">
+        <div role="tabpanel" aria-label={text("Thành viên", "Members")}>
           <ProjectMembersTab
             project={project}
             organizationId={resolvedOrgId}
@@ -284,7 +286,7 @@ export const ProjectDetailPage: React.FC = () => {
       )}
 
       {activeTab === "history" && (
-        <div role="tabpanel" aria-label="Lịch sử">
+        <div role="tabpanel" aria-label={text("Lịch sử", "History")}>
           <ProjectHistoryTab projectId={project.id} />
         </div>
       )}
@@ -292,55 +294,55 @@ export const ProjectDetailPage: React.FC = () => {
       {activeTab === "info" && (
         <div
           role="tabpanel"
-          aria-label="Thông tin"
+          aria-label={text("Thông tin", "Details")}
           className="bg-white p-6 rounded-lg shadow-sm border border-gray-200"
         >
           <h2 className="text-lg font-semibold text-gray-900 mb-4">
-            Thông tin chi tiết dự án
+            {text("Thông tin chi tiết dự án", "Project details")}
           </h2>
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm">
             <div>
-              <dt className="text-gray-500 font-medium">Tên dự án</dt>
+              <dt className="text-gray-500 font-medium">{text("Tên dự án", "Project name")}</dt>
               <dd className="mt-1 text-gray-900">{project.name}</dd>
             </div>
             <div>
-              <dt className="text-gray-500 font-medium">Trạng thái</dt>
+              <dt className="text-gray-500 font-medium">{text("Trạng thái", "Status")}</dt>
               <dd className="mt-1 text-gray-900">
                 {project.status
-                  ? STATUS_LABELS[project.status] || project.status
+                  ? text(STATUS_LABELS[project.status] || project.status, ({ ACTIVE: "Active", ARCHIVED: "Archived", CANCELLED: "Cancelled" } as Record<string, string>)[project.status] || project.status)
                   : "—"}
               </dd>
             </div>
             <div>
-              <dt className="text-gray-500 font-medium">Độ ưu tiên</dt>
+              <dt className="text-gray-500 font-medium">{text("Độ ưu tiên", "Priority")}</dt>
               <dd className="mt-1 text-gray-900">
                 {project.priority
-                  ? PRIORITY_LABELS[project.priority] || project.priority
+                  ? text(PRIORITY_LABELS[project.priority] || project.priority, project.priority === "LOW" ? "Low" : project.priority === "MEDIUM" ? "Medium" : project.priority === "HIGH" ? "High" : project.priority === "URGENT" ? "Urgent" : project.priority)
                   : "—"}
               </dd>
             </div>
             <div>
-              <dt className="text-gray-500 font-medium">Người tạo</dt>
+              <dt className="text-gray-500 font-medium">{text("Người tạo", "Created by")}</dt>
               <dd className="mt-1 text-gray-900">
                 {project.createdBy ? getName(project.createdBy) : "—"}
               </dd>
             </div>
             <div>
-              <dt className="text-gray-500 font-medium">Ngày bắt đầu</dt>
+              <dt className="text-gray-500 font-medium">{text("Ngày bắt đầu", "Start date")}</dt>
               <dd className="mt-1 text-gray-900">
-                {formatDate(project.startDate)}
+                {formatDate(project.startDate, language)}
               </dd>
             </div>
             <div>
-              <dt className="text-gray-500 font-medium">Ngày kết thúc</dt>
+              <dt className="text-gray-500 font-medium">{text("Ngày kết thúc", "End date")}</dt>
               <dd className="mt-1 text-gray-900">
-                {formatDate(project.endDate)}
+                {formatDate(project.endDate, language)}
               </dd>
             </div>
             <div className="sm:col-span-2">
-              <dt className="text-gray-500 font-medium">Mô tả</dt>
+              <dt className="text-gray-500 font-medium">{text("Mô tả", "Description")}</dt>
               <dd className="mt-1 text-gray-900 whitespace-pre-line">
-                {project.description || "Không có mô tả."}
+                {project.description || text("Không có mô tả.", "No description.")}
               </dd>
             </div>
           </dl>

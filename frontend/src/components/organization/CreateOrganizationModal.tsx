@@ -6,6 +6,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { organizationApi } from "../../api/organization";
 import { normalizeError } from "../../api/client";
 import type { Organization } from "../../types";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 const createOrgSchema = z.object({
   name: z
@@ -28,6 +29,7 @@ export const CreateOrganizationModal: React.FC<CreateOrganizationModalProps> = (
   onClose,
   onSuccess,
 }) => {
+  const { language, text } = useLanguage();
   const queryClient = useQueryClient();
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
@@ -61,7 +63,7 @@ export const CreateOrganizationModal: React.FC<CreateOrganizationModalProps> = (
     },
     onError: (err: unknown) => {
       const norm = normalizeError(err);
-      setErrorMessage(norm.message || "Tạo tổ chức thất bại");
+      setErrorMessage(language === "vi" ? norm.message || "Tạo tổ chức thất bại" : "Could not create the organization.");
     },
   });
 
@@ -102,13 +104,13 @@ export const CreateOrganizationModal: React.FC<CreateOrganizationModalProps> = (
               id="modal-headline"
               className="text-lg font-semibold text-gray-900"
             >
-              Tạo tổ chức mới
+              {text("Tạo tổ chức mới", "Create organization")}
             </h3>
             <button
               type="button"
               onClick={handleClose}
               disabled={createMutation.isPending}
-              aria-label="Đóng"
+              aria-label={text("Đóng", "Close")}
               className="rounded-md text-gray-400 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-600"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -131,12 +133,12 @@ export const CreateOrganizationModal: React.FC<CreateOrganizationModalProps> = (
                 htmlFor="org-name"
                 className="block text-sm font-medium text-gray-700 mb-1"
               >
-                Tên tổ chức <span className="text-red-500">*</span>
+                {text("Tên tổ chức", "Organization name")} <span className="text-red-500">*</span>
               </label>
               <input
                 id="org-name"
                 type="text"
-                placeholder="VD: Công ty Công nghệ TaskFlow"
+                placeholder={text("VD: Công ty Công nghệ TaskFlow", "e.g. TaskFlow Technology")}
                 {...register("name")}
                 className={`w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 ${
                   errors.name ? "border-red-500" : "border-gray-300"
@@ -153,12 +155,12 @@ export const CreateOrganizationModal: React.FC<CreateOrganizationModalProps> = (
                 htmlFor="org-description"
                 className="block text-sm font-medium text-gray-700 mb-1"
               >
-                Mô tả
+                {text("Mô tả", "Description")}
               </label>
               <textarea
                 id="org-description"
                 rows={3}
-                placeholder="Mô tả ngắn gọn về tổ chức hoặc đội ngũ làm việc..."
+                placeholder={text("Mô tả ngắn gọn về tổ chức hoặc đội ngũ làm việc...", "A short description of the organization or team...")}
                 {...register("description")}
                 className={`w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 ${
                   errors.description ? "border-red-500" : "border-gray-300"
@@ -180,7 +182,7 @@ export const CreateOrganizationModal: React.FC<CreateOrganizationModalProps> = (
                 disabled={createMutation.isPending}
                 className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 transition"
               >
-                Hủy bỏ
+                {text("Hủy bỏ", "Cancel")}
               </button>
               <button
                 type="submit"
@@ -193,7 +195,7 @@ export const CreateOrganizationModal: React.FC<CreateOrganizationModalProps> = (
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
                   </svg>
                 )}
-                {createMutation.isPending ? "Đang tạo..." : "Tạo tổ chức"}
+                {createMutation.isPending ? text("Đang tạo...", "Creating...") : text("Tạo tổ chức", "Create organization")}
               </button>
             </div>
           </form>

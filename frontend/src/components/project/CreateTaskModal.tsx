@@ -9,6 +9,7 @@ import { taskApi } from "../../api/task";
 import { normalizeError } from "../../api/client";
 import { useUserNames } from "../../hooks/useUserNames";
 import type { ProjectMember, TaskPriority } from "../../types";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 const createTaskSchema = z
   .object({
@@ -59,6 +60,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const { language, text } = useLanguage();
   const queryClient = useQueryClient();
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -117,25 +119,25 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
         assigneeIds: values.assigneeId ? [values.assigneeId] : [],
       }),
     onSuccess: () => {
-      toast.success("Đã tạo công việc mới thành công.");
+      toast.success(text("Đã tạo công việc mới thành công.", "Task created successfully."));
       queryClient.invalidateQueries({ queryKey: ["projectBoard", projectId] });
       queryClient.invalidateQueries({ queryKey: ["projectHistory", projectId] });
-      onSuccess?.("Đã tạo công việc mới thành công.");
+      onSuccess?.(text("Đã tạo công việc mới thành công.", "Task created successfully."));
       onClose();
     },
     onError: (err: unknown) => {
       const norm = normalizeError(err);
       if (norm.status === 403) {
-        setServerError("Bạn không có quyền tạo công việc trong dự án này.");
-        toast.error("Không có quyền tạo công việc.");
+        setServerError(text("Bạn không có quyền tạo công việc trong dự án này.", "You cannot create tasks in this project."));
+        toast.error(text("Không có quyền tạo công việc.", "You cannot create tasks."));
       } else if (norm.status === 422) {
         setServerError(
-          norm.message || "Không thể tạo công việc (kiểm tra trạng thái dự án hoặc người được giao)."
+          language === "vi" ? norm.message || "Không thể tạo công việc (kiểm tra trạng thái dự án hoặc người được giao)." : "Could not create the task. Check the project status and assignee."
         );
-        toast.error(norm.message || "Lỗi tạo công việc.");
+        toast.error(language === "vi" ? norm.message || "Lỗi tạo công việc." : "Could not create the task.");
       } else {
-        setServerError(norm.message || "Không thể tạo công việc mới.");
-        toast.error(norm.message || "Không thể tạo công việc.");
+        setServerError(language === "vi" ? norm.message || "Không thể tạo công việc mới." : "Could not create the task.");
+        toast.error(language === "vi" ? norm.message || "Không thể tạo công việc." : "Could not create the task.");
       }
     },
   });
@@ -167,13 +169,13 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
               id="create-task-title"
               className="text-lg font-semibold text-gray-900"
             >
-              Thêm công việc mới
+              {text("Thêm công việc mới", "Create a task")}
             </h3>
             <button
               type="button"
               onClick={onClose}
               disabled={createMutation.isPending}
-              aria-label="Đóng"
+              aria-label={text("Đóng", "Close")}
               className="text-gray-400 hover:text-gray-600 text-xl leading-none disabled:opacity-50"
             >
               &times;
@@ -195,18 +197,18 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                 htmlFor="create-task-title-input"
                 className="block text-sm font-medium text-gray-700 mb-1"
               >
-                Tiêu đề <span className="text-red-500">*</span>
+                {text("Tiêu đề", "Title")} <span className="text-red-500">*</span>
               </label>
               <input
                 id="create-task-title-input"
                 type="text"
                 {...register("title")}
-                placeholder="Nhập tiêu đề công việc..."
+                placeholder={text("Nhập tiêu đề công việc...", "Enter a task title...")}
                 className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
               />
               {errors.title && (
                 <p className="mt-1 text-xs text-red-600">
-                  {errors.title.message}
+                  {language === "vi" ? errors.title.message : errors.title.message === "Tiêu đề không được để trống" ? "Title is required." : "Title must be 255 characters or fewer."}
                 </p>
               )}
             </div>
@@ -216,18 +218,18 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                 htmlFor="create-task-description"
                 className="block text-sm font-medium text-gray-700 mb-1"
               >
-                Mô tả
+                {text("Mô tả", "Description")}
               </label>
               <textarea
                 id="create-task-description"
                 rows={3}
                 {...register("description")}
-                placeholder="Mô tả chi tiết yêu cầu công việc..."
+                placeholder={text("Mô tả chi tiết yêu cầu công việc...", "Describe the task...")}
                 className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
               />
               {errors.description && (
                 <p className="mt-1 text-xs text-red-600">
-                  {errors.description.message}
+                  {language === "vi" ? errors.description.message : "Description must be 4,000 characters or fewer."}
                 </p>
               )}
             </div>
@@ -238,7 +240,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                   htmlFor="create-task-priority"
                   className="block text-sm font-medium text-gray-700 mb-1"
                 >
-                  Độ ưu tiên
+                  {text("Độ ưu tiên", "Priority")}
                 </label>
                 <select
                   id="create-task-priority"
@@ -247,7 +249,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                 >
                   {PRIORITY_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
-                      {opt.label}
+                      {text(opt.label, ({ LOW: "Low", MEDIUM: "Medium", HIGH: "High", URGENT: "Urgent" } as Record<string, string>)[opt.value])}
                     </option>
                   ))}
                 </select>
@@ -258,14 +260,14 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                   htmlFor="create-task-assignee"
                   className="block text-sm font-medium text-gray-700 mb-1"
                 >
-                  Người được giao
+                  {text("Người được giao", "Assignee")}
                 </label>
                 <select
                   id="create-task-assignee"
                   {...register("assigneeId")}
                   className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
                 >
-                  <option value="">-- Chưa giao --</option>
+                  <option value="">-- {text("Chưa giao", "Unassigned")} --</option>
                   {activeMembers.map((member) => (
                     <option key={member.userId} value={member.userId}>
                       {getName(member.userId)}
@@ -281,7 +283,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                   htmlFor="create-task-start-date"
                   className="block text-sm font-medium text-gray-700 mb-1"
                 >
-                  Ngày bắt đầu
+                  {text("Ngày bắt đầu", "Start date")}
                 </label>
                 <input
                   id="create-task-start-date"
@@ -296,7 +298,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                   htmlFor="create-task-due-date"
                   className="block text-sm font-medium text-gray-700 mb-1"
                 >
-                  Hạn chót
+                  {text("Hạn chót", "Due date")}
                 </label>
                 <input
                   id="create-task-due-date"
@@ -306,7 +308,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                 />
                 {errors.dueDate && (
                   <p className="mt-1 text-xs text-red-600">
-                    {errors.dueDate.message}
+                    {language === "vi" ? errors.dueDate.message : "The due date must be on or after the start date."}
                   </p>
                 )}
               </div>
@@ -319,7 +321,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                 disabled={createMutation.isPending}
                 className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
               >
-                Hủy
+                {text("Hủy", "Cancel")}
               </button>
               <button
                 type="submit"
@@ -347,7 +349,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                     />
                   </svg>
                 )}
-                Tạo công việc
+                {text("Tạo công việc", "Create task")}
               </button>
             </div>
           </form>

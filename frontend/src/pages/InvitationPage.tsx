@@ -4,12 +4,14 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { organizationApi } from "../api/organization";
 import { useAuthStore } from "../store/auth";
 import { normalizeError, type ApiError } from "../api/client";
+import { useLanguage } from "../i18n/LanguageContext";
 
 export const InvitationPage: React.FC = () => {
   const { token } = useParams<{ token: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((s) => s.user);
+  const { language, text } = useLanguage();
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [errorType, setErrorType] = useState<"wrong_email" | "invalid_or_expired" | "conflict" | "general" | null>(null);
@@ -28,12 +30,12 @@ export const InvitationPage: React.FC = () => {
     ) {
       setErrorType("wrong_email");
       setErrorMessage(
-        "Lời mời này được gửi đến một địa chỉ email khác. Vui lòng đăng nhập đúng tài khoản email được mời để tiếp tục."
+        text("Lời mời này được gửi đến một địa chỉ email khác. Vui lòng đăng nhập đúng tài khoản email được mời để tiếp tục.", "This invitation was sent to a different email address. Sign in with the invited account to continue.")
       );
     } else if (norm.status === 409 || messageLower.includes("already a member")) {
       setErrorType("conflict");
       setErrorMessage(
-        "Bạn hiện đã là thành viên của tổ chức này rồi."
+        text("Bạn hiện đã là thành viên của tổ chức này rồi.", "You are already a member of this organization.")
       );
     } else if (
       norm.status === 422 ||
@@ -46,11 +48,11 @@ export const InvitationPage: React.FC = () => {
     ) {
       setErrorType("invalid_or_expired");
       setErrorMessage(
-        "Lời mời không hợp lệ, đã hết hạn hoặc đã được sử dụng trước đó."
+        text("Lời mời không hợp lệ, đã hết hạn hoặc đã được sử dụng trước đó.", "This invitation is invalid, expired, or has already been used.")
       );
     } else {
       setErrorType("general");
-      setErrorMessage(norm.message || "Đã xảy ra lỗi khi xử lý lời mời.");
+      setErrorMessage(language === "vi" ? norm.message || "Đã xảy ra lỗi khi xử lý lời mời." : "Could not process the invitation.");
     }
   };
 
@@ -60,7 +62,7 @@ export const InvitationPage: React.FC = () => {
     onSuccess: (data) => {
       setErrorMessage(null);
       setErrorType(null);
-      setSuccessMessage("Bạn đã tham gia tổ chức thành công!");
+      setSuccessMessage(text("Bạn đã tham gia tổ chức thành công!", "You joined the organization successfully!"));
       queryClient.invalidateQueries({ queryKey: ["organizations"] });
 
       // Lưu orgId mới vào localStorage và chuyển đến trang Organization
@@ -100,16 +102,16 @@ export const InvitationPage: React.FC = () => {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8 max-w-md w-full text-center">
           <h2 className="text-xl font-bold text-gray-900 mb-2">
-            Mã lời mời không hợp lệ
+            {text("Mã lời mời không hợp lệ", "Invalid invitation")}
           </h2>
           <p className="text-sm text-gray-500 mb-6">
-            Đường dẫn lời mời thiếu mã token xác thực. Vui lòng kiểm tra lại liên kết.
+            {text("Đường dẫn lời mời thiếu mã token xác thực. Vui lòng kiểm tra lại liên kết.", "This invitation link is missing its token. Please check the link.")}
           </p>
           <Link
             to="/organizations"
             className="inline-flex px-4 py-2 bg-blue-700 text-white rounded-md text-sm font-medium hover:bg-blue-800 transition"
           >
-            Quay về danh sách tổ chức
+            {text("Quay về danh sách tổ chức", "Back to organizations")}
           </Link>
         </div>
       </div>
@@ -132,23 +134,23 @@ export const InvitationPage: React.FC = () => {
         </div>
 
         <h1 className="text-2xl font-bold text-center text-gray-900 mb-2">
-          Lời mời tham gia Tổ chức
+          {text("Lời mời tham gia Tổ chức", "Organization invitation")}
         </h1>
         <p className="text-sm text-center text-gray-500 mb-6">
-          Bạn đã nhận được lời mời tham gia làm việc trên TaskFlow.
+          {text("Bạn đã nhận được lời mời tham gia làm việc trên TaskFlow.", "You have been invited to collaborate on TaskFlow.")}
         </p>
 
         {/* Current user info banner */}
         <div className="mb-6 p-3 bg-gray-50 border border-gray-200 rounded-lg text-xs text-gray-600 flex items-center justify-between">
           <span className="truncate">
-            Đang đăng nhập: <strong className="text-gray-900 font-semibold">{currentUser?.email || currentUser?.displayName}</strong>
+            {text("Đang đăng nhập: ", "Signed in as: ")}<strong className="text-gray-900 font-semibold">{currentUser?.email || currentUser?.displayName}</strong>
           </span>
           <Link
             to="/login"
             state={{ from: { pathname: `/invitations/${token}` } }}
             className="text-blue-700 hover:underline flex-shrink-0 ml-2 font-medium"
           >
-            Đổi tài khoản
+            {text("Đổi tài khoản", "Switch account")}
           </Link>
         </div>
 
@@ -158,7 +160,7 @@ export const InvitationPage: React.FC = () => {
             <svg className="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
             </svg>
-            <span>{successMessage} Đang chuyển hướng...</span>
+            <span>{successMessage} {text("Đang chuyển hướng...", "Redirecting...")}</span>
           </div>
         )}
 
@@ -166,13 +168,13 @@ export const InvitationPage: React.FC = () => {
         {isRejected && (
           <div className="mb-6 p-4 bg-gray-50 border border-gray-200 rounded-lg text-center space-y-4">
             <p className="text-sm text-gray-700 font-medium">
-              Bạn đã từ chối lời mời tham gia tổ chức này.
+              {text("Bạn đã từ chối lời mời tham gia tổ chức này.", "You declined this organization invitation.")}
             </p>
             <Link
               to="/organizations"
               className="inline-block px-4 py-2 bg-blue-700 text-white rounded-md text-sm font-medium hover:bg-blue-800 transition"
             >
-              Về trang tổ chức của tôi
+              {text("Về trang tổ chức của tôi", "Go to my organizations")}
             </Link>
           </div>
         )}
@@ -184,7 +186,7 @@ export const InvitationPage: React.FC = () => {
               <svg className="w-4 h-4 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
-              <span>Không thể xử lý lời mời</span>
+              <span>{text("Không thể xử lý lời mời", "Could not process invitation")}</span>
             </div>
             <p className="text-xs text-red-600 leading-relaxed mb-3">
               {errorMessage}
@@ -197,7 +199,7 @@ export const InvitationPage: React.FC = () => {
                   state={{ from: { pathname: `/invitations/${token}` } }}
                   className="text-xs font-semibold text-red-800 hover:underline"
                 >
-                  Đăng xuất và đăng nhập đúng email &rarr;
+                  {text("Đăng xuất và đăng nhập đúng email", "Sign out and use the invited email")} &rarr;
                 </Link>
               </div>
             )}
@@ -208,7 +210,7 @@ export const InvitationPage: React.FC = () => {
                   to="/organizations"
                   className="text-xs font-semibold text-red-800 hover:underline"
                 >
-                  Xem danh sách tổ chức của bạn &rarr;
+                  {text("Xem danh sách tổ chức của bạn", "View your organizations")} &rarr;
                 </Link>
               </div>
             )}
@@ -230,7 +232,7 @@ export const InvitationPage: React.FC = () => {
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
                 </svg>
               )}
-              {acceptMutation.isPending ? "Đang xử lý..." : "Chấp nhận"}
+              {acceptMutation.isPending ? text("Đang xử lý...", "Processing...") : text("Chấp nhận", "Accept")}
             </button>
 
             <button
@@ -245,7 +247,7 @@ export const InvitationPage: React.FC = () => {
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
                 </svg>
               )}
-              {rejectMutation.isPending ? "Đang từ chối..." : "Từ chối"}
+              {rejectMutation.isPending ? text("Đang từ chối...", "Declining...") : text("Từ chối", "Decline")}
             </button>
           </div>
         )}

@@ -10,6 +10,7 @@ import DashboardSection, {
 } from "../components/dashboard/DashboardSection";
 import { useAuthStore } from "../store/auth";
 import type { Organization, Project, TaskResponse } from "../types";
+import { useLanguage } from "../i18n/LanguageContext";
 
 interface ProjectTask extends TaskResponse {
   projectName: string;
@@ -112,10 +113,14 @@ const formatDayMonth = (dateKey: string): string => {
   return `${parts[2]}/${parts[1]}`;
 };
 
-const formatMonthTitle = (date: Date): string =>
-  `Tháng ${date.getMonth() + 1}, ${date.getFullYear()}`;
+const formatMonthTitle = (date: Date, language: "vi" | "en"): string =>
+  new Intl.DateTimeFormat(language === "vi" ? "vi-VN" : "en-US", {
+    month: "long",
+    year: "numeric",
+  }).format(date);
 
 export const HomePage: React.FC = () => {
+  const { language, text } = useLanguage();
   const userId = useAuthStore((state) => state.user?.id);
   const [mode, setMode] = useState<DashboardMode>("project");
   const [dashboardContext, setDashboardContext] = useState<{
@@ -218,7 +223,7 @@ export const HomePage: React.FC = () => {
         items.push({
           id: `proj-start-${proj.id}`,
           dateKey: proj.startDate.slice(0, 10),
-          label: "Bắt đầu dự án",
+          label: text("Bắt đầu dự án", "Project start"),
           kind: "start",
         });
       }
@@ -226,7 +231,7 @@ export const HomePage: React.FC = () => {
         items.push({
           id: `proj-end-${proj.id}`,
           dateKey: proj.endDate.slice(0, 10),
-          label: "Hạn chót dự án",
+          label: text("Hạn chót dự án", "Project deadline"),
           kind: "end",
         });
       }
@@ -240,7 +245,7 @@ export const HomePage: React.FC = () => {
         items.push({
           id: `task-due-${task.id}`,
           dateKey: task.dueDate.slice(0, 10),
-          label: `Hạn chót: ${task.title}`,
+          label: `${text("Hạn chót", "Due")}: ${task.title}`,
           link,
           kind: "end",
         });
@@ -251,7 +256,7 @@ export const HomePage: React.FC = () => {
         items.push({
           id: `task-start-${task.id}`,
           dateKey: task.startDate.slice(0, 10),
-          label: `Bắt đầu: ${task.title}`,
+          label: `${text("Bắt đầu", "Starts")}: ${task.title}`,
           link,
           kind: "start",
         });
@@ -268,6 +273,7 @@ export const HomePage: React.FC = () => {
     scopedTasks,
     visibleMonthPrefix,
     selectedDate,
+    text,
   ]);
 
   const changeMonth = (offset: number) => {
@@ -294,7 +300,7 @@ export const HomePage: React.FC = () => {
             id="home-calendar-title"
             className="text-base font-semibold text-gray-900"
           >
-            Lịch theo tháng
+            {text("Lịch theo tháng", "Monthly calendar")}
           </h2>
 
           <div className="flex items-center justify-between gap-2">
@@ -302,18 +308,18 @@ export const HomePage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => changeMonth(-1)}
-                aria-label="Tháng trước"
+                aria-label={text("Tháng trước", "Previous month")}
                 className="rounded-md p-1 text-gray-500 hover:bg-gray-100"
               >
                 ‹
               </button>
               <span className="text-sm font-medium text-gray-800">
-                {formatMonthTitle(visibleMonth)}
+                {formatMonthTitle(visibleMonth, language)}
               </span>
               <button
                 type="button"
                 onClick={() => changeMonth(1)}
-                aria-label="Tháng sau"
+                aria-label={text("Tháng sau", "Next month")}
                 className="rounded-md p-1 text-gray-500 hover:bg-gray-100"
               >
                 ›
@@ -328,12 +334,12 @@ export const HomePage: React.FC = () => {
               }}
               className="rounded-md border border-gray-200 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
             >
-              Hôm nay
+              {text("Hôm nay", "Today")}
             </button>
           </div>
 
           {isLoading ? (
-            <div className="grid grid-cols-7 gap-1 pt-2" aria-label="Đang tải lịch">
+            <div className="grid grid-cols-7 gap-1 pt-2" aria-label={text("Đang tải lịch", "Loading calendar")}>
               {Array.from({ length: 28 }, (_, i) => (
                 <div key={i} className="h-8 animate-pulse rounded bg-gray-100" />
               ))}
@@ -341,14 +347,16 @@ export const HomePage: React.FC = () => {
           ) : isError ? (
             <div className="py-4 text-center">
               <p className="text-xs text-red-600">
-                {normalizeError(error).message || "Không thể tải lịch."}
+                {language === "vi"
+                  ? normalizeError(error).message || text("Không thể tải lịch.", "Could not load the calendar.")
+                  : text("Không thể tải lịch.", "Could not load the calendar.")}
               </p>
               <button
                 type="button"
                 onClick={() => void refetch()}
                 className="mt-2 text-xs font-medium text-teal-700 hover:underline"
               >
-                Thử tải lại
+                {text("Thử tải lại", "Try again")}
               </button>
             </div>
           ) : (
@@ -415,8 +423,8 @@ export const HomePage: React.FC = () => {
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-gray-900">
               {selectedDate
-                ? `Mốc ngày ${formatDayMonth(selectedDate)}`
-                : `Mốc thời gian tháng ${visibleMonth.getMonth() + 1}`}
+                ? `${text("Mốc ngày", "Milestones for")} ${formatDayMonth(selectedDate)}`
+                : `${text("Mốc thời gian tháng", "Milestones for month")} ${visibleMonth.getMonth() + 1}`}
             </h3>
             {selectedDate && (
               <button
@@ -424,14 +432,14 @@ export const HomePage: React.FC = () => {
                 onClick={() => setSelectedDate(null)}
                 className="text-xs font-medium text-teal-700 hover:underline"
               >
-                Xem cả tháng
+                {text("Xem cả tháng", "View full month")}
               </button>
             )}
           </div>
 
           {monthMilestones.length === 0 ? (
             <p className="text-xs text-gray-500">
-              Không có mốc thời gian nào trong khoảng này.
+              {text("Không có mốc thời gian nào trong khoảng này.", "No milestones in this period.")}
             </p>
           ) : (
             <ul className="space-y-1.5 text-xs text-gray-700">

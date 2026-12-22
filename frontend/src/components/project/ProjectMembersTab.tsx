@@ -9,6 +9,7 @@ import { ConfirmDialog } from "../common/ConfirmDialog";
 import { MemberChatLauncher } from "../chat/MemberChatLauncher";
 import { AddProjectMemberModal } from "./AddProjectMemberModal";
 import type { Organization, Project, ProjectMember, ProjectRole } from "../../types";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 interface ProjectMembersTabProps {
   project: Project;
@@ -29,17 +30,11 @@ const PROJECT_ROLE_BADGES: Record<string, string> = {
 
 const EDITABLE_ROLES: ProjectRole[] = ["PROJECT_MANAGER", "MEMBER", "VIEWER"];
 
-const formatDate = (value?: string): string => {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString("vi-VN");
-};
-
 export const ProjectMembersTab: React.FC<ProjectMembersTabProps> = ({
   project,
   organizationId,
 }) => {
+  const { language, text } = useLanguage();
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((s) => s.user);
 
@@ -98,7 +93,7 @@ export const ProjectMembersTab: React.FC<ProjectMembersTabProps> = ({
       queryClient.invalidateQueries({ queryKey: ["project", project.id] });
       setNotification({
         type: "success",
-        message: "Cập nhật vai trò thành viên thành công.",
+        message: text("Cập nhật vai trò thành viên thành công.", "Member role updated."),
       });
     },
     onError: (err: unknown) => {
@@ -106,27 +101,25 @@ export const ProjectMembersTab: React.FC<ProjectMembersTabProps> = ({
       if (norm.status === 403) {
         setNotification({
           type: "error",
-          message: "Bạn không có quyền thay đổi vai trò thành viên dự án.",
+          message: text("Bạn không có quyền thay đổi vai trò thành viên dự án.", "You cannot change project member roles."),
         });
       } else if (norm.status === 409) {
         queryClient.invalidateQueries({ queryKey: ["projectMembers", project.id] });
         setNotification({
           type: "error",
           message:
-            norm.message ||
-            "Xung đột dữ liệu thành viên. Danh sách đã được tải lại.",
+            language === "vi" ? norm.message || "Xung đột dữ liệu thành viên. Danh sách đã được tải lại." : "Member data changed. The list has been refreshed.",
         });
       } else if (norm.status === 422) {
         setNotification({
           type: "error",
           message:
-            norm.message ||
-            "Không thể hạ quyền Quản lý dự án (PM) cuối cùng.",
+            language === "vi" ? norm.message || "Không thể hạ quyền Quản lý dự án (PM) cuối cùng." : "The project's last project manager cannot be demoted.",
         });
       } else {
         setNotification({
           type: "error",
-          message: norm.message || "Không thể cập nhật vai trò thành viên.",
+          message: language === "vi" ? norm.message || "Không thể cập nhật vai trò thành viên." : "Could not update the member role.",
         });
       }
     },
@@ -141,7 +134,7 @@ export const ProjectMembersTab: React.FC<ProjectMembersTabProps> = ({
       setMemberToRemove(null);
       setNotification({
         type: "success",
-        message: "Đã xóa thành viên khỏi dự án.",
+        message: text("Đã xóa thành viên khỏi dự án.", "Member removed from the project."),
       });
     },
     onError: (err: unknown) => {
@@ -150,27 +143,25 @@ export const ProjectMembersTab: React.FC<ProjectMembersTabProps> = ({
       if (norm.status === 403) {
         setNotification({
           type: "error",
-          message: "Bạn không có quyền xóa thành viên khỏi dự án.",
+          message: text("Bạn không có quyền xóa thành viên khỏi dự án.", "You cannot remove project members."),
         });
       } else if (norm.status === 409) {
         queryClient.invalidateQueries({ queryKey: ["projectMembers", project.id] });
         setNotification({
           type: "error",
           message:
-            norm.message ||
-            "Dữ liệu thành viên đã thay đổi. Danh sách đã được tải lại.",
+            language === "vi" ? norm.message || "Dữ liệu thành viên đã thay đổi. Danh sách đã được tải lại." : "Member data changed. The list has been refreshed.",
         });
       } else if (norm.status === 422) {
         setNotification({
           type: "error",
           message:
-            norm.message ||
-            "Không thể xóa Quản lý dự án (PM) cuối cùng khỏi dự án.",
+            language === "vi" ? norm.message || "Không thể xóa Quản lý dự án (PM) cuối cùng khỏi dự án." : "The project's last project manager cannot be removed.",
         });
       } else {
         setNotification({
           type: "error",
-          message: norm.message || "Không thể xóa thành viên khỏi dự án.",
+          message: language === "vi" ? norm.message || "Không thể xóa thành viên khỏi dự án." : "Could not remove the member from the project.",
         });
       }
     },
@@ -182,10 +173,10 @@ export const ProjectMembersTab: React.FC<ProjectMembersTabProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white p-5 rounded-lg border border-gray-200 shadow-sm">
         <div>
           <h2 className="text-lg font-semibold text-gray-900">
-            Thành viên dự án ({members.length})
+            {text("Thành viên dự án", "Project members")} ({members.length})
           </h2>
           <p className="text-sm text-gray-500">
-            Quản lý danh sách thành viên tham gia và phân quyền trong dự án.
+            {text("Quản lý danh sách thành viên tham gia và phân quyền trong dự án.", "Manage project members and their roles.")}
           </p>
         </div>
 
@@ -208,7 +199,7 @@ export const ProjectMembersTab: React.FC<ProjectMembersTabProps> = ({
                 d="M12 4v16m8-8H4"
               />
             </svg>
-            Thêm thành viên
+            {text("Thêm thành viên", "Add member")}
           </button>
         )}
       </div>
@@ -227,7 +218,7 @@ export const ProjectMembersTab: React.FC<ProjectMembersTabProps> = ({
           <button
             type="button"
             onClick={() => setNotification(null)}
-            aria-label="Đóng thông báo"
+            aria-label={text("Đóng thông báo", "Dismiss notification")}
             className="text-gray-400 hover:text-gray-600 font-bold ml-4"
           >
             &times;
@@ -239,31 +230,30 @@ export const ProjectMembersTab: React.FC<ProjectMembersTabProps> = ({
       <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
         {!canManageMembers && !isMembersLoading && (
           <div className="px-6 py-2.5 bg-gray-50 border-b border-gray-200 text-xs text-gray-500">
-            Chế độ xem — Chỉ Quản lý dự án (PM) hoặc Owner tổ chức mới có quyền chỉnh sửa thành viên.
+            {text("Chế độ xem — Chỉ Quản lý dự án (PM) hoặc Owner tổ chức mới có quyền chỉnh sửa thành viên.", "View only — only project managers or organization owners can manage members.")}
           </div>
         )}
 
         {isMembersLoading ? (
           <div className="p-8 text-center text-sm text-gray-500 animate-pulse">
-            Đang tải danh sách thành viên dự án...
+            {text("Đang tải danh sách thành viên dự án...", "Loading project members...")}
           </div>
         ) : isMembersError ? (
           <div className="p-6 text-center space-y-2">
             <p className="text-sm text-red-600">
-              {normalizeError(membersError).message ||
-                "Không thể tải danh sách thành viên dự án."}
+              {language === "vi" ? normalizeError(membersError).message || "Không thể tải danh sách thành viên dự án." : "Could not load project members."}
             </p>
             <button
               type="button"
               onClick={() => refetchMembers()}
               className="inline-flex items-center px-3 py-1.5 text-xs font-medium text-blue-700 border border-blue-200 rounded-md hover:bg-blue-50"
             >
-              Thử lại
+              {text("Thử lại", "Try again")}
             </button>
           </div>
         ) : members.length === 0 ? (
           <div className="p-8 text-center text-sm text-gray-500">
-            Dự án chưa có thành viên nào.
+            {text("Dự án chưa có thành viên nào.", "This project has no members yet.")}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -271,17 +261,17 @@ export const ProjectMembersTab: React.FC<ProjectMembersTabProps> = ({
               <thead className="bg-gray-50 text-gray-600 font-medium text-xs uppercase tracking-wider">
                 <tr>
                   <th scope="col" className="px-6 py-3 text-left">
-                    Thành viên
+                    {text("Thành viên", "Member")}
                   </th>
                   <th scope="col" className="px-6 py-3 text-left">
-                    Vai trò
+                    {text("Vai trò", "Role")}
                   </th>
                   <th scope="col" className="px-6 py-3 text-left">
-                    Ngày tham gia
+                    {text("Ngày tham gia", "Joined")}
                   </th>
                   {canManageMembers && (
                     <th scope="col" className="px-6 py-3 text-right">
-                      Thao tác
+                      {text("Thao tác", "Actions")}
                     </th>
                   )}
                 </tr>
@@ -307,7 +297,7 @@ export const ProjectMembersTab: React.FC<ProjectMembersTabProps> = ({
                               {displayName}
                               {isMe && (
                                 <span className="ml-2 text-xs font-normal text-blue-700">
-                                  (Bạn)
+                                  ({text("Bạn", "You")})
                                 </span>
                               )}
                             </div>
@@ -318,7 +308,7 @@ export const ProjectMembersTab: React.FC<ProjectMembersTabProps> = ({
                       <td className="px-6 py-4 whitespace-nowrap">
                         {canManageMembers ? (
                           <select
-                            aria-label={`Vai trò của ${displayName}`}
+                            aria-label={`${text("Vai trò của", "Role for")} ${displayName}`}
                             value={member.role}
                             disabled={updateRoleMutation.isPending}
                             onChange={(e) =>
@@ -331,7 +321,7 @@ export const ProjectMembersTab: React.FC<ProjectMembersTabProps> = ({
                           >
                             {EDITABLE_ROLES.map((r) => (
                               <option key={r} value={r}>
-                                {PROJECT_ROLE_LABELS[r]}
+                                {text(PROJECT_ROLE_LABELS[r], ({ PROJECT_MANAGER: "Project manager (PM)", MEMBER: "Member", VIEWER: "Viewer" } as Record<string, string>)[r])}
                               </option>
                             ))}
                           </select>
@@ -339,13 +329,13 @@ export const ProjectMembersTab: React.FC<ProjectMembersTabProps> = ({
                           <span
                             className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${roleBadgeClass}`}
                           >
-                            {PROJECT_ROLE_LABELS[member.role] || member.role}
+                            {text(PROJECT_ROLE_LABELS[member.role] || member.role, ({ PROJECT_MANAGER: "Project manager (PM)", MEMBER: "Member", VIEWER: "Viewer" } as Record<string, string>)[member.role] || member.role)}
                           </span>
                         )}
                       </td>
 
                       <td className="px-6 py-4 whitespace-nowrap text-gray-500">
-                        {formatDate(member.joinedAt)}
+                        {member.joinedAt ? new Date(member.joinedAt).toLocaleDateString(language === "vi" ? "vi-VN" : "en-US") : "—"}
                       </td>
 
                       {canManageMembers && (
@@ -356,7 +346,7 @@ export const ProjectMembersTab: React.FC<ProjectMembersTabProps> = ({
                             disabled={removeMemberMutation.isPending}
                             className="text-red-600 hover:text-red-800 text-xs font-medium px-2.5 py-1 rounded hover:bg-red-50 transition disabled:opacity-50"
                           >
-                            Xóa
+                            {text("Xóa", "Remove")}
                           </button>
                         </td>
                       )}
@@ -382,13 +372,14 @@ export const ProjectMembersTab: React.FC<ProjectMembersTabProps> = ({
       {/* Dialog xác nhận xóa thành viên */}
       <ConfirmDialog
         isOpen={Boolean(memberToRemove)}
-        title="Xóa thành viên khỏi dự án"
+        title={text("Xóa thành viên khỏi dự án", "Remove project member")}
         message={
           memberToRemove
-            ? `Bạn có chắc chắn muốn xóa ${getName(memberToRemove.userId)} khỏi dự án "${project.name}"?`
+            ? text(`Bạn có chắc chắn muốn xóa ${getName(memberToRemove.userId)} khỏi dự án "${project.name}"?`, `Remove ${getName(memberToRemove.userId)} from project "${project.name}"?`)
             : ""
         }
-        confirmText="Xóa thành viên"
+        confirmText={text("Xóa thành viên", "Remove member")}
+        cancelText={text("Hủy bỏ", "Cancel")}
         isDestructive
         isLoading={removeMemberMutation.isPending}
         onConfirm={() => {

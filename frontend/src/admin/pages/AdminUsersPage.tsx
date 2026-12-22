@@ -6,10 +6,12 @@ import { adminUserApi, type AdminUser, type AdminUserFilters, type AdminUserStat
 import { normalizeError } from "../../api/client";
 import { useAuthStore } from "../../store/auth";
 import { ConfirmDialog } from "../../components/common/ConfirmDialog";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 const PAGE_SIZE_OPTIONS = [20, 50, 100];
 
 export default function AdminUsersPage() {
+  const { language, text } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const currentUserId = useAuthStore((state) => state.user?.id);
@@ -50,7 +52,7 @@ export default function AdminUsersPage() {
         ? adminUserApi.lockUser(action.id, action.reason)
         : adminUserApi.unlockUser(action.id),
     onSuccess: async (_result, action) => {
-      toast.success(action.type === "lock" ? "Đã khóa tài khoản." : "Đã mở khóa tài khoản.");
+      toast.success(action.type === "lock" ? text("Đã khóa tài khoản.", "Account locked.") : text("Đã mở khóa tài khoản.", "Account unlocked."));
       setLockDialogOpen(false);
       setUnlockDialogOpen(false);
       setLockReason("");
@@ -63,10 +65,10 @@ export default function AdminUsersPage() {
     onError: (error: unknown) => {
       const normalized = normalizeError(error);
       const message = normalized.status === 422
-        ? normalized.message || "Thao tác này không được phép."
+        ? (language === "vi" ? normalized.message || "Thao tác này không được phép." : "This action is not allowed.")
         : normalized.status === 403
-          ? "Phiên hiện tại không có quyền thực hiện thao tác này."
-          : normalized.message || "Không thể cập nhật tài khoản.";
+          ? text("Phiên hiện tại không có quyền thực hiện thao tác này.", "Your current session cannot perform this action.")
+          : language === "vi" ? normalized.message || "Không thể cập nhật tài khoản." : "Could not update the account.";
       setActionError(message);
       toast.error(message);
     },
@@ -84,87 +86,87 @@ export default function AdminUsersPage() {
     <section className="space-y-6">
       <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-sm font-semibold uppercase tracking-wider text-blue-700">Quản trị</p>
-          <h1 className="mt-1 text-2xl font-bold text-slate-950">Người dùng</h1>
-          <p className="mt-1 text-sm text-slate-500">Chỉ quản lý thông tin tài khoản nền tảng.</p>
+          <p className="text-sm font-semibold uppercase tracking-wider text-blue-700">{text("Quản trị", "Administration")}</p>
+          <h1 className="mt-1 text-2xl font-bold text-slate-950">{text("Người dùng", "Users")}</h1>
+          <p className="mt-1 text-sm text-slate-500">{text("Chỉ quản lý thông tin tài khoản nền tảng.", "Manage platform account information only.")}</p>
         </div>
         {usersQuery.data && (
-          <span className="text-sm text-slate-500">{usersQuery.data.totalElements} tài khoản</span>
+          <span className="text-sm text-slate-500">{usersQuery.data.totalElements} {text("tài khoản", "accounts")}</span>
         )}
       </header>
 
       <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-2 xl:grid-cols-4">
         <label className="text-sm font-medium text-slate-700">
-          Tìm kiếm
+          {text("Tìm kiếm", "Search")}
           <input
             type="search"
             value={searchText}
             onChange={(event) => setSearchText(event.target.value)}
-            placeholder="Email hoặc tên hiển thị"
+            placeholder={text("Email hoặc tên hiển thị", "Email or display name")}
             className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
           />
         </label>
         <label className="text-sm font-medium text-slate-700">
-          Trạng thái
+          {text("Trạng thái", "Status")}
           <select value={filters.status ?? ""} onChange={(event) => updateFilter("status", event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal">
-            <option value="">Tất cả</option>
-            <option value="ACTIVE">Đang hoạt động</option>
-            <option value="LOCKED">Đã khóa</option>
-            <option value="INACTIVE">Không hoạt động</option>
+            <option value="">{text("Tất cả", "All")}</option>
+            <option value="ACTIVE">{text("Đang hoạt động", "Active")}</option>
+            <option value="LOCKED">{text("Đã khóa", "Locked")}</option>
+            <option value="INACTIVE">{text("Không hoạt động", "Inactive")}</option>
           </select>
         </label>
         <label className="text-sm font-medium text-slate-700">
-          Vai trò nền tảng
+          {text("Vai trò nền tảng", "Platform role")}
           <select value={filters.platformRole ?? ""} onChange={(event) => updateFilter("platformRole", event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal">
-            <option value="">Tất cả</option>
-            <option value="USER">USER</option>
-            <option value="SYSTEM_ADMIN">SYSTEM_ADMIN</option>
+            <option value="">{text("Tất cả", "All")}</option>
+            <option value="USER">{text("Người dùng", "User")}</option>
+            <option value="SYSTEM_ADMIN">{text("Quản trị viên hệ thống", "System administrator")}</option>
           </select>
         </label>
         <label className="text-sm font-medium text-slate-700">
-          Sắp xếp
+          {text("Sắp xếp", "Sort by")}
           <select value={filters.sort} onChange={(event) => updateFilter("sort", event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal">
-            <option value="createdAt">Ngày tạo mới nhất</option>
-            <option value="lastLoginAt">Đăng nhập gần đây</option>
+            <option value="createdAt">{text("Ngày tạo mới nhất", "Newest")}</option>
+            <option value="lastLoginAt">{text("Đăng nhập gần đây", "Recent sign-in")}</option>
             <option value="email">Email</option>
           </select>
         </label>
         <label className="text-sm font-medium text-slate-700">
-          Tạo từ
+          {text("Tạo từ", "Created from")}
           <input type="date" value={filters.createdFrom ?? ""} onChange={(event) => updateFilter("createdFrom", event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal" />
         </label>
         <label className="text-sm font-medium text-slate-700">
-          Tạo đến
+          {text("Tạo đến", "Created to")}
           <input type="date" value={filters.createdTo ?? ""} onChange={(event) => updateFilter("createdTo", event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal" />
         </label>
         <label className="text-sm font-medium text-slate-700">
-          Số dòng
+          {text("Số dòng", "Rows")}
           <select value={filters.size} onChange={(event) => updateFilter("size", event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal">
-            {PAGE_SIZE_OPTIONS.map((size) => <option key={size} value={size}>{size} mỗi trang</option>)}
+            {PAGE_SIZE_OPTIONS.map((size) => <option key={size} value={size}>{size} {text("mỗi trang", "per page")}</option>)}
           </select>
         </label>
       </div>
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         {usersQuery.isLoading ? (
-          <div className="p-8 text-center text-sm text-slate-500" role="status">Đang tải người dùng...</div>
+          <div className="p-8 text-center text-sm text-slate-500" role="status">{text("Đang tải người dùng...", "Loading users...")}</div>
         ) : usersQuery.isError ? (
           <div className="p-8 text-center">
-            <p className="text-sm text-red-700">{errorMessage(usersQuery.error, "Không thể tải danh sách người dùng.")}</p>
-            <button type="button" onClick={() => void usersQuery.refetch()} className="mt-3 rounded-lg border px-3 py-2 text-sm font-medium text-slate-700">Thử lại</button>
+            <p className="text-sm text-red-700">{errorMessage(usersQuery.error, text("Không thể tải danh sách người dùng.", "Could not load users."), language)}</p>
+            <button type="button" onClick={() => void usersQuery.refetch()} className="mt-3 rounded-lg border px-3 py-2 text-sm font-medium text-slate-700">{text("Thử lại", "Try again")}</button>
           </div>
         ) : usersQuery.data?.content.length === 0 ? (
-          <p className="p-8 text-center text-sm text-slate-500">Không tìm thấy người dùng phù hợp.</p>
+          <p className="p-8 text-center text-sm text-slate-500">{text("Không tìm thấy người dùng phù hợp.", "No matching users found.")}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-[850px] w-full text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                 <tr>
-                  <th className="px-4 py-3 font-semibold">Tài khoản</th>
-                  <th className="px-4 py-3 font-semibold">Trạng thái</th>
-                  <th className="px-4 py-3 font-semibold">Vai trò</th>
-                  <th className="px-4 py-3 font-semibold">Ngày tạo</th>
-                  <th className="px-4 py-3 font-semibold">Đăng nhập cuối</th>
+                  <th className="px-4 py-3 font-semibold">{text("Tài khoản", "Account")}</th>
+                  <th className="px-4 py-3 font-semibold">{text("Trạng thái", "Status")}</th>
+                  <th className="px-4 py-3 font-semibold">{text("Vai trò", "Role")}</th>
+                  <th className="px-4 py-3 font-semibold">{text("Ngày tạo", "Created")}</th>
+                  <th className="px-4 py-3 font-semibold">{text("Đăng nhập cuối", "Last sign-in")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -178,8 +180,8 @@ export default function AdminUsersPage() {
                     </td>
                     <td className="px-4 py-3"><StatusBadge status={user.status} /></td>
                     <td className="px-4 py-3"><RoleBadge role={user.platformRole} /></td>
-                    <td className="px-4 py-3 text-slate-600">{formatDate(user.createdAt)}</td>
-                    <td className="px-4 py-3 text-slate-600">{formatDate(user.lastLoginAt)}</td>
+                    <td className="px-4 py-3 text-slate-600">{formatDate(user.createdAt, language)}</td>
+                    <td className="px-4 py-3 text-slate-600">{formatDate(user.lastLoginAt, language)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -188,10 +190,10 @@ export default function AdminUsersPage() {
         )}
         {usersQuery.data && (
           <footer className="flex flex-col gap-3 border-t border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <span className="text-sm text-slate-500">Trang {filters.page + 1} / {Math.max(usersQuery.data.totalPages, 1)}</span>
+            <span className="text-sm text-slate-500">{text("Trang", "Page")} {filters.page + 1} / {Math.max(usersQuery.data.totalPages, 1)}</span>
             <div className="flex gap-2">
-              <button type="button" disabled={filters.page === 0} onClick={() => updateFilter("page", String(filters.page - 1))} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-40">Trước</button>
-              <button type="button" disabled={filters.page + 1 >= usersQuery.data.totalPages} onClick={() => updateFilter("page", String(filters.page + 1))} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-40">Tiếp</button>
+              <button type="button" disabled={filters.page === 0} onClick={() => updateFilter("page", String(filters.page - 1))} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-40">{text("Trước", "Previous")}</button>
+              <button type="button" disabled={filters.page + 1 >= usersQuery.data.totalPages} onClick={() => updateFilter("page", String(filters.page + 1))} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-40">{text("Tiếp", "Next")}</button>
             </div>
           </footer>
         )}
@@ -202,36 +204,36 @@ export default function AdminUsersPage() {
           <aside role="dialog" aria-modal="true" aria-labelledby="user-drawer-title" className="h-full w-full max-w-xl overflow-y-auto bg-white p-5 shadow-2xl sm:p-7">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-blue-700">Tài khoản nền tảng</p>
-                <h2 id="user-drawer-title" className="mt-1 text-xl font-bold text-slate-950">Chi tiết người dùng</h2>
+                <p className="text-xs font-semibold uppercase tracking-wider text-blue-700">{text("Tài khoản nền tảng", "Platform account")}</p>
+                <h2 id="user-drawer-title" className="mt-1 text-xl font-bold text-slate-950">{text("Chi tiết người dùng", "User details")}</h2>
               </div>
-              <button type="button" onClick={() => setSelectedId(null)} aria-label="Đóng chi tiết" className="rounded-lg border px-3 py-1.5 text-sm">Đóng</button>
+              <button type="button" onClick={() => setSelectedId(null)} aria-label={text("Đóng chi tiết", "Close details")} className="rounded-lg border px-3 py-1.5 text-sm">{text("Đóng", "Close")}</button>
             </div>
             {detailsQuery.isLoading ? (
-              <p className="py-8 text-sm text-slate-500" role="status">Đang tải chi tiết...</p>
+              <p className="py-8 text-sm text-slate-500" role="status">{text("Đang tải chi tiết...", "Loading details...")}</p>
             ) : detailsQuery.isError ? (
-              <p className="py-8 text-sm text-red-700">{errorMessage(detailsQuery.error, "Không thể tải chi tiết người dùng.")}</p>
+              <p className="py-8 text-sm text-red-700">{errorMessage(detailsQuery.error, text("Không thể tải chi tiết người dùng.", "Could not load user details."), language)}</p>
             ) : details ? (
               <>
                 <dl className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Detail label="Email" value={details.email} />
-                  <Detail label="Tên hiển thị" value={details.displayName} />
-                  <Detail label="Trạng thái" value={details.status} />
-                  <Detail label="Vai trò nền tảng" value={details.platformRole} />
-                  <Detail label="Ngày tạo" value={formatDate(details.createdAt)} />
-                  <Detail label="Đăng nhập cuối" value={formatDate(details.lastLoginAt)} />
-                  <Detail label="Khóa lúc" value={formatDate(details.lockedAt)} />
-                  <Detail label="Refresh token còn hiệu lực" value={String(details.activeRefreshTokenCount)} />
-                  <div className="sm:col-span-2"><Detail label="Lý do khóa" value={details.lockedReason || "—"} /></div>
+                  <Detail label={text("Tên hiển thị", "Display name")} value={details.displayName} />
+                  <Detail label={text("Trạng thái", "Status")} value={statusLabel(details.status, text)} />
+                  <Detail label={text("Vai trò nền tảng", "Platform role")} value={roleLabel(details.platformRole, text)} />
+                  <Detail label={text("Ngày tạo", "Created")} value={formatDate(details.createdAt, language)} />
+                  <Detail label={text("Đăng nhập cuối", "Last sign-in")} value={formatDate(details.lastLoginAt, language)} />
+                  <Detail label={text("Khóa lúc", "Locked at")} value={formatDate(details.lockedAt, language)} />
+                  <Detail label={text("Refresh token còn hiệu lực", "Active refresh tokens")} value={String(details.activeRefreshTokenCount)} />
+                  <div className="sm:col-span-2"><Detail label={text("Lý do khóa", "Lock reason")} value={details.lockedReason || "—"} /></div>
                 </dl>
                 {actionError && <p className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-800" role="alert">{actionError}</p>}
                 <div className="mt-7 flex flex-wrap gap-3">
                   {details.status === "LOCKED" ? (
-                    <button type="button" disabled={actionDisabled || actionMutation.isPending} onClick={() => setUnlockDialogOpen(true)} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Mở khóa</button>
+                    <button type="button" disabled={actionDisabled || actionMutation.isPending} onClick={() => setUnlockDialogOpen(true)} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{text("Mở khóa", "Unlock")}</button>
                   ) : (
-                    <button type="button" disabled={actionDisabled || actionMutation.isPending} onClick={() => { setLockReason(""); setActionError(""); setLockDialogOpen(true); }} className="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Khóa tài khoản</button>
+                    <button type="button" disabled={actionDisabled || actionMutation.isPending} onClick={() => { setLockReason(""); setActionError(""); setLockDialogOpen(true); }} className="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{text("Khóa tài khoản", "Lock account")}</button>
                   )}
-                  {actionDisabled && <span className="self-center text-xs text-slate-500">Không thể khóa hoặc mở khóa tài khoản của chính mình hoặc quản trị viên nền tảng.</span>}
+                  {actionDisabled && <span className="self-center text-xs text-slate-500">{text("Không thể khóa hoặc mở khóa tài khoản của chính mình hoặc quản trị viên nền tảng.", "You cannot lock or unlock your own account or a platform administrator.")}</span>}
                 </div>
               </>
             ) : null}
@@ -252,17 +254,17 @@ export default function AdminUsersPage() {
               actionMutation.mutate({ type: "lock", id: details.id, reason: lockReason.trim() });
             }}
           >
-            <h2 id="lock-dialog-title" className="text-lg font-bold">Khóa tài khoản</h2>
-            <p className="mt-1 text-sm text-slate-500">Nhập lý do khóa cho {details.email}.</p>
+            <h2 id="lock-dialog-title" className="text-lg font-bold">{text("Khóa tài khoản", "Lock account")}</h2>
+            <p className="mt-1 text-sm text-slate-500">{text(`Nhập lý do khóa cho ${details.email}.`, `Enter a reason for locking ${details.email}.`)}</p>
             <label className="mt-4 block text-sm font-medium">
-              Lý do <span className="text-red-600">*</span>
+              {text("Lý do", "Reason")} <span className="text-red-600">*</span>
               <textarea required maxLength={500} value={lockReason} onChange={(event) => setLockReason(event.target.value)} rows={4} className="mt-1.5 w-full rounded-lg border border-slate-300 p-3 font-normal" />
             </label>
             <p className="mt-1 text-right text-xs text-slate-500">{lockReason.length}/500</p>
             {actionError && <p className="mt-3 text-sm text-red-700" role="alert">{actionError}</p>}
             <div className="mt-5 flex justify-end gap-2">
-              <button type="button" disabled={actionMutation.isPending} onClick={() => setLockDialogOpen(false)} className="rounded-lg border px-4 py-2 text-sm">Hủy</button>
-              <button type="submit" disabled={!lockReason.trim() || actionMutation.isPending} className="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Xác nhận khóa</button>
+              <button type="button" disabled={actionMutation.isPending} onClick={() => setLockDialogOpen(false)} className="rounded-lg border px-4 py-2 text-sm">{text("Hủy", "Cancel")}</button>
+              <button type="submit" disabled={!lockReason.trim() || actionMutation.isPending} className="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{text("Xác nhận khóa", "Confirm lock")}</button>
             </div>
           </form>
         </div>
@@ -270,9 +272,9 @@ export default function AdminUsersPage() {
 
       <ConfirmDialog
         isOpen={unlockDialogOpen}
-        title="Mở khóa tài khoản"
-        message={`Bạn có chắc muốn mở khóa ${details?.email ?? "tài khoản này"}?`}
-        confirmText="Mở khóa"
+        title={text("Mở khóa tài khoản", "Unlock account")}
+        message={text(`Bạn có chắc muốn mở khóa ${details?.email ?? "tài khoản này"}?`, `Are you sure you want to unlock ${details?.email ?? "this account"}?`)}
+        confirmText={text("Mở khóa", "Unlock")}
         isLoading={actionMutation.isPending}
         onCancel={() => setUnlockDialogOpen(false)}
         onConfirm={() => details && actionMutation.mutate({ type: "unlock", id: details.id })}
@@ -318,30 +320,42 @@ function asPlatformRole(value: string | null): PlatformRole | undefined {
   return value === "USER" || value === "SYSTEM_ADMIN" ? value : undefined;
 }
 
-function formatDate(value: string | null | undefined) {
+function formatDate(value: string | null | undefined, language: "vi" | "en") {
   if (!value) return "—";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat("vi-VN").format(date);
+  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat(language === "vi" ? "vi-VN" : "en-US").format(date);
 }
 
-function errorMessage(error: unknown, fallback: string) {
+function errorMessage(error: unknown, fallback: string, language: "vi" | "en") {
   const normalized = normalizeError(error);
-  if (normalized.status === 403) return "Bạn không có quyền xem dữ liệu này.";
-  return normalized.message || fallback;
+  if (normalized.status === 403) return language === "vi" ? "Bạn không có quyền xem dữ liệu này." : "You do not have permission to view this data.";
+  return language === "vi" ? normalized.message || fallback : fallback;
 }
 
 function StatusBadge({ status }: { status: AdminUser["status"] }) {
+  const { text } = useLanguage();
   const styles = status === "ACTIVE"
     ? "bg-emerald-50 text-emerald-700 ring-emerald-600/20"
     : status === "LOCKED"
       ? "bg-red-50 text-red-700 ring-red-600/20"
       : "bg-slate-100 text-slate-600 ring-slate-500/20";
-  const label = status === "ACTIVE" ? "Đang hoạt động" : status === "LOCKED" ? "Đã khóa" : "Không hoạt động";
+  const label = status === "ACTIVE" ? text("Đang hoạt động", "Active") : status === "LOCKED" ? text("Đã khóa", "Locked") : text("Không hoạt động", "Inactive");
   return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${styles}`}>{label}</span>;
 }
 
+function statusLabel(status: AdminUser["status"], text: (vi: string, en: string) => string) {
+  if (status === "ACTIVE") return text("Đang hoạt động", "Active");
+  if (status === "LOCKED") return text("Đã khóa", "Locked");
+  return text("Không hoạt động", "Inactive");
+}
+
+function roleLabel(role: PlatformRole, text: (vi: string, en: string) => string) {
+  return role === "SYSTEM_ADMIN" ? text("Quản trị viên hệ thống", "System administrator") : text("Người dùng", "User");
+}
+
 function RoleBadge({ role }: { role: PlatformRole }) {
-  return <span className={`rounded px-2 py-1 text-xs font-semibold ${role === "SYSTEM_ADMIN" ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-600"}`}>{role}</span>;
+  const { text } = useLanguage();
+  return <span className={`rounded px-2 py-1 text-xs font-semibold ${role === "SYSTEM_ADMIN" ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-600"}`}>{roleLabel(role, text)}</span>;
 }
 
 function Detail({ label, value }: { label: string; value: string }) {

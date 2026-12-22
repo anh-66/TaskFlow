@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import { AuthLayout } from "./AuthLayout";
 import { GoogleLoginButton } from "../../components/auth/GoogleLoginButton";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 const loginSchema = z.object({
   email: z.string().email("Email không hợp lệ"),
@@ -101,6 +102,7 @@ const fieldClassName =
   "w-full rounded-xl border bg-white px-4 py-[11px] text-[15px] text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100";
 
 export const LoginPage = () => {
+  const { language, text } = useLanguage();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const { login } = useAuth();
@@ -118,14 +120,14 @@ export const LoginPage = () => {
     setErrorMessage(null);
     const result = await login(data);
     if (!result.success && result.error) {
-      setErrorMessage(result.error.message || "Đăng nhập thất bại");
+      setErrorMessage(language === "vi" ? result.error.message || "Đăng nhập thất bại" : "Sign in failed.");
     }
   };
 
   return (
     <AuthLayout
-      title="Đăng nhập tài khoản"
-      subtitle="Chào mừng bạn quay trở lại với TaskFlow!"
+      title={text("Đăng nhập tài khoản", "Sign in to your account")}
+      subtitle={text("Chào mừng bạn quay trở lại với TaskFlow!", "Welcome back to TaskFlow!")}
     >
       {errorMessage && (
         <div
@@ -153,21 +155,29 @@ export const LoginPage = () => {
             {...register("email")}
             className={`${fieldClassName} ${errors.email ? "border-red-500" : "border-slate-300"}`}
             disabled={isSubmitting}
-            placeholder="Nhập email của bạn..."
+            placeholder={text("Nhập email của bạn...", "Enter your email...")}
           />
           {errors.email && (
-            <p className="mt-2 text-sm text-red-500">{errors.email.message}</p>
+            <p className="mt-2 text-sm text-red-500">{language === "vi" ? errors.email.message : "Enter a valid email address."}</p>
           )}
         </div>
 
         <div className="mb-5">
-          <label
-            htmlFor="password"
-            className="mb-2 flex items-center gap-3 text-sm font-semibold text-[#263957]"
-          >
-            <span className="text-[#263957]"><LockIcon /></span>
-            Mật khẩu
-          </label>
+          <div className="mb-2 flex items-center justify-between">
+            <label
+              htmlFor="password"
+              className="flex items-center gap-3 text-sm font-semibold text-[#263957]"
+            >
+              <span className="text-[#263957]"><LockIcon /></span>
+              {text("Mật khẩu", "Password")}
+            </label>
+            <Link
+              to="/forgot-password"
+              className="text-sm font-medium text-blue-600 transition hover:text-blue-700"
+            >
+              {text("Quên mật khẩu?", "Forgot password?")}
+            </Link>
+          </div>
           <div className="relative">
             <input
               id="password"
@@ -176,19 +186,19 @@ export const LoginPage = () => {
               {...register("password")}
               className={`${fieldClassName} pr-12 ${errors.password ? "border-red-500" : "border-slate-300"}`}
               disabled={isSubmitting}
-              placeholder="Nhập mật khẩu..."
+              placeholder={text("Nhập mật khẩu...", "Enter your password...")}
             />
             <button
               type="button"
               onClick={() => setShowPassword((visible) => !visible)}
               className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 transition hover:text-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+              aria-label={showPassword ? text("Ẩn mật khẩu", "Hide password") : text("Hiện mật khẩu", "Show password")}
             >
               <EyeIcon crossed={!showPassword} />
             </button>
           </div>
           {errors.password && (
-            <p className="mt-2 text-sm text-red-500">{errors.password.message}</p>
+            <p className="mt-2 text-sm text-red-500">{language === "vi" ? errors.password.message : "Password must be at least 8 characters."}</p>
           )}
         </div>
 
@@ -197,25 +207,25 @@ export const LoginPage = () => {
           disabled={isSubmitting}
           className="mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-4 py-[13px] font-semibold text-white shadow-md shadow-blue-200 transition hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-70"
         >
-          {isSubmitting ? "Đang đăng nhập..." : "Đăng nhập"}
+          {isSubmitting ? text("Đang đăng nhập...", "Signing in...") : text("Đăng nhập", "Sign in")}
           {!isSubmitting && <ArrowRightIcon />}
         </button>
 
         <div className="my-5 flex items-center gap-4 text-sm text-slate-400">
           <span className="h-px flex-1 bg-slate-200" />
-          Hoặc
+          {text("Hoặc", "Or")}
           <span className="h-px flex-1 bg-slate-200" />
         </div>
 
         <GoogleLoginButton />
 
         <p className="text-center text-sm text-slate-500">
-          Bạn chưa có tài khoản?{" "}
+          {text("Bạn chưa có tài khoản?", "Don't have an account?")}{" "}
           <Link
             to="/register"
             className="font-semibold text-blue-600 transition hover:text-blue-700"
           >
-            Đăng ký ngay
+            {text("Đăng ký ngay", "Create an account")}
           </Link>
         </p>
       </form>

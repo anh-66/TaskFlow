@@ -4,6 +4,7 @@ import { taskApi } from "../../api/task";
 import { normalizeError } from "../../api/client";
 import { useUserNames } from "../../hooks/useUserNames";
 import type { TaskStatus } from "../../types";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 interface ProjectHistoryTabProps {
   projectId: string;
@@ -25,10 +26,10 @@ const STATUS_BADGE_CLASSES: Record<TaskStatus, string> = {
   DONE: "bg-emerald-50 text-emerald-700 border border-emerald-200",
 };
 
-const formatDateTime = (value: string): string => {
+const formatDateTime = (value: string, language: "vi" | "en"): string => {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString("vi-VN", {
+  return date.toLocaleString(language === "vi" ? "vi-VN" : "en-US", {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -41,6 +42,7 @@ const formatDateTime = (value: string): string => {
 export const ProjectHistoryTab: React.FC<ProjectHistoryTabProps> = ({
   projectId,
 }) => {
+  const { language, text } = useLanguage();
   const [page, setPage] = useState(0);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
@@ -62,7 +64,7 @@ export const ProjectHistoryTab: React.FC<ProjectHistoryTabProps> = ({
   if (isLoading) {
     return (
       <div className="bg-white p-8 rounded-lg shadow-sm border border-gray-200 text-center text-sm text-gray-500 animate-pulse">
-        Đang tải lịch sử thay đổi trạng thái...
+        {text("Đang tải lịch sử thay đổi trạng thái...", "Loading status history...")}
       </div>
     );
   }
@@ -72,14 +74,14 @@ export const ProjectHistoryTab: React.FC<ProjectHistoryTabProps> = ({
     return (
       <div className="bg-white p-6 rounded-lg shadow-sm border border-red-200 text-center space-y-3">
         <p className="text-sm font-medium text-red-700">
-          {norm.message || "Không thể tải lịch sử thay đổi trạng thái."}
+          {language === "vi" ? norm.message || "Không thể tải lịch sử thay đổi trạng thái." : "Could not load status history."}
         </p>
         <button
           type="button"
           onClick={() => refetch()}
           className="px-4 py-2 text-sm font-medium text-blue-700 border border-blue-200 rounded-md hover:bg-blue-50"
         >
-          Thử lại
+          {text("Thử lại", "Try again")}
         </button>
       </div>
     );
@@ -90,17 +92,17 @@ export const ProjectHistoryTab: React.FC<ProjectHistoryTabProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold text-gray-900">
-            Lịch sử thay đổi trạng thái ({totalElements})
+            {text("Lịch sử thay đổi trạng thái", "Status history")} ({totalElements})
           </h2>
           <p className="text-sm text-gray-500">
-            Theo dõi các lần chuyển trạng thái công việc của thành viên trong dự án.
+            {text("Theo dõi các lần chuyển trạng thái công việc của thành viên trong dự án.", "Track task status changes made by project members.")}
           </p>
         </div>
       </div>
 
       {items.length === 0 ? (
         <div className="py-10 text-center text-sm text-gray-500 border border-dashed border-gray-200 rounded-lg">
-          Chưa có lịch sử thay đổi trạng thái công việc nào trong dự án này.
+          {text("Chưa có lịch sử thay đổi trạng thái công việc nào trong dự án này.", "This project has no task status changes yet.")}
         </div>
       ) : (
         <div className="overflow-x-auto">
@@ -108,16 +110,16 @@ export const ProjectHistoryTab: React.FC<ProjectHistoryTabProps> = ({
             <thead className="bg-gray-50">
               <tr>
                 <th className="px-4 py-3 text-left font-medium text-gray-600">
-                  Người thực hiện
+                  {text("Người thực hiện", "Changed by")}
                 </th>
                 <th className="px-4 py-3 text-left font-medium text-gray-600">
-                  Tên công việc
+                  {text("Tên công việc", "Task")}
                 </th>
                 <th className="px-4 py-3 text-left font-medium text-gray-600">
-                  Thay đổi trạng thái
+                  {text("Thay đổi trạng thái", "Status change")}
                 </th>
                 <th className="px-4 py-3 text-left font-medium text-gray-600">
-                  Ngày và giờ
+                  {text("Ngày và giờ", "Date and time")}
                 </th>
               </tr>
             </thead>
@@ -137,11 +139,11 @@ export const ProjectHistoryTab: React.FC<ProjectHistoryTabProps> = ({
                             "bg-gray-100 text-gray-700"
                           }`}
                         >
-                          {STATUS_LABELS[item.fromStatus] || item.fromStatus}
+                          {text(STATUS_LABELS[item.fromStatus] || item.fromStatus, ({ TODO: "To do", IN_PROGRESS: "In progress", REVIEW: "Review", DONE: "Done" } as Record<string, string>)[item.fromStatus] || item.fromStatus)}
                         </span>
                       ) : (
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-sky-50 text-sky-700 border border-sky-200">
-                          Thêm task
+                          {text("Thêm task", "Task created")}
                         </span>
                       )}
                       <span className="text-gray-400" aria-hidden="true">
@@ -154,17 +156,17 @@ export const ProjectHistoryTab: React.FC<ProjectHistoryTabProps> = ({
                             "bg-gray-100 text-gray-700"
                           }`}
                         >
-                          {STATUS_LABELS[item.toStatus] || item.toStatus}
+                          {text(STATUS_LABELS[item.toStatus] || item.toStatus, ({ TODO: "To do", IN_PROGRESS: "In progress", REVIEW: "Review", DONE: "Done" } as Record<string, string>)[item.toStatus] || item.toStatus)}
                         </span>
                       ) : (
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-50 text-red-700 border border-red-200">
-                          Đã xóa task
+                          {text("Đã xóa task", "Task deleted")}
                         </span>
                       )}
                     </div>
                   </td>
                   <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
-                    {formatDateTime(item.changedAt)}
+                    {formatDateTime(item.changedAt, language)}
                   </td>
                 </tr>
               ))}
@@ -176,7 +178,7 @@ export const ProjectHistoryTab: React.FC<ProjectHistoryTabProps> = ({
       {totalPages > 1 && (
         <div className="flex items-center justify-between pt-2 border-t border-gray-100 text-sm">
           <span className="text-gray-500">
-            Trang {page + 1} / {totalPages}
+            {text("Trang", "Page")} {page + 1} / {totalPages}
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -185,7 +187,7 @@ export const ProjectHistoryTab: React.FC<ProjectHistoryTabProps> = ({
               disabled={page === 0}
               className="px-3 py-1.5 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Trước
+              {text("Trước", "Previous")}
             </button>
             <button
               type="button"
@@ -193,7 +195,7 @@ export const ProjectHistoryTab: React.FC<ProjectHistoryTabProps> = ({
               disabled={page + 1 >= totalPages}
               className="px-3 py-1.5 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Sau
+              {text("Sau", "Next")}
             </button>
           </div>
         </div>

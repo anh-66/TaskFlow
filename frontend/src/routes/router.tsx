@@ -5,6 +5,7 @@ import ProtectedRoute from "../components/auth/ProtectedRoute";
 import PublicOnlyRoute from "../components/auth/PublicOnlyRoute";
 import { LoginPage } from "../pages/auth/LoginPage";
 import { RegisterPage } from "../pages/auth/RegisterPage";
+import { ForgotPasswordPage } from "../pages/auth/ForgotPasswordPage";
 import { OAuthCallbackPage } from "../pages/auth/OAuthCallbackPage";
 import { ProfilePage } from "../pages/ProfilePage";
 import { OrganizationsPage } from "../pages/OrganizationsPage";
@@ -20,6 +21,7 @@ import ErrorPage404 from "../components/common/ErrorPage404";
 import ErrorPage503 from "../components/common/ErrorPage503";
 import AdminRoute from "../components/auth/AdminRoute";
 import UserWorkspaceRoute from "../components/auth/UserWorkspaceRoute";
+import { useLanguage } from "../i18n/LanguageContext";
 
 const AdminLayout = lazy(() => import("../admin/AdminLayout"));
 const AdminOverviewPage = lazy(() => import("../admin/pages/AdminOverviewPage"));
@@ -28,9 +30,10 @@ const AdminReportsPage = lazy(() => import("../admin/pages/AdminReportsPage"));
 const AdminReportDetailPage = lazy(() => import("../admin/pages/AdminReportDetailPage"));
 const AdminAuditLogsPage = lazy(() => import("../admin/pages/AdminAuditLogsPage"));
 
-const RouteLoading = () => (
-  <div className="p-8 text-sm text-gray-500" role="status">Đang tải trang...</div>
-);
+const RouteLoading = () => {
+  const { text } = useLanguage();
+  return <div className="p-8 text-sm text-gray-500" role="status">{text("Đang tải trang...", "Loading page...")}</div>;
+};
 
 export const router = createBrowserRouter([
   {
@@ -142,6 +145,14 @@ export const router = createBrowserRouter([
     element: (
       <PublicOnlyRoute>
         <RegisterPage />
+      </PublicOnlyRoute>
+    ),
+  },
+  {
+    path: "/forgot-password",
+    element: (
+      <PublicOnlyRoute>
+        <ForgotPasswordPage />
       </PublicOnlyRoute>
     ),
   },

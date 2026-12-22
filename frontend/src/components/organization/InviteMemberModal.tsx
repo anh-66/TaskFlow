@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { organizationApi } from "../../api/organization";
 import { normalizeError } from "../../api/client";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 const inviteSchema = z.object({
   email: z.string().email("Địa chỉ email không hợp lệ"),
@@ -27,6 +28,11 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
   onClose,
 }) => {
   const queryClient = useQueryClient();
+  const { language, text } = useLanguage();
+  const validationMessage = (field: "email" | "role", message?: string) => {
+    if (language === "vi") return message;
+    return field === "email" ? "Enter a valid email address." : "Select a valid role.";
+  };
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [invitedEmail, setInvitedEmail] = useState<string | null>(null);
 
@@ -59,11 +65,11 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
     onError: (err: unknown) => {
       const norm = normalizeError(err);
       if (norm.status === 403) {
-        setErrorMessage("Bạn không có quyền mời thành viên vào tổ chức này.");
+        setErrorMessage(text("Bạn không có quyền mời thành viên vào tổ chức này.", "You cannot invite members to this organization."));
       } else if (norm.status === 409) {
-        setErrorMessage("Thành viên hoặc lời mời cho email này đã tồn tại.");
+        setErrorMessage(text("Thành viên hoặc lời mời cho email này đã tồn tại.", "A member or invitation for this email already exists."));
       } else {
-        setErrorMessage(norm.message || "Gửi lời mời thất bại");
+        setErrorMessage(language === "vi" ? norm.message || "Gửi lời mời thất bại" : "Could not send the invitation.");
       }
     },
   });
@@ -107,13 +113,13 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
               id="invite-modal-title"
               className="text-lg font-semibold text-gray-900"
             >
-              Mời thành viên mới
+              {text("Mời thành viên mới", "Invite a member")}
             </h3>
             <button
               type="button"
               onClick={handleClose}
               disabled={inviteMutation.isPending}
-              aria-label="Đóng"
+              aria-label={text("Đóng", "Close")}
               className="rounded-md text-gray-400 hover:text-gray-500 focus:outline-none"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -128,12 +134,10 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
                 <svg className="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                 </svg>
-                <span>Tạo lời mời thành công!</span>
+                <span>{text("Tạo lời mời thành công!", "Invitation created!")}</span>
               </div>
               <p className="text-xs text-green-700 mb-3">
-                Lời mời đã được tạo cho email <strong>{invitedEmail}</strong>. Nếu email
-                này có tài khoản TaskFlow, người nhận có thể mở chuông thông báo để chấp
-                nhận hoặc từ chối.
+                {text("Lời mời đã được tạo cho email", "An invitation was created for")} <strong>{invitedEmail}</strong>. {text("Nếu email này có tài khoản TaskFlow, người nhận có thể mở chuông thông báo để chấp nhận hoặc từ chối.", "If this email has a TaskFlow account, the recipient can use the notifications menu to accept or decline.")}
               </p>
 
               <div className="mt-4 flex justify-end">
@@ -142,7 +146,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
                   onClick={handleClose}
                   className="px-4 py-1.5 bg-white border border-gray-300 text-sm font-medium text-gray-700 rounded hover:bg-gray-50 transition"
                 >
-                  Hoàn tất
+                  {text("Hoàn tất", "Done")}
                 </button>
               </div>
             </div>
@@ -159,7 +163,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
                   htmlFor="invite-email"
                   className="block text-sm font-medium text-gray-700 mb-1"
                 >
-                  Địa chỉ Email <span className="text-red-500">*</span>
+                  {text("Địa chỉ Email", "Email address")} <span className="text-red-500">*</span>
                 </label>
                 <input
                   id="invite-email"
@@ -172,7 +176,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
                   disabled={inviteMutation.isPending}
                 />
                 {errors.email && (
-                  <p className="mt-1 text-sm text-red-600">{errors.email.message}</p>
+                  <p className="mt-1 text-sm text-red-600">{validationMessage("email", errors.email.message)}</p>
                 )}
               </div>
 
@@ -181,7 +185,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
                   htmlFor="invite-role"
                   className="block text-sm font-medium text-gray-700 mb-1"
                 >
-                  Vai trò trong tổ chức <span className="text-red-500">*</span>
+                  {text("Vai trò trong tổ chức", "Organization role")} <span className="text-red-500">*</span>
                 </label>
                 <select
                   id="invite-role"
@@ -191,10 +195,10 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
                   }`}
                   disabled={inviteMutation.isPending}
                 >
-                  <option value="MEMBER">Thành viên (Member)</option>
+                  <option value="MEMBER">{text("Thành viên", "Member")}</option>
                 </select>
                 {errors.role && (
-                  <p className="mt-1 text-sm text-red-600">{errors.role.message}</p>
+                  <p className="mt-1 text-sm text-red-600">{validationMessage("role", errors.role.message)}</p>
                 )}
               </div>
 
@@ -205,7 +209,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
                   disabled={inviteMutation.isPending}
                   className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 transition"
                 >
-                  Hủy bỏ
+                  {text("Hủy bỏ", "Cancel")}
                 </button>
                 <button
                   type="submit"
@@ -218,7 +222,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
                     </svg>
                   )}
-                  {inviteMutation.isPending ? "Đang gửi..." : "Gửi lời mời"}
+                  {inviteMutation.isPending ? text("Đang gửi...", "Sending...") : text("Gửi lời mời", "Send invitation")}
                 </button>
               </div>
             </form>

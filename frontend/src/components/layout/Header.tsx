@@ -10,6 +10,7 @@ import { useAuth } from "../../hooks/useAuth";
 import { useUserNames } from "../../hooks/useUserNames";
 import { DirectChatDialog } from "../chat/DirectChatDialog";
 import { ReportIssueModal } from "../support/ReportIssueModal";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 interface HeaderProps {
   onToggleSidebar: () => void;
@@ -17,6 +18,7 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
   const { user } = useAuthStore();
+  const { language, toggleLanguage, t } = useLanguage();
   const { logout } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -91,14 +93,14 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
     mutationFn: (invitationId: string) =>
       organizationApi.acceptReceivedInvitation(invitationId),
     onSuccess: async () => {
-      setInvitationMessage("Đã chấp nhận lời mời tham gia tổ chức.");
+      setInvitationMessage(t("inviteAccepted"));
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["receivedInvitations", user?.id] }),
         queryClient.invalidateQueries({ queryKey: ["organizations"] }),
       ]);
     },
     onError: (error: unknown) => {
-      setInvitationMessage(normalizeError(error).message || "Không thể chấp nhận lời mời.");
+      setInvitationMessage(language === "vi" ? normalizeError(error).message || t("cannotAcceptInvite") : t("cannotAcceptInvite"));
     },
   });
 
@@ -106,13 +108,13 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
     mutationFn: (invitationId: string) =>
       organizationApi.rejectReceivedInvitation(invitationId),
     onSuccess: async () => {
-      setInvitationMessage("Đã từ chối lời mời.");
+      setInvitationMessage(t("inviteRejected"));
       await queryClient.invalidateQueries({
         queryKey: ["receivedInvitations", user?.id],
       });
     },
     onError: (error: unknown) => {
-      setInvitationMessage(normalizeError(error).message || "Không thể từ chối lời mời.");
+      setInvitationMessage(language === "vi" ? normalizeError(error).message || t("cannotRejectInvite") : t("cannotRejectInvite"));
     },
   });
 
@@ -144,7 +146,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
         <button
           type="button"
           onClick={onToggleSidebar}
-          aria-label="Mở danh mục"
+          aria-label={t("openMenu")}
           className="p-2 rounded-md text-gray-500 hover:text-gray-700 hover:bg-gray-100 lg:hidden focus:outline-none focus:ring-2 focus:ring-blue-600"
         >
           <svg
@@ -173,8 +175,8 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
           onClick={() => setReportModalOpen(true)}
           className="inline-flex rounded-lg border border-blue-200 px-2 py-2 text-xs font-medium text-blue-700 hover:bg-blue-50 sm:px-3 sm:text-sm"
         >
-          <span className="sm:hidden">Báo cáo</span>
-          <span className="hidden sm:inline">Báo cáo sự cố</span>
+          <span className="sm:hidden">{t("report")}</span>
+          <span className="hidden sm:inline">{t("reportIssue")}</span>
         </button>
         <button
           type="button"
@@ -188,10 +190,10 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
             );
           }}
           aria-label={
-            isDarkMode ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối"
+            isDarkMode ? t("switchToLight") : t("switchToDark")
           }
           aria-pressed={isDarkMode}
-          title={isDarkMode ? "Chế độ sáng" : "Chế độ tối"}
+          title={isDarkMode ? t("lightMode") : t("darkMode")}
           className="rounded-full p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-600"
         >
           {isDarkMode ? (
@@ -213,7 +215,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
               setNotificationsOpen((open) => !open);
               setInvitationMessage(null);
             }}
-            aria-label={`Thông báo${unreadCount ? ` (${unreadCount})` : ""}`}
+            aria-label={`${t("notifications")}${unreadCount ? ` (${unreadCount})` : ""}`}
             aria-expanded={notificationsOpen}
             className="relative rounded-full p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-600"
           >
@@ -229,8 +231,8 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
           {notificationsOpen && (
             <div className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-gray-200 bg-white shadow-xl sm:w-96">
               <div className="border-b border-gray-100 px-4 py-3">
-                <h2 className="font-semibold text-gray-900">Thông báo</h2>
-                <p className="text-xs text-gray-500">Lời mời, tin nhắn và cập nhật công việc dành cho bạn</p>
+                <h2 className="font-semibold text-gray-900">{t("notifications")}</h2>
+                <p className="text-xs text-gray-500">{t("notificationsSummary")}</p>
               </div>
               {invitationMessage && (
                 <p role="status" className="border-b border-green-100 bg-green-50 px-4 py-2 text-sm text-green-700">
@@ -238,15 +240,15 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
                 </p>
               )}
               {isInvitationsLoading || isNotificationsLoading ? (
-                <p className="px-4 py-6 text-center text-sm text-gray-500">Đang tải thông báo...</p>
+                <p className="px-4 py-6 text-center text-sm text-gray-500">{t("loadingNotifications")}</p>
               ) : (
                 <div className="max-h-96 divide-y divide-gray-100 overflow-y-auto">
                   {(isInvitationsError || isNotificationsError) && (
                     <div role="alert" className="border-b border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
                       <p>
                         {isInvitationsError
-                          ? `Không thể tải lời mời: ${normalizeError(invitationsError).message}`
-                          : `Không thể tải thông báo: ${normalizeError(notificationsError).message}`}
+                          ? `${t("cannotLoadInvitations")}${language === "vi" && normalizeError(invitationsError).message ? `: ${normalizeError(invitationsError).message}` : ""}`
+                          : `${t("cannotLoadNotifications")}${language === "vi" && normalizeError(notificationsError).message ? `: ${normalizeError(notificationsError).message}` : ""}`}
                       </p>
                       <button
                         type="button"
@@ -256,7 +258,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
                         }}
                         className="mt-2 font-medium underline"
                       >
-                        Thử tải lại
+                        {t("retry")}
                       </button>
                     </div>
                   )}
@@ -265,12 +267,12 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
                       return (
                         <div key={notification.id} className="px-4 py-3">
                           <p className="text-sm text-gray-800">
-                            Có tin nhắn từ{" "}
+                            {t("messageFrom")} {" "}
                             <strong>{getName(notification.senderUserId)}</strong>
                           </p>
                           <p className="mt-1 text-xs text-gray-500">
-                            {new Date(notification.createdAt).toLocaleString("vi-VN")}
-                            {notification.readAt ? " · Đã đọc" : " · Chưa đọc"}
+                            {new Date(notification.createdAt).toLocaleString(language === "vi" ? "vi-VN" : "en-US")}
+                            {notification.readAt ? ` · ${t("read")}` : ` · ${t("unread")}`}
                           </p>
                           <button
                             type="button"
@@ -285,7 +287,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
                             }}
                             className="mt-2 text-xs font-medium text-blue-700 hover:text-blue-900 disabled:opacity-50"
                           >
-                            Xem tin nhắn
+                            {t("viewMessage")}
                           </button>
                         </div>
                       );
@@ -303,12 +305,12 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
                                 <strong>{getName(notification.senderUserId)}</strong>{" "}
                               </>
                             )}
-                            đã thêm bạn vào dự án{" "}
-                            <strong>{project?.name ?? notification.message ?? "đang tải..."}</strong>.
+                            {t("addedYouToProject")} {" "}
+                            <strong>{project?.name ?? notification.message ?? t("loading")}</strong>.
                           </p>
                           <p className="mt-1 text-xs text-gray-500">
-                            {new Date(notification.createdAt).toLocaleString("vi-VN")}
-                            {notification.readAt ? " · Đã đọc" : " · Chưa đọc"}
+                            {new Date(notification.createdAt).toLocaleString(language === "vi" ? "vi-VN" : "en-US")}
+                            {notification.readAt ? ` · ${t("read")}` : ` · ${t("unread")}`}
                           </p>
                           <button
                             type="button"
@@ -323,7 +325,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
                             }}
                             className="mt-2 text-xs font-medium text-blue-700 hover:text-blue-900 disabled:opacity-50"
                           >
-                            Xem dự án
+                            {t("viewProject")}
                           </button>
                         </div>
                       );
@@ -331,15 +333,15 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
 
                     if (notification.type === "TASK_STATUS_CHANGED") {
                       const statusLabels: Record<string, string> = {
-                        TODO: "Cần làm",
-                        IN_PROGRESS: "Đang thực hiện",
-                        REVIEW: "Đang duyệt",
-                        DONE: "Hoàn thành",
+                        TODO: t("todo"),
+                        IN_PROGRESS: t("inProgress"),
+                        REVIEW: t("review"),
+                        DONE: t("done"),
                       };
                       const [fromRaw, toRaw] = (notification.message || "").split("->");
                       const transitionText =
                         fromRaw && toRaw
-                          ? ` từ ${statusLabels[fromRaw] ?? fromRaw} sang ${statusLabels[toRaw] ?? toRaw}`
+                          ? ` ${t("from")} ${statusLabels[fromRaw] ?? fromRaw} ${t("to")} ${statusLabels[toRaw] ?? toRaw}`
                           : "";
                       return (
                         <div key={notification.id} className="px-4 py-3">
@@ -349,12 +351,12 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
                                 <strong>{getName(notification.senderUserId)}</strong>{" "}
                               </>
                             )}
-                            đã chuyển trạng thái task <strong>{notification.taskName}</strong>
+                            {t("changedTaskStatus")} <strong>{notification.taskName}</strong>
                             {transitionText}.
                           </p>
                           <p className="mt-1 text-xs text-gray-500">
-                            {new Date(notification.createdAt).toLocaleString("vi-VN")}
-                            {notification.readAt ? " · Đã đọc" : " · Chưa đọc"}
+                            {new Date(notification.createdAt).toLocaleString(language === "vi" ? "vi-VN" : "en-US")}
+                            {notification.readAt ? ` · ${t("read")}` : ` · ${t("unread")}`}
                           </p>
                           <button
                             type="button"
@@ -371,7 +373,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
                             }}
                             className="mt-2 text-xs font-medium text-blue-700 hover:text-blue-900 disabled:opacity-50"
                           >
-                            Xem task
+                            {t("viewTask")}
                           </button>
                         </div>
                       );
@@ -381,12 +383,12 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
                       return (
                         <div key={notification.id} className="px-4 py-3">
                           <p className="text-sm text-gray-800">
-                            <strong>{getName(notification.senderUserId)}</strong> đã nhắc đến bạn trong
-                            bình luận{notification.message ? `: "${notification.message}"` : "."}
+                            <strong>{getName(notification.senderUserId)}</strong> {t("mentionedYou")} {t("comment")}
+                            {notification.message ? `: "${notification.message}"` : "."}
                           </p>
                           <p className="mt-1 text-xs text-gray-500">
-                            {new Date(notification.createdAt).toLocaleString("vi-VN")}
-                            {notification.readAt ? " · Đã đọc" : " · Chưa đọc"}
+                            {new Date(notification.createdAt).toLocaleString(language === "vi" ? "vi-VN" : "en-US")}
+                            {notification.readAt ? ` · ${t("read")}` : ` · ${t("unread")}`}
                           </p>
                           <button
                             type="button"
@@ -403,7 +405,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
                             }}
                             className="mt-2 text-xs font-medium text-blue-700 hover:text-blue-900 disabled:opacity-50"
                           >
-                            Xem task
+                            {t("viewTask")}
                           </button>
                         </div>
                       );
@@ -413,12 +415,12 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
                       return (
                         <div key={notification.id} className="px-4 py-3">
                           <p className="text-sm text-gray-800">
-                            Task <strong>{notification.taskName}</strong> sắp đến hạn
+                            Task <strong>{notification.taskName}</strong> {t("taskDueSoon")}
                             {notification.message ? ` (${notification.message})` : ""}.
                           </p>
                           <p className="mt-1 text-xs text-gray-500">
-                            {new Date(notification.createdAt).toLocaleString("vi-VN")}
-                            {notification.readAt ? " · Đã đọc" : " · Chưa đọc"}
+                            {new Date(notification.createdAt).toLocaleString(language === "vi" ? "vi-VN" : "en-US")}
+                            {notification.readAt ? ` · ${t("read")}` : ` · ${t("unread")}`}
                           </p>
                           <button
                             type="button"
@@ -435,7 +437,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
                             }}
                             className="mt-2 text-xs font-medium text-blue-700 hover:text-blue-900 disabled:opacity-50"
                           >
-                            Xem task
+                            {t("viewTask")}
                           </button>
                         </div>
                       );
@@ -444,13 +446,13 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
                     return (
                       <div key={notification.id} className="px-4 py-3">
                         <p className="text-sm text-gray-800">
-                          Bạn được giao task <strong>{notification.taskName}</strong> trong dự án{" "}
-                          <strong>{project?.name ?? "đang tải..."}</strong> thuộc tổ chức{" "}
-                          <strong>{organization?.name ?? "đang tải..."}</strong>.
+                          {t("assignedTask")} <strong>{notification.taskName}</strong> {t("inProject")} {" "}
+                          <strong>{project?.name ?? t("loading")}</strong> {t("inOrganization")} {" "}
+                          <strong>{organization?.name ?? t("loading")}</strong>.
                         </p>
                         <p className="mt-1 text-xs text-gray-500">
-                          {new Date(notification.createdAt).toLocaleString("vi-VN")}
-                          {notification.readAt ? " · Đã đọc" : " · Chưa đọc"}
+                          {new Date(notification.createdAt).toLocaleString(language === "vi" ? "vi-VN" : "en-US")}
+                          {notification.readAt ? ` · ${t("read")}` : ` · ${t("unread")}`}
                         </p>
                         <button
                           type="button"
@@ -467,7 +469,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
                           }}
                           className="mt-2 text-xs font-medium text-blue-700 hover:text-blue-900 disabled:opacity-50"
                         >
-                          Xem task
+                          {t("viewTask")}
                         </button>
                       </div>
                     );
@@ -475,11 +477,11 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
                   {invitations.map((invitation) => (
                     <div key={invitation.id} className="px-4 py-3">
                       <p className="text-sm text-gray-800">
-                        Bạn được mời tham gia <strong>{invitation.organizationName}</strong> với vai trò{" "}
-                        <strong>{invitation.role === "MEMBER" ? "Thành viên" : invitation.role}</strong>.
+                        {t("invitedTo")} <strong>{invitation.organizationName}</strong> {t("asRole")} {" "}
+                        <strong>{invitation.role === "MEMBER" ? t("member") : invitation.role}</strong>.
                       </p>
                       <p className="mt-1 text-xs text-gray-500">
-                        Hết hạn: {new Date(invitation.expiresAt).toLocaleDateString("vi-VN")}
+                        {t("expiresAt")} {new Date(invitation.expiresAt).toLocaleDateString(language === "vi" ? "vi-VN" : "en-US")}
                       </p>
                       <div className="mt-3 flex justify-end gap-2">
                         <button
@@ -488,7 +490,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
                           onClick={() => acceptInvitationMutation.mutate(invitation.id)}
                           className="rounded bg-blue-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-50"
                         >
-                          Chấp nhận
+                          {t("accept")}
                         </button>
                         <button
                           type="button"
@@ -496,7 +498,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
                           onClick={() => rejectInvitationMutation.mutate(invitation.id)}
                           className="rounded border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                         >
-                          Từ chối
+                          {t("reject")}
                         </button>
                       </div>
                     </div>
@@ -506,7 +508,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
                     invitations.length === 0 &&
                     notifications.length === 0 && (
                       <p className="px-4 py-6 text-center text-sm text-gray-500">
-                        Bạn chưa có thông báo mới.
+                        {t("noNewNotifications")}
                       </p>
                     )}
                 </div>
@@ -514,6 +516,21 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
             </div>
           )}
         </div>
+
+        <button
+          type="button"
+          onClick={toggleLanguage}
+          aria-label={t("switchLanguage")}
+          aria-pressed={language === "en"}
+          title={t("switchLanguage")}
+          className="inline-flex items-center gap-1 rounded-full p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-600"
+        >
+          <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" strokeWidth={1.8} />
+            <path strokeLinecap="round" strokeWidth={1.8} d="M3 12h18M12 3a15 15 0 010 18M12 3a15 15 0 000 18" />
+          </svg>
+          <span className="text-[10px] font-bold">{language.toUpperCase()}</span>
+        </button>
 
         {/* User menu */}
         <div className="relative" ref={dropdownRef}>
@@ -532,7 +549,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
             )}
           </div>
           <span className="text-sm font-medium text-gray-700 hidden sm:block max-w-[150px] truncate">
-            {user?.displayName || "Người dùng"}
+            {user?.displayName || t("user")}
           </span>
           <svg
             className="w-4 h-4 text-gray-500 hidden sm:block"
@@ -552,7 +569,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
         {dropdownOpen && (
           <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 border border-gray-100 ring-1 ring-black ring-opacity-5 z-50">
             <div className="px-4 py-2 border-b border-gray-100">
-              <p className="text-xs text-gray-500">Đăng nhập với</p>
+              <p className="text-xs text-gray-500">{t("signedInAs")}</p>
               <p className="text-sm font-semibold text-gray-800 truncate">
                 {user?.displayName}
               </p>
@@ -566,7 +583,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
               onClick={() => setDropdownOpen(false)}
               className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
             >
-              Hồ sơ
+              {t("profile")}
             </Link>
 
             {user?.platformRole === "SYSTEM_ADMIN" && (
@@ -575,7 +592,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
                 onClick={() => setDropdownOpen(false)}
                 className="block px-4 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50"
               >
-                Quản trị hệ thống
+                {t("systemAdmin")}
               </Link>
             )}
 
@@ -584,7 +601,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
               onClick={handleLogout}
               className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50"
             >
-              Đăng xuất
+              {t("logout")}
             </button>
           </div>
         )}

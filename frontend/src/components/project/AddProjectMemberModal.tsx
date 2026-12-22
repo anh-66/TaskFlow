@@ -8,6 +8,7 @@ import { projectApi } from "../../api/project";
 import { normalizeError } from "../../api/client";
 import { useUserNames } from "../../hooks/useUserNames";
 import type { OrganizationMember, ProjectMember, ProjectRole } from "../../types";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 const addProjectMemberSchema = z.object({
   userId: z.string().min(1, "Vui lòng chọn một thành viên"),
@@ -39,6 +40,7 @@ export const AddProjectMemberModal: React.FC<AddProjectMemberModalProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const { language, text } = useLanguage();
   const queryClient = useQueryClient();
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -99,25 +101,24 @@ export const AddProjectMemberModal: React.FC<AddProjectMemberModalProps> = ({
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["projectMembers", projectId] });
-      onSuccess?.("Đã thêm thành viên vào dự án thành công.");
+      onSuccess?.(text("Đã thêm thành viên vào dự án thành công.", "Member added to the project."));
       onClose();
     },
     onError: (err: unknown) => {
       const norm = normalizeError(err);
       if (norm.status === 403) {
-        setServerError("Bạn không có quyền thêm thành viên vào dự án này.");
+        setServerError(text("Bạn không có quyền thêm thành viên vào dự án này.", "You cannot add members to this project."));
       } else if (norm.status === 409) {
         setServerError(
-          norm.message || "Người dùng này đã là thành viên của dự án."
+          language === "vi" ? norm.message || "Người dùng này đã là thành viên của dự án." : "This person is already a project member."
         );
         queryClient.invalidateQueries({ queryKey: ["projectMembers", projectId] });
       } else if (norm.status === 422) {
         setServerError(
-          norm.message ||
-            "Người dùng không phải là thành viên hoạt động của tổ chức."
+          language === "vi" ? norm.message || "Người dùng không phải là thành viên hoạt động của tổ chức." : "This person is not an active member of the organization."
         );
       } else {
-        setServerError(norm.message || "Không thể thêm thành viên vào dự án.");
+        setServerError(language === "vi" ? norm.message || "Không thể thêm thành viên vào dự án." : "Could not add the member to the project.");
       }
     },
   });
@@ -149,13 +150,13 @@ export const AddProjectMemberModal: React.FC<AddProjectMemberModalProps> = ({
               id="add-project-member-title"
               className="text-lg font-semibold text-gray-900"
             >
-              Thêm thành viên dự án
+              {text("Thêm thành viên dự án", "Add project member")}
             </h3>
             <button
               type="button"
               onClick={onClose}
               disabled={addMemberMutation.isPending}
-              aria-label="Đóng"
+              aria-label={text("Đóng", "Close")}
               className="text-gray-400 hover:text-gray-600 text-xl leading-none disabled:opacity-50"
             >
               &times;
@@ -174,29 +175,28 @@ export const AddProjectMemberModal: React.FC<AddProjectMemberModalProps> = ({
 
             {!organizationId ? (
               <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-                Không xác định được tổ chức của dự án để tải danh sách thành viên.
+                {text("Không xác định được tổ chức của dự án để tải danh sách thành viên.", "Could not identify this project's organization to load its members.")}
               </div>
             ) : isOrgMembersLoading ? (
               <div className="py-4 text-center text-sm text-gray-500 animate-pulse">
-                Đang tải danh sách thành viên tổ chức...
+                {text("Đang tải danh sách thành viên tổ chức...", "Loading organization members...")}
               </div>
             ) : isOrgMembersError ? (
               <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 space-y-2">
                 <p>
-                  {normalizeError(orgMembersError).message ||
-                    "Không thể tải danh sách thành viên tổ chức."}
+                  {language === "vi" ? normalizeError(orgMembersError).message || "Không thể tải danh sách thành viên tổ chức." : "Could not load organization members."}
                 </p>
                 <button
                   type="button"
                   onClick={() => refetchOrgMembers()}
                   className="text-xs font-medium underline hover:text-red-900"
                 >
-                  Thử lại
+                  {text("Thử lại", "Try again")}
                 </button>
               </div>
             ) : availableOrgMembers.length === 0 ? (
               <div className="rounded-md border border-gray-200 bg-gray-50 p-4 text-center text-sm text-gray-600">
-                Tất cả thành viên hoạt động của tổ chức đã tham gia dự án này.
+                {text("Tất cả thành viên hoạt động của tổ chức đã tham gia dự án này.", "All active organization members have already joined this project.")}
               </div>
             ) : (
               <>
@@ -205,23 +205,23 @@ export const AddProjectMemberModal: React.FC<AddProjectMemberModalProps> = ({
                     htmlFor="project-member-user"
                     className="block text-sm font-medium text-gray-700 mb-1"
                   >
-                    Thành viên tổ chức <span className="text-red-500">*</span>
+                    {text("Thành viên tổ chức", "Organization member")} <span className="text-red-500">*</span>
                   </label>
                   <select
                     id="project-member-user"
                     {...register("userId")}
                     className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
                   >
-                    <option value="">-- Chọn thành viên --</option>
+                    <option value="">-- {text("Chọn thành viên", "Select a member")} --</option>
                     {availableOrgMembers.map((member) => (
                       <option key={member.userId} value={member.userId}>
-                        {getName(member.userId)} ({member.role})
+                        {getName(member.userId)} ({text(member.role === "OWNER" ? "Chủ sở hữu" : member.role === "ADMIN" ? "Quản trị viên" : "Thành viên", member.role === "OWNER" ? "Owner" : member.role === "ADMIN" ? "Administrator" : "Member")})
                       </option>
                     ))}
                   </select>
                   {errors.userId && (
                     <p className="mt-1 text-xs text-red-600">
-                      {errors.userId.message}
+                      {language === "vi" ? errors.userId.message : "Please select a member."}
                     </p>
                   )}
                 </div>
@@ -231,7 +231,7 @@ export const AddProjectMemberModal: React.FC<AddProjectMemberModalProps> = ({
                     htmlFor="project-member-role"
                     className="block text-sm font-medium text-gray-700 mb-1"
                   >
-                    Vai trò trong dự án
+                    {text("Vai trò trong dự án", "Project role")}
                   </label>
                   <select
                     id="project-member-role"
@@ -240,7 +240,7 @@ export const AddProjectMemberModal: React.FC<AddProjectMemberModalProps> = ({
                   >
                     {ROLE_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
-                        {opt.label}
+                        {text(opt.label, ({ MEMBER: "Member", PROJECT_MANAGER: "Project manager (PM)", VIEWER: "Viewer" } as Record<string, string>)[opt.value])}
                       </option>
                     ))}
                   </select>
@@ -260,7 +260,7 @@ export const AddProjectMemberModal: React.FC<AddProjectMemberModalProps> = ({
                 disabled={addMemberMutation.isPending}
                 className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
               >
-                Hủy
+                {text("Hủy", "Cancel")}
               </button>
               <button
                 type="submit"
@@ -293,7 +293,7 @@ export const AddProjectMemberModal: React.FC<AddProjectMemberModalProps> = ({
                     />
                   </svg>
                 )}
-                Thêm thành viên
+                {text("Thêm thành viên", "Add member")}
               </button>
             </div>
           </form>

@@ -1,4 +1,5 @@
 import React from "react";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 interface ConfirmDialogProps {
   isOpen: boolean;
@@ -16,13 +17,14 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   isOpen,
   title,
   message,
-  confirmText = "Xác nhận",
-  cancelText = "Hủy bỏ",
+  confirmText,
+  cancelText,
   isDestructive = false,
   isLoading = false,
   onConfirm,
   onCancel,
 }) => {
+  const { text } = useLanguage();
   if (!isOpen) return null;
 
   return (
@@ -77,7 +79,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
               onClick={onCancel}
               className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 transition"
             >
-              {cancelText}
+              {cancelText ?? text("Hủy bỏ", "Cancel")}
             </button>
             <button
               type="button"
@@ -95,7 +97,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
                 </svg>
               )}
-              {confirmText}
+              {confirmText ?? text("Xác nhận", "Confirm")}
             </button>
           </div>
         </div>

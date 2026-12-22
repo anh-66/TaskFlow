@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { normalizeError } from "../../api/client";
 import { supportReportApi, type CreateSupportReport } from "../../api/support";
 import type { SupportReportType } from "../../api/admin";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 interface ReportIssueModalProps {
   isOpen: boolean;
@@ -13,6 +14,7 @@ interface ReportIssueModalProps {
 }
 
 export function ReportIssueModal({ isOpen, onClose }: ReportIssueModalProps) {
+  const { t } = useLanguage();
   const location = useLocation();
   const queryClient = useQueryClient();
   const [type, setType] = useState<SupportReportType>("BUG");
@@ -24,7 +26,7 @@ export function ReportIssueModal({ isOpen, onClose }: ReportIssueModalProps) {
   const mutation = useMutation({
     mutationFn: (request: CreateSupportReport) => supportReportApi.create(request),
     onSuccess: async () => {
-      toast.success("Đã gửi báo cáo sự cố.");
+      toast.success(t("reportSent"));
       setTitle("");
       setDescription("");
       setErrorMessage("");
@@ -34,11 +36,11 @@ export function ReportIssueModal({ isOpen, onClose }: ReportIssueModalProps) {
     onError: (error: unknown) => {
       const errorInfo = normalizeError(error);
       if (errorInfo.status === 429) {
-        setErrorMessage("Bạn đã đạt giới hạn 10 báo cáo trong 24 giờ. Vui lòng thử lại sau.");
+        setErrorMessage(t("reportLimit"));
       } else if (errorInfo.status === 403) {
-        setErrorMessage("Phiên đăng nhập không thể gửi báo cáo. Vui lòng đăng nhập lại.");
+        setErrorMessage(t("reportAuthError"));
       } else {
-        setErrorMessage(errorInfo.message || "Không thể gửi báo cáo. Vui lòng thử lại.");
+        setErrorMessage(errorInfo.message || t("reportSendError"));
       }
     },
   });
@@ -71,42 +73,42 @@ export function ReportIssueModal({ isOpen, onClose }: ReportIssueModalProps) {
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-blue-700">Hỗ trợ TaskFlow</p>
-            <h2 id="report-issue-title" className="mt-1 text-xl font-bold text-slate-950">Báo cáo sự cố</h2>
-            <p className="mt-1 text-sm text-slate-500">Chỉ gửi thông tin bạn muốn đội ngũ hỗ trợ xem.</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-blue-700">{t("support")}</p>
+            <h2 id="report-issue-title" className="mt-1 text-xl font-bold text-slate-950">{t("reportDialogTitle")}</h2>
+            <p className="mt-1 text-sm text-slate-500">{t("reportDialogHint")}</p>
           </div>
-          <button type="button" aria-label="Đóng báo cáo" onClick={onClose} disabled={mutation.isPending} className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm">Đóng</button>
+          <button type="button" aria-label={t("closeReport")} onClick={onClose} disabled={mutation.isPending} className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm">{t("closeReport")}</button>
         </div>
 
         <div className="mt-5 space-y-4">
           <label className="block text-sm font-medium text-slate-700">
-            Loại báo cáo
+            {t("reportType")}
             <select value={type} onChange={(event) => setType(event.target.value as SupportReportType)} className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2">
-              <option value="BUG">Lỗi (BUG)</option>
-              <option value="FEEDBACK">Góp ý (FEEDBACK)</option>
-              <option value="ABUSE">Lạm dụng (ABUSE)</option>
-              <option value="OTHER">Khác (OTHER)</option>
+              <option value="BUG">{t("bug")}</option>
+              <option value="FEEDBACK">{t("feedback")}</option>
+              <option value="ABUSE">{t("abuse")}</option>
+              <option value="OTHER">{t("other")}</option>
             </select>
           </label>
           <label className="block text-sm font-medium text-slate-700">
-            Tiêu đề <span className="text-red-600">*</span>
+            {t("title")} <span className="text-red-600">*</span>
             <input required maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal" />
             <span className="mt-1 block text-right text-xs font-normal text-slate-500">{title.length}/200</span>
           </label>
           <label className="block text-sm font-medium text-slate-700">
-            Mô tả <span className="text-red-600">*</span>
+            {t("description")} <span className="text-red-600">*</span>
             <textarea required maxLength={5000} rows={6} value={description} onChange={(event) => setDescription(event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-300 p-3 font-normal" />
             <span className="mt-1 block text-right text-xs font-normal text-slate-500">{description.length}/5000</span>
           </label>
           <label className="flex items-start gap-2 text-sm text-slate-700">
             <input type="checkbox" checked={includeContext} onChange={(event) => setIncludeContext(event.target.checked)} className="mt-0.5" />
-            <span>Đính kèm URL hiện tại và mã tổ chức/dự án nếu có</span>
+            <span>{t("attachContext")}</span>
           </label>
           {errorMessage && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{errorMessage}</p>}
           <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
-            <button type="button" onClick={onClose} disabled={mutation.isPending} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700">Hủy</button>
+            <button type="button" onClick={onClose} disabled={mutation.isPending} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700">{t("cancel")}</button>
             <button type="submit" disabled={!title.trim() || !description.trim() || mutation.isPending} className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50">
-              {mutation.isPending ? "Đang gửi..." : "Gửi báo cáo"}
+              {mutation.isPending ? t("sending") : t("sendReport")}
             </button>
           </div>
         </div>

@@ -5,6 +5,7 @@ import { organizationApi } from "../../api/organization";
 import { projectApi } from "../../api/project";
 import type { Organization } from "../../types";
 import { useAuthStore } from "../../store/auth";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 const SELECTED_ORG_KEY = "taskflow_selected_org_id";
 
@@ -22,6 +23,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const location = useLocation();
   const navigate = useNavigate();
   const currentUser = useAuthStore((state) => state.user);
+  const { t, text } = useLanguage();
   const params = useParams<{ orgId?: string }>();
 
   // Lấy danh sách tổ chức của người dùng (tất cả các trang đầu)
@@ -139,7 +141,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Đóng danh mục"
+            aria-label={t("closeMenu")}
             className="p-1 rounded-md text-gray-500 hover:text-white hover:bg-gray-900 lg:hidden"
           >
             <svg
@@ -165,36 +167,36 @@ export const Sidebar: React.FC<SidebarProps> = ({
               htmlFor="org-select"
               className="block text-xs font-semibold text-gray-500 uppercase tracking-wider"
             >
-              Tổ chức hiện tại
+              {t("currentOrganization")}
             </label>
             {onOpenCreateOrgModal && (
               <button
                 type="button"
                 onClick={onOpenCreateOrgModal}
                 className="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-0.5"
-                title="Tạo tổ chức mới"
+                title={t("createOrganization")}
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                 </svg>
-                <span>Mới</span>
+                <span>{t("new")}</span>
               </button>
             )}
           </div>
 
           {isOrgsLoading ? (
-            <div className="text-xs text-gray-500 py-1">Đang tải tổ chức...</div>
+            <div className="text-xs text-gray-500 py-1">{t("loadingOrganizations")}</div>
           ) : isOrgsError ? (
-            <div className="text-xs text-red-400 py-1">Lỗi tải tổ chức</div>
+            <div className="text-xs text-red-400 py-1">{t("organizationsError")}</div>
           ) : organizations.length === 0 ? (
             <div className="flex flex-col gap-2">
-              <span className="text-xs text-gray-500">Chưa có tổ chức nào</span>
+              <span className="text-xs text-gray-500">{t("noOrganizations")}</span>
               <Link
                 to="/organizations"
                 onClick={onClose}
                 className="text-xs text-blue-400 hover:underline"
               >
-                + Tạo tổ chức đầu tiên
+                {t("createFirstOrganization")}
               </Link>
             </div>
           ) : (
@@ -206,7 +208,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             >
               {organizations.map((org: Organization) => (
                 <option key={org.id} value={org.id}>
-                  {org.name} {org.myRole ? `(${org.myRole})` : ""}
+                  {org.name} {org.myRole ? `(${roleLabel(org.myRole, text)})` : ""}
                 </option>
               ))}
             </select>
@@ -218,7 +220,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {/* Quick links */}
           <div>
             <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
-              Menu chính
+              {t("mainMenu")}
             </div>
             <nav className="space-y-1">
               <Link
@@ -233,7 +235,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
                 </svg>
-                Trang chủ
+                {t("home")}
               </Link>
 
               <Link
@@ -248,7 +250,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                 </svg>
-                Tổ chức của tôi
+                {t("myOrganizations")}
               </Link>
 
               {currentOrg && (
@@ -264,7 +266,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
                   </svg>
-                  Thành viên tổ chức
+                  {t("organizationMembers")}
                 </Link>
               )}
 
@@ -291,7 +293,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"
                     />
                   </svg>
-                  Dự án
+                  {t("projects")}
                 </Link>
               )}
 
@@ -307,7 +309,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                 </svg>
-                Hồ sơ cá nhân
+                {t("personalProfile")}
               </Link>
 
               {currentUser?.platformRole === "SYSTEM_ADMIN" && (
@@ -320,7 +322,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       : "text-indigo-300 hover:bg-gray-900 hover:text-indigo-200"
                   }`}
                 >
-                  Quản trị hệ thống
+                  {t("systemAdmin")}
                 </Link>
               )}
             </nav>
@@ -329,7 +331,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {/* Project List of current organization */}
           <div>
             <div className="flex items-center justify-between text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
-              <span>Dự án</span>
+              <span>{t("projects")}</span>
               {currentOrg && (
                 <span className="text-[10px] text-gray-600 font-normal">
                   ({projects.length})
@@ -338,13 +340,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
 
             {isProjectsLoading ? (
-              <div className="text-xs text-gray-600 py-2">Đang tải dự án...</div>
+              <div className="text-xs text-gray-600 py-2">{t("loadingProjects")}</div>
             ) : isProjectsError ? (
-              <div className="text-xs text-red-400 py-2">Lỗi tải dự án</div>
+              <div className="text-xs text-red-400 py-2">{t("projectsError")}</div>
             ) : !currentOrg ? (
-              <div className="text-xs text-gray-600 py-2">Chưa chọn tổ chức</div>
+              <div className="text-xs text-gray-600 py-2">{t("selectOrganization")}</div>
             ) : projects.length === 0 ? (
-              <div className="text-xs text-gray-600 py-2">Chưa có dự án nào</div>
+              <div className="text-xs text-gray-600 py-2">{t("noProjects")}</div>
             ) : (
               <nav className="space-y-1">
                 {projects.map((project) => (
@@ -370,3 +372,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
     </>
   );
 };
+
+function roleLabel(role: string, text: (vietnamese: string, english: string) => string) {
+  if (role === "OWNER" || role === "ORGANIZATION_OWNER") return text("Chủ sở hữu", "Owner");
+  if (role === "ADMIN") return text("Quản trị viên", "Administrator");
+  if (role === "MEMBER") return text("Thành viên", "Member");
+  return role;
+}

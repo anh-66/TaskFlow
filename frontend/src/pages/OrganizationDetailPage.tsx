@@ -6,26 +6,13 @@ import { projectApi } from "../api/project";
 import { normalizeError } from "../api/client";
 import { useAuthStore } from "../store/auth";
 import toast from "react-hot-toast";
+import { useLanguage } from "../i18n/LanguageContext";
 
-const ROLE_LABELS: Record<string, string> = {
-  OWNER: "Chủ sở hữu",
-  ORGANIZATION_OWNER: "Chủ sở hữu",
-  ADMIN: "Quản trị viên",
-  MEMBER: "Thành viên",
-  PROJECT_MANAGER: "Quản lý dự án (PM)",
-};
-
-const STATUS_LABELS: Record<string, string> = {
-  ACTIVE: "Đang hoạt động",
-  ARCHIVED: "Đã lưu trữ",
-  CANCELLED: "Đã hủy",
-};
-
-const formatDate = (value?: string): string => {
-  if (!value) return "—";
+const formatDate = (value: string | undefined, language: "vi" | "en"): string => {
+  if (!value) return language === "vi" ? "Chưa thiết lập" : "Not set";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString("vi-VN");
+  return date.toLocaleDateString(language === "vi" ? "vi-VN" : "en-US");
 };
 
 export const OrganizationDetailPage: React.FC = () => {
@@ -33,6 +20,27 @@ export const OrganizationDetailPage: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((s) => s.user);
+  const { language, text } = useLanguage();
+
+  const roleLabel = (role: string) => {
+    const labels: Record<string, string> = {
+      OWNER: text("Chủ sở hữu", "Owner"),
+      ORGANIZATION_OWNER: text("Chủ sở hữu", "Owner"),
+      ADMIN: text("Quản trị viên", "Administrator"),
+      MEMBER: text("Thành viên", "Member"),
+      PROJECT_MANAGER: text("Quản lý dự án (PM)", "Project manager (PM)"),
+      VIEWER: text("Người xem", "Viewer"),
+    };
+    return labels[role] || role;
+  };
+  const statusLabel = (status: string) => {
+    const labels: Record<string, string> = {
+      ACTIVE: text("Đang hoạt động", "Active"),
+      ARCHIVED: text("Đã lưu trữ", "Archived"),
+      CANCELLED: text("Đã hủy", "Cancelled"),
+    };
+    return labels[status] || status;
+  };
 
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -83,14 +91,14 @@ export const OrganizationDetailPage: React.FC = () => {
   const deleteMutation = useMutation({
     mutationFn: (password: string) => organizationApi.delete(orgId!, password),
     onSuccess: () => {
-      toast.success("Đã xóa tổ chức thành công.");
+      toast.success(text("Đã xóa tổ chức thành công.", "Organization deleted successfully."));
       queryClient.invalidateQueries({ queryKey: ["organizations"] });
       setIsDeleteModalOpen(false);
       navigate("/organizations", { replace: true });
     },
     onError: (err: unknown) => {
       const norm = normalizeError(err);
-      setDeleteError(norm.message || "Không thể xóa tổ chức. Vui lòng thử lại.");
+      setDeleteError(language === "vi" ? norm.message || "Không thể xóa tổ chức. Vui lòng thử lại." : "Could not delete the organization. Please try again.");
     },
   });
 
@@ -98,7 +106,7 @@ export const OrganizationDetailPage: React.FC = () => {
     e.preventDefault();
     setDeleteError(null);
     if (!confirmPassword.trim()) {
-      setDeleteError("Vui lòng nhập mật khẩu tài khoản để xác nhận.");
+      setDeleteError(text("Vui lòng nhập mật khẩu tài khoản để xác nhận.", "Enter your account password to confirm."));
       return;
     }
     deleteMutation.mutate(confirmPassword);
@@ -107,7 +115,7 @@ export const OrganizationDetailPage: React.FC = () => {
   if (!orgId) {
     return (
       <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-        <p className="text-gray-600">Không tìm thấy mã tổ chức hợp lệ.</p>
+        <p className="text-gray-600">{text("Không tìm thấy mã tổ chức hợp lệ.", "The organization ID is invalid.")}</p>
       </div>
     );
   }
@@ -115,7 +123,7 @@ export const OrganizationDetailPage: React.FC = () => {
   if (isOrgLoading) {
     return (
       <div className="max-w-5xl mx-auto bg-white p-8 rounded-lg shadow-sm border border-gray-200 text-center text-sm text-gray-500 animate-pulse">
-        Đang tải thông tin tổ chức...
+        {text("Đang tải thông tin tổ chức...", "Loading organization...")}
       </div>
     );
   }
@@ -126,23 +134,23 @@ export const OrganizationDetailPage: React.FC = () => {
       <div className="max-w-5xl mx-auto bg-white p-8 rounded-lg shadow-sm border border-red-200 text-center space-y-3">
         <h2 className="text-lg font-semibold text-red-700">
           {norm.status === 403
-            ? "Bạn không có quyền truy cập tổ chức này"
-            : "Không thể tải thông tin tổ chức"}
+            ? text("Bạn không có quyền truy cập tổ chức này", "You do not have access to this organization")
+            : text("Không thể tải thông tin tổ chức", "Could not load the organization")}
         </h2>
-        <p className="text-sm text-gray-600">{norm.message}</p>
+        <p className="text-sm text-gray-600">{language === "vi" ? norm.message : text("Đã có lỗi xảy ra.", "Something went wrong.")}</p>
         <div className="flex justify-center gap-3 pt-2">
           <button
             type="button"
             onClick={() => refetchOrg()}
             className="px-4 py-2 text-sm font-medium text-blue-700 border border-blue-200 rounded-md hover:bg-blue-50"
           >
-            Thử lại
+            {text("Thử lại", "Try again")}
           </button>
           <Link
             to="/organizations"
             className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200"
           >
-            Quay lại
+            {text("Quay lại", "Go back")}
           </Link>
         </div>
       </div>
@@ -160,7 +168,7 @@ export const OrganizationDetailPage: React.FC = () => {
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">
               <Link to="/organizations" className="hover:text-blue-700">
-                Tổ chức của tôi
+                {text("Tổ chức của tôi", "My organizations")}
               </Link>
               <span>/</span>
               <span className="truncate max-w-xs">{organization.name}</span>
@@ -171,11 +179,11 @@ export const OrganizationDetailPage: React.FC = () => {
               </h1>
               {organization.status && (
                 <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
-                  {STATUS_LABELS[organization.status] || organization.status}
+                  {statusLabel(organization.status)}
                 </span>
               )}
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-800 border border-blue-200">
-                Vai trò: {ROLE_LABELS[resolvedOrgRole] || resolvedOrgRole}
+                {text("Vai trò:", "Role:")} {roleLabel(resolvedOrgRole)}
               </span>
             </div>
             {organization.description && (
@@ -190,13 +198,16 @@ export const OrganizationDetailPage: React.FC = () => {
               to={`/orgs/${orgId}/members`}
               className="px-3.5 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 transition"
             >
-              Thành viên ({membersPage?.totalElements ?? membersPage?.content?.length ?? 0})
+              {(() => {
+                const count = membersPage?.totalElements ?? membersPage?.content?.length ?? 0;
+                return `${count} ${count === 1 ? text("thành viên", "member") : text("thành viên", "members")}`;
+              })()}
             </Link>
             <Link
               to={`/orgs/${orgId}/projects`}
               className="px-3.5 py-2 text-sm font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-md hover:bg-blue-100 transition"
             >
-              Quản lý dự án
+              {text("Quản lý dự án", "Manage projects")}
             </Link>
             {isOrgOwner && (
               <button
@@ -208,7 +219,7 @@ export const OrganizationDetailPage: React.FC = () => {
                 }}
                 className="px-3.5 py-2 text-sm font-medium text-white bg-red-600 rounded-md hover:bg-red-700 transition shadow-sm"
               >
-                Xóa tổ chức
+                {text("Xóa tổ chức", "Delete organization")}
               </button>
             )}
           </div>
@@ -220,15 +231,15 @@ export const OrganizationDetailPage: React.FC = () => {
             <dd className="mt-0.5 text-gray-900">@{organization.slug}</dd>
           </div>
           <div>
-            <dt className="text-gray-500 font-medium">Ngày tạo</dt>
+            <dt className="text-gray-500 font-medium">{text("Ngày tạo", "Created")}</dt>
             <dd className="mt-0.5 text-gray-900">
-              {formatDate(organization.createdAt)}
+              {formatDate(organization.createdAt, language)}
             </dd>
           </div>
           <div>
-            <dt className="text-gray-500 font-medium">Cập nhật gần nhất</dt>
+            <dt className="text-gray-500 font-medium">{text("Cập nhật gần nhất", "Last updated")}</dt>
             <dd className="mt-0.5 text-gray-900">
-              {formatDate(organization.updatedAt)}
+              {formatDate(organization.updatedAt, language)}
             </dd>
           </div>
         </dl>
@@ -238,20 +249,20 @@ export const OrganizationDetailPage: React.FC = () => {
       <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 space-y-4">
         <div>
           <h2 className="text-lg font-semibold text-gray-900">
-            Dự án bạn tham gia ({joinedProjects.length})
+            {text("Dự án bạn tham gia", "Projects you belong to")} ({joinedProjects.length})
           </h2>
           <p className="text-sm text-gray-500">
-            Chỉ hiển thị các dự án trong tổ chức mà bạn là thành viên tham gia. Nhấn vào tên dự án để mở không gian làm việc.
+            {text("Chỉ hiển thị các dự án trong tổ chức mà bạn là thành viên tham gia. Nhấn vào tên dự án để mở không gian làm việc.", "Only projects you belong to in this organization are shown. Select a project to open its workspace.")}
           </p>
         </div>
 
         {isProjectsLoading ? (
           <div className="py-6 text-center text-sm text-gray-500 animate-pulse">
-            Đang tải danh sách dự án...
+            {text("Đang tải danh sách dự án...", "Loading projects...")}
           </div>
         ) : joinedProjects.length === 0 ? (
           <div className="py-8 text-center text-sm text-gray-500 border border-dashed border-gray-200 rounded-lg">
-            Bạn chưa tham gia dự án nào trong tổ chức này.
+            {text("Bạn chưa tham gia dự án nào trong tổ chức này.", "You do not belong to any projects in this organization yet.")}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -266,20 +277,19 @@ export const OrganizationDetailPage: React.FC = () => {
                     {project.name}
                   </h3>
                   <span className="shrink-0 rounded px-2 py-0.5 text-xs font-medium bg-gray-100 text-gray-700">
-                    {ROLE_LABELS[project.myProjectRole || "MEMBER"] ||
-                      project.myProjectRole}
+                    {roleLabel(project.myProjectRole || "MEMBER")}
                   </span>
                 </div>
                 <p className="mt-1.5 text-sm text-gray-600 line-clamp-2">
-                  {project.description || "Không có mô tả"}
+                  {project.description || text("Không có mô tả", "No description")}
                 </p>
                 <div className="mt-3 flex items-center justify-between text-xs text-gray-500">
                   <span>
-                    Trạng thái:{" "}
-                    {STATUS_LABELS[project.status || "ACTIVE"] || project.status}
+                    {text("Trạng thái:", "Status:")}{" "}
+                    {statusLabel(project.status || "ACTIVE")}
                   </span>
                   <span className="font-medium text-blue-700">
-                    Mở dự án →
+                    {text("Mở dự án", "Open project")} →
                   </span>
                 </div>
               </Link>
@@ -324,12 +334,11 @@ export const OrganizationDetailPage: React.FC = () => {
                     id="delete-org-title"
                     className="text-lg font-semibold text-gray-900"
                   >
-                    Xác nhận xóa tổ chức
+                    {text("Xác nhận xóa tổ chức", "Confirm organization deletion")}
                   </h3>
                   <p className="mt-1 text-sm text-gray-600">
-                    Bạn sắp xóa vĩnh viễn tổ chức{" "}
-                    <strong>{organization.name}</strong>. Hành động này không thể
-                    hoàn tác.
+                    {text("Bạn sắp xóa vĩnh viễn tổ chức", "You are about to permanently delete the organization")}{" "}
+                    <strong>{organization.name}</strong>. {text("Hành động này không thể hoàn tác.", "This action cannot be undone.")}
                   </p>
                 </div>
               </div>
@@ -340,7 +349,7 @@ export const OrganizationDetailPage: React.FC = () => {
                     htmlFor="delete-org-password"
                     className="block text-sm font-medium text-gray-700 mb-1"
                   >
-                    Nhập mật khẩu tài khoản để xác nhận{" "}
+                    {text("Nhập mật khẩu tài khoản để xác nhận", "Enter your account password to confirm")}{" "}
                     <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -349,7 +358,7 @@ export const OrganizationDetailPage: React.FC = () => {
                     autoComplete="current-password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Nhập mật khẩu của bạn..."
+                    placeholder={text("Nhập mật khẩu của bạn...", "Enter your password...")}
                     disabled={deleteMutation.isPending}
                     className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-red-600 focus:outline-none focus:ring-1 focus:ring-red-600"
                   />
@@ -368,7 +377,7 @@ export const OrganizationDetailPage: React.FC = () => {
                     disabled={deleteMutation.isPending}
                     className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50"
                   >
-                    Hủy bỏ
+                    {text("Hủy bỏ", "Cancel")}
                   </button>
                   <button
                     type="submit"
@@ -376,8 +385,8 @@ export const OrganizationDetailPage: React.FC = () => {
                     className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-md hover:bg-red-700 disabled:opacity-50"
                   >
                     {deleteMutation.isPending
-                      ? "Đang xóa..."
-                      : "Xác nhận xóa tổ chức"}
+                      ? text("Đang xóa...", "Deleting...")
+                      : text("Xác nhận xóa tổ chức", "Delete organization")}
                   </button>
                 </div>
               </form>

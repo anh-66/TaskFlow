@@ -17,6 +17,7 @@ import type {
   TaskResponse,
   TaskStatus,
 } from "../../types";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 const editTaskSchema = z
   .object({
@@ -83,6 +84,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const { language, text } = useLanguage();
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((s) => s.user);
   const [currentVersion, setCurrentVersion] = useState<number>(1);
@@ -194,13 +196,13 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
       setFeedback({
         type: "warning",
         message:
-          "Dữ liệu công việc đã thay đổi bởi người khác (409). Đã nạp lại phiên bản mới nhất và giữ nguyên nội dung bạn đang chỉnh sửa.",
+          text("Dữ liệu công việc đã thay đổi bởi người khác (409). Đã nạp lại phiên bản mới nhất và giữ nguyên nội dung bạn đang chỉnh sửa.", "The task changed elsewhere. The latest version was loaded while keeping your unsaved edits."),
       });
     } catch {
       setFeedback({
         type: "error",
         message:
-          "Dữ liệu đã thay đổi (409) nhưng không thể tải lại phiên bản mới nhất.",
+          text("Dữ liệu đã thay đổi (409) nhưng không thể tải lại phiên bản mới nhất.", "The data changed, but the latest version could not be loaded."),
       });
     }
   };
@@ -223,27 +225,27 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
       queryClient.invalidateQueries({ queryKey: ["projectHistory", projectId] });
       setFeedback({
         type: "success",
-        message: "Đã cập nhật thông tin công việc.",
+        message: text("Đã cập nhật thông tin công việc.", "Task details updated."),
       });
-      toast.success("Cập nhật công việc thành công.");
+      toast.success(text("Cập nhật công việc thành công.", "Task updated successfully."));
     },
     onError: async (err: unknown) => {
       const norm = normalizeError(err);
       if (norm.status === 409) {
         await reloadLatestOnConflict();
-        toast.error("Dữ liệu đã thay đổi, đã tải lại.");
+        toast.error(text("Dữ liệu đã thay đổi, đã tải lại.", "The data changed and has been refreshed."));
       } else if (norm.status === 403) {
         setFeedback({
           type: "error",
-          message: "Bạn không có quyền chỉnh sửa công việc này.",
+          message: text("Bạn không có quyền chỉnh sửa công việc này.", "You cannot edit this task."),
         });
-        toast.error("Không có quyền chỉnh sửa công việc.");
+        toast.error(text("Không có quyền chỉnh sửa công việc.", "You cannot edit this task."));
       } else {
         setFeedback({
           type: "error",
-          message: norm.message || "Không thể cập nhật công việc.",
+          message: language === "vi" ? norm.message || "Không thể cập nhật công việc." : "Could not update the task.",
         });
-        toast.error(norm.message || "Không thể cập nhật công việc.");
+        toast.error(language === "vi" ? norm.message || "Không thể cập nhật công việc." : "Could not update the task.");
       }
     },
   });
@@ -262,29 +264,29 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
       queryClient.invalidateQueries({ queryKey: ["projectHistory", projectId] });
       setFeedback({
         type: "success",
-        message: "Đã cập nhật trạng thái công việc.",
+        message: text("Đã cập nhật trạng thái công việc.", "Task status updated."),
       });
     },
     onError: async (err: unknown) => {
       const norm = normalizeError(err);
       if (norm.status === 409) {
         await reloadLatestOnConflict();
-        toast.error("Dữ liệu đã thay đổi, đã tải lại.");
+        toast.error(text("Dữ liệu đã thay đổi, đã tải lại.", "The data changed and has been refreshed."));
       } else if (norm.status === 403) {
         if (task) setSelectedStatus(task.status);
         setFeedback({
           type: "error",
           message:
-            "Bạn không có quyền chuyển công việc sang trạng thái này.",
+            text("Bạn không có quyền chuyển công việc sang trạng thái này.", "You cannot move the task to this status."),
         });
-        toast.error("Không có quyền chuyển trạng thái.");
+        toast.error(text("Không có quyền chuyển trạng thái.", "You cannot change the task status."));
       } else {
         if (task) setSelectedStatus(task.status);
         setFeedback({
           type: "error",
-          message: norm.message || "Không thể đổi trạng thái công việc.",
+          message: language === "vi" ? norm.message || "Không thể đổi trạng thái công việc." : "Could not update the task status.",
         });
-        toast.error(norm.message || "Không thể đổi trạng thái công việc.");
+        toast.error(language === "vi" ? norm.message || "Không thể đổi trạng thái công việc." : "Could not update the task status.");
       }
     },
   });
@@ -302,7 +304,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
       queryClient.invalidateQueries({ queryKey: ["projectHistory", projectId] });
       setFeedback({
         type: "success",
-        message: "Đã cập nhật người được giao.",
+        message: text("Đã cập nhật người được giao.", "Assignee updated."),
       });
     },
     onError: (err: unknown) => {
@@ -311,12 +313,12 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
       if (norm.status === 403) {
         setFeedback({
           type: "error",
-          message: "Bạn không có quyền thay đổi người được giao.",
+          message: text("Bạn không có quyền thay đổi người được giao.", "You cannot change the assignee."),
         });
       } else {
         setFeedback({
           type: "error",
-          message: norm.message || "Không thể cập nhật người được giao.",
+          message: language === "vi" ? norm.message || "Không thể cập nhật người được giao." : "Could not update the assignee.",
         });
       }
     },
@@ -328,7 +330,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
       setIsDeleteConfirmOpen(false);
       queryClient.invalidateQueries({ queryKey: ["projectBoard", projectId] });
       queryClient.invalidateQueries({ queryKey: ["projectHistory", projectId] });
-      onSuccess?.("Đã xóa công việc thành công.");
+      onSuccess?.(text("Đã xóa công việc thành công.", "Task deleted successfully."));
       onClose();
     },
     onError: (err: unknown) => {
@@ -337,12 +339,12 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
       if (norm.status === 403) {
         setFeedback({
           type: "error",
-          message: "Bạn không có quyền xóa công việc này.",
+          message: text("Bạn không có quyền xóa công việc này.", "You cannot delete this task."),
         });
       } else {
         setFeedback({
           type: "error",
-          message: norm.message || "Không thể xóa công việc.",
+          message: language === "vi" ? norm.message || "Không thể xóa công việc." : "Could not delete the task.",
         });
       }
     },
@@ -383,11 +385,11 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                   id="task-detail-title"
                   className="text-lg font-semibold text-gray-900"
                 >
-                  Chi tiết công việc
+                  {text("Chi tiết công việc", "Task details")}
                 </h3>
                 {task && (
                   <p className="text-xs text-gray-500 mt-0.5">
-                    Phiên bản: v{currentVersion} &middot; Người tạo:{" "}
+                    {text("Phiên bản:", "Version:")} v{currentVersion} &middot; {text("Người tạo:", "Created by:")}{" "}
                     {getName(task.createdBy)}
                   </p>
                 )}
@@ -396,7 +398,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                 type="button"
                 onClick={onClose}
                 disabled={isBusy}
-                aria-label="Đóng"
+                aria-label={text("Đóng", "Close")}
                 className="text-gray-400 hover:text-gray-600 text-xl leading-none disabled:opacity-50"
               >
                 &times;
@@ -405,22 +407,21 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
 
             {isLoading ? (
               <div className="py-10 text-center text-sm text-gray-500 animate-pulse">
-                Đang tải chi tiết công việc...
+                {text("Đang tải chi tiết công việc...", "Loading task details...")}
               </div>
             ) : isError || !task ? (
               <div className="py-8 text-center space-y-3">
                 <p className="text-sm text-red-600">
                   {taskLoadError.status === 403
-                    ? "Bạn chỉ có thể xem task được giao cho mình."
-                    : taskLoadError.message ||
-                      "Không thể tải chi tiết công việc."}
+                    ? text("Bạn chỉ có thể xem task được giao cho mình.", "You can only view tasks assigned to you.")
+                    : language === "vi" ? taskLoadError.message || "Không thể tải chi tiết công việc." : "Could not load task details."}
                 </p>
                 <button
                   type="button"
                   onClick={() => refetch()}
                   className="px-3 py-1.5 text-xs font-medium text-blue-700 border border-blue-200 rounded-md hover:bg-blue-50"
                 >
-                  Thử lại
+                  {text("Thử lại", "Try again")}
                 </button>
               </div>
             ) : (
@@ -447,7 +448,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                       htmlFor="detail-task-status"
                       className="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-1"
                     >
-                      Trạng thái
+                      {text("Trạng thái", "Status")}
                     </label>
                     <select
                       id="detail-task-status"
@@ -471,7 +472,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                             value={opt.value}
                             disabled={disableDone}
                           >
-                            {opt.label}
+                            {text(opt.label, ({ TODO: "To do", IN_PROGRESS: "In progress", REVIEW: "Review", DONE: "Done" } as Record<string, string>)[opt.value])}
                           </option>
                         );
                       })}
@@ -483,7 +484,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                       htmlFor="detail-task-assignee"
                       className="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-1"
                     >
-                      Người được giao
+                      {text("Người được giao", "Assignee")}
                     </label>
                     {canManageAllTasks ? (
                       <select
@@ -497,7 +498,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                         }}
                         className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600 disabled:bg-gray-100"
                       >
-                        <option value="">-- Chưa giao --</option>
+                        <option value="">-- {text("Chưa giao", "Unassigned")} --</option>
                         {activeMembers.map((m) => (
                           <option key={m.userId} value={m.userId}>
                             {getName(m.userId)}
@@ -508,7 +509,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                       <div className="rounded-md border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700">
                         {selectedAssigneeId
                           ? getName(selectedAssigneeId)
-                          : "Chưa giao"}
+                          : text("Chưa giao", "Unassigned")}
                       </div>
                     )}
                   </div>
@@ -526,7 +527,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                       htmlFor="detail-task-title-input"
                       className="block text-sm font-medium text-gray-700 mb-1"
                     >
-                      Tiêu đề <span className="text-red-500">*</span>
+                      {text("Tiêu đề", "Title")} <span className="text-red-500">*</span>
                     </label>
                     <input
                       id="detail-task-title-input"
@@ -537,7 +538,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                     />
                     {errors.title && (
                       <p className="mt-1 text-xs text-red-600">
-                        {errors.title.message}
+                        {language === "vi" ? errors.title.message : errors.title.message === "Tiêu đề không được để trống" ? "Title is required." : "Title must be 255 characters or fewer."}
                       </p>
                     )}
                   </div>
@@ -547,7 +548,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                       htmlFor="detail-task-description"
                       className="block text-sm font-medium text-gray-700 mb-1"
                     >
-                      Mô tả
+                      {text("Mô tả", "Description")}
                     </label>
                     <textarea
                       id="detail-task-description"
@@ -558,7 +559,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                     />
                     {errors.description && (
                       <p className="mt-1 text-xs text-red-600">
-                        {errors.description.message}
+                        {language === "vi" ? errors.description.message : "Description must be 4,000 characters or fewer."}
                       </p>
                     )}
                   </div>
@@ -569,7 +570,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                         htmlFor="detail-task-priority"
                         className="block text-sm font-medium text-gray-700 mb-1"
                       >
-                        Độ ưu tiên
+                        {text("Độ ưu tiên", "Priority")}
                       </label>
                       <select
                         id="detail-task-priority"
@@ -579,7 +580,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                       >
                         {PRIORITY_OPTIONS.map((opt) => (
                           <option key={opt.value} value={opt.value}>
-                            {opt.label}
+                            {text(opt.label, ({ LOW: "Low", MEDIUM: "Medium", HIGH: "High", URGENT: "Urgent" } as Record<string, string>)[opt.value])}
                           </option>
                         ))}
                       </select>
@@ -590,7 +591,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                         htmlFor="detail-task-start-date"
                         className="block text-sm font-medium text-gray-700 mb-1"
                       >
-                        Ngày bắt đầu
+                        {text("Ngày bắt đầu", "Start date")}
                       </label>
                       <input
                         id="detail-task-start-date"
@@ -606,7 +607,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                         htmlFor="detail-task-due-date"
                         className="block text-sm font-medium text-gray-700 mb-1"
                       >
-                        Hạn chót
+                        {text("Hạn chót", "Due date")}
                       </label>
                       <input
                         id="detail-task-due-date"
@@ -617,7 +618,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                       />
                       {errors.dueDate && (
                         <p className="mt-1 text-xs text-red-600">
-                          {errors.dueDate.message}
+                          {language === "vi" ? errors.dueDate.message : "The due date must be on or after the start date."}
                         </p>
                       )}
                     </div>
@@ -632,7 +633,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                           disabled={isBusy}
                           className="rounded-md border border-red-300 bg-white px-3.5 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
                         >
-                          Xóa task
+                          {text("Xóa task", "Delete task")}
                         </button>
                       )}
                     </div>
@@ -644,7 +645,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                         disabled={isBusy}
                         className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                       >
-                        Đóng
+                        {text("Đóng", "Close")}
                       </button>
                       {canManageAllTasks && (
                         <button
@@ -673,7 +674,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                               />
                             </svg>
                           )}
-                          Lưu thay đổi
+                          {text("Lưu thay đổi", "Save changes")}
                         </button>
                       )}
                     </div>
@@ -693,13 +694,14 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
 
       <ConfirmDialog
         isOpen={isDeleteConfirmOpen}
-        title="Xóa công việc"
+        title={text("Xóa công việc", "Delete task")}
         message={
           task
-            ? `Bạn có chắc chắn muốn xóa công việc "${task.title}"? Hành động này không thể hoàn tác.`
+            ? text(`Bạn có chắc chắn muốn xóa công việc "${task.title}"? Hành động này không thể hoàn tác.`, `Are you sure you want to delete task "${task.title}"? This action cannot be undone.`)
             : ""
         }
-        confirmText="Xóa task"
+        confirmText={text("Xóa task", "Delete task")}
+        cancelText={text("Hủy bỏ", "Cancel")}
         isDestructive
         isLoading={deleteTaskMutation.isPending}
         onConfirm={() => deleteTaskMutation.mutate()}

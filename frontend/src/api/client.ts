@@ -82,7 +82,19 @@ const isAuthEndpoint = (url: string | undefined) => {
   if (!url) return false;
   return (
     url.includes("/auth/login") ||
+    url.includes("/auth/register") ||
+    url.includes("/auth/forgot-password") ||
     url.includes("/auth/refresh") ||
+    url.includes("/auth/google/exchange")
+  );
+};
+
+const isPublicAuthEndpoint = (url: string | undefined) => {
+  if (!url) return false;
+  return (
+    url.includes("/auth/login") ||
+    url.includes("/auth/register") ||
+    url.includes("/auth/forgot-password") ||
     url.includes("/auth/google/exchange")
   );
 };
@@ -140,7 +152,8 @@ apiClient.interceptors.response.use(
     }
 
     // 401 từ chính endpoint auth/refresh hoặc refresh thất bại => xóa phiên
-    if (error.response?.status === 401) {
+    // Không tự động reload/chuyển về /login đối với các endpoint xác thực công khai
+    if (error.response?.status === 401 && !isPublicAuthEndpoint(originalRequest?.url)) {
       useAuthStore.getState().clearSession();
       window.location.href = "/login";
     }

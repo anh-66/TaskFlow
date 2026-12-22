@@ -40,6 +40,7 @@ import type {
   Organization,
   TaskPriority,
 } from "../../types";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 interface ProjectBoardTabProps {
   projectId: string;
@@ -101,15 +102,10 @@ const isTaskOverdue = (
 };
 
 const formatDueDate = (dueDate: string): string => {
-  const dateOnly = dueDate.slice(0, 10);
-  const parts = dateOnly.split("-");
-  if (parts.length === 3) {
-    return `${parts[2]}/${parts[1]}/${parts[0]}`;
-  }
   const parsed = new Date(dueDate);
   return Number.isNaN(parsed.getTime())
     ? dueDate
-    : parsed.toLocaleDateString("vi-VN");
+    : parsed.toLocaleDateString("en-US");
 };
 
 interface TaskCardContentProps {
@@ -129,8 +125,9 @@ const TaskCardContent: React.FC<TaskCardContentProps> = ({
   canDrag,
   isDragging = false,
 }) => {
+  const { language, text } = useLanguage();
   const overdue = isTaskOverdue(task.dueDate, isDoneColumn);
-  const priorityLabel = PRIORITY_LABELS[task.priority] || task.priority;
+  const priorityLabel = text(PRIORITY_LABELS[task.priority] || task.priority, ({ LOW: "Low", MEDIUM: "Medium", HIGH: "High", URGENT: "Urgent" } as Record<string, string>)[task.priority] || task.priority);
   const priorityBadgeClass =
     PRIORITY_BADGE_CLASSES[task.priority] ||
     "bg-gray-100 text-gray-700 border border-gray-200";
@@ -178,8 +175,8 @@ const TaskCardContent: React.FC<TaskCardContentProps> = ({
                 d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
               />
             </svg>
-            <span>{formatDueDate(task.dueDate)}</span>
-            {overdue && <span className="font-semibold">(Quá hạn)</span>}
+            <span>{language === "vi" ? new Date(task.dueDate).toLocaleDateString("vi-VN") : formatDueDate(task.dueDate)}</span>
+            {overdue && <span className="font-semibold">({text("Quá hạn", "Overdue")})</span>}
           </span>
         )}
       </div>
@@ -203,7 +200,7 @@ const TaskCardContent: React.FC<TaskCardContentProps> = ({
             })}
           </div>
         ) : (
-          <span className="text-xs text-gray-400 italic">Chưa giao</span>
+          <span className="text-xs text-gray-400 italic">{text("Chưa giao", "Unassigned")}</span>
         )}
       </div>
     </div>
@@ -281,8 +278,14 @@ const DroppableColumn: React.FC<DroppableColumnProps> = ({
   canManageAllTasks,
   onSelectTask,
 }) => {
+  const { text } = useLanguage();
   const columnTitle =
-    column.name || COLUMN_FALLBACK_NAMES[column.code] || column.code;
+    ({
+      TODO: text("Cần làm", "To do"),
+      IN_PROGRESS: text("Đang thực hiện", "In progress"),
+      REVIEW: text("Đang duyệt", "Review"),
+      DONE: text("Hoàn thành", "Done"),
+    } as Record<string, string>)[column.code] || column.name || COLUMN_FALLBACK_NAMES[column.code] || column.code;
   const headerAccent =
     COLUMN_HEADER_ACCENTS[column.code] || "border-t-blue-600";
   const tasks = column.tasks || [];
@@ -295,7 +298,7 @@ const DroppableColumn: React.FC<DroppableColumnProps> = ({
   return (
     <section
       ref={setNodeRef}
-      aria-label={`Cột ${columnTitle}`}
+      aria-label={`${text("Cột", "Column")} ${columnTitle}`}
       className={`rounded-lg border border-gray-200 border-t-4 ${headerAccent} bg-gray-50/80 flex flex-col min-h-[240px] transition ${
         isOver ? "ring-2 ring-blue-300 bg-blue-50/30" : ""
       }`}
@@ -328,7 +331,7 @@ const DroppableColumn: React.FC<DroppableColumnProps> = ({
             />
           </svg>
           <span>
-            Cột này đang hiển thị số lượng giới hạn (danh sách đã bị rút gọn).
+            {text("Cột này đang hiển thị số lượng giới hạn (danh sách đã bị rút gọn).", "This column is showing a limited number of tasks.")}
           </span>
         </div>
       )}
@@ -340,7 +343,7 @@ const DroppableColumn: React.FC<DroppableColumnProps> = ({
         <div className="p-3 space-y-3 flex-1">
           {tasks.length === 0 ? (
             <div className="rounded-md border border-dashed border-gray-300 bg-white/50 p-6 text-center text-xs text-gray-400">
-              Chưa có công việc nào
+              {text("Chưa có công việc nào", "No tasks yet")}
             </div>
           ) : (
             tasks.map((task) => (
@@ -368,6 +371,7 @@ export const ProjectBoardTab: React.FC<ProjectBoardTabProps> = ({
   initialTaskId,
   onTaskClose,
 }) => {
+  const { language, text } = useLanguage();
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((s) => s.user);
   const [activeTask, setActiveTask] = useState<{
@@ -478,15 +482,15 @@ export const ProjectBoardTab: React.FC<ProjectBoardTabProps> = ({
       const norm = normalizeError(err);
       if (norm.status === 403) {
         setBoardError(
-          "Bạn không có quyền thực hiện thao tác này (không thể chuyển công việc sang Hoàn thành)."
+          text("Bạn không có quyền thực hiện thao tác này (không thể chuyển công việc sang Hoàn thành).", "You cannot perform this action (tasks cannot be moved to Done).")
         );
       } else if (norm.status === 409) {
         setBoardError(
-          "Dữ liệu đã thay đổi bởi người khác. Bảng công việc đã được tải lại."
+          text("Dữ liệu đã thay đổi bởi người khác. Bảng công việc đã được tải lại.", "The data changed. The board has been refreshed.")
         );
         queryClient.invalidateQueries({ queryKey: ["projectBoard", projectId] });
       } else {
-        setBoardError(norm.message || "Không thể di chuyển công việc.");
+        setBoardError(language === "vi" ? norm.message || "Không thể di chuyển công việc." : "Could not move the task.");
       }
     },
     onSuccess: (updatedTask) => {
@@ -546,7 +550,7 @@ export const ProjectBoardTab: React.FC<ProjectBoardTabProps> = ({
   if (isLoading) {
     return (
       <div
-        aria-label="Đang tải bảng công việc"
+        aria-label={text("Đang tải bảng công việc", "Loading task board")}
         className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4"
       >
         {[0, 1, 2, 3].map((idx) => (
@@ -569,15 +573,15 @@ export const ProjectBoardTab: React.FC<ProjectBoardTabProps> = ({
       <div className="bg-white p-8 rounded-lg border border-red-200 text-center space-y-3">
         <p className="text-sm font-medium text-red-700">
           {norm.status === 403
-            ? "Bạn không có quyền xem bảng công việc của dự án này."
-            : norm.message || "Không thể tải dữ liệu bảng công việc."}
+            ? text("Bạn không có quyền xem bảng công việc của dự án này.", "You cannot view this project's task board.")
+            : language === "vi" ? norm.message || "Không thể tải dữ liệu bảng công việc." : "Could not load the task board."}
         </p>
         <button
           type="button"
           onClick={() => refetch()}
           className="inline-flex items-center px-4 py-2 text-sm font-medium text-blue-700 border border-blue-200 rounded-md hover:bg-blue-50"
         >
-          Thử lại
+          {text("Thử lại", "Try again")}
         </button>
       </div>
     );
@@ -586,7 +590,7 @@ export const ProjectBoardTab: React.FC<ProjectBoardTabProps> = ({
   if (columns.length === 0) {
     return (
       <div className="bg-white p-8 rounded-lg border border-gray-200 text-center text-sm text-gray-500">
-        Bảng công việc chưa có cột nào.
+        {text("Bảng công việc chưa có cột nào.", "This task board has no columns yet.")}
       </div>
     );
   }
@@ -595,7 +599,7 @@ export const ProjectBoardTab: React.FC<ProjectBoardTabProps> = ({
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <p className="text-sm text-gray-500">
-          Nhấn vào thẻ công việc để xem chi tiết, hoặc kéo thả để cập nhật trạng thái.
+          {text("Nhấn vào thẻ công việc để xem chi tiết, hoặc kéo thả để cập nhật trạng thái.", "Select a task card to view details, or drag it to change its status.")}
         </p>
         {canManageAllTasks && (
           <button
@@ -616,7 +620,7 @@ export const ProjectBoardTab: React.FC<ProjectBoardTabProps> = ({
                 d="M12 4v16m8-8H4"
               />
             </svg>
-            Thêm task
+            {text("Thêm task", "Add task")}
           </button>
         )}
       </div>
@@ -630,7 +634,7 @@ export const ProjectBoardTab: React.FC<ProjectBoardTabProps> = ({
           <button
             type="button"
             onClick={() => setBoardSuccess(null)}
-            aria-label="Đóng thông báo"
+            aria-label={text("Đóng thông báo", "Dismiss notification")}
             className="text-green-600 hover:text-green-800 font-bold ml-4"
           >
             &times;
@@ -647,7 +651,7 @@ export const ProjectBoardTab: React.FC<ProjectBoardTabProps> = ({
           <button
             type="button"
             onClick={() => setBoardError(null)}
-            aria-label="Đóng thông báo lỗi"
+            aria-label={text("Đóng thông báo lỗi", "Dismiss error")}
             className="text-red-500 hover:text-red-700 font-bold ml-4"
           >
             &times;

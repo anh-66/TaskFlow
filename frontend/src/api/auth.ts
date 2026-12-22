@@ -28,6 +28,12 @@ export interface RefreshDto {
   refreshToken: string;
 }
 
+export interface ResetPasswordDto {
+  email: string;
+  otp: string;
+  newPassword: string;
+}
+
 export interface GoogleLoginExchangeDto {
   code: string;
 }
@@ -46,6 +52,13 @@ export const authApi = {
   sendRegisterOtp: async (email: string): Promise<OtpSentResponse> => {
     const res = await apiClient.post<OtpSentResponse>("/auth/register/otp", { email });
     return res.data;
+  },
+  sendResetPasswordOtp: async (email: string): Promise<OtpSentResponse> => {
+    const res = await apiClient.post<OtpSentResponse>("/auth/forgot-password/otp", { email });
+    return res.data;
+  },
+  resetPassword: async (dto: ResetPasswordDto): Promise<void> => {
+    await apiClient.post("/auth/forgot-password/reset", dto);
   },
   register: async (dto: RegisterDto): Promise<AuthResponse> => {
     const res = await apiClient.post<AuthResponse>("/auth/register", dto);

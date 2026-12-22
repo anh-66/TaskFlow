@@ -7,6 +7,7 @@ import { userApi } from "../api/user";
 import { useAuthStore } from "../store/auth";
 import { normalizeError } from "../api/client";
 import type { User } from "../types";
+import { useLanguage } from "../i18n/LanguageContext";
 
 const profileSchema = z.object({
   displayName: z
@@ -41,7 +42,24 @@ const passwordSchema = z
 
 type PasswordFormValues = z.infer<typeof passwordSchema>;
 
+const localizedValidationMessage = (message: string | undefined, language: "vi" | "en") => {
+  if (language === "vi" || !message) return message;
+  const translations: Record<string, string> = {
+    "Tên hiển thị không được để trống": "Display name is required.",
+    "Tên hiển thị không được vượt quá 255 ký tự": "Display name must be 255 characters or fewer.",
+    "Vui lòng nhập mật khẩu hiện tại": "Enter your current password.",
+    "Mật khẩu không được vượt quá 72 ký tự": "Password must be 72 characters or fewer.",
+    "Mật khẩu mới phải có ít nhất 8 ký tự": "The new password must be at least 8 characters.",
+    "Mật khẩu mới không được vượt quá 72 ký tự": "The new password must be 72 characters or fewer.",
+    "Vui lòng xác nhận mật khẩu mới": "Confirm your new password.",
+    "Mã OTP phải gồm đúng 6 chữ số": "The verification code must contain exactly 6 digits.",
+    "Mật khẩu xác nhận không khớp": "The passwords do not match.",
+  };
+  return translations[message] || message;
+};
+
 export const ProfilePage: React.FC = () => {
+  const { language, text } = useLanguage();
   const queryClient = useQueryClient();
   const setUser = useAuthStore((s) => s.setUser);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -89,7 +107,7 @@ export const ProfilePage: React.FC = () => {
   const avatarMutation = useMutation<User, unknown, File>({
     mutationFn: (file: File) => userApi.uploadAvatar(file),
     onSuccess: (updatedUser: User) => {
-      setSuccessMessage("Cập nhật ảnh đại diện thành công!");
+      setSuccessMessage(text("Cập nhật ảnh đại diện thành công!", "Profile picture updated."));
       setErrorMessage(null);
       setAvatarFile(null);
       setAvatarPreview(updatedUser.avatarUrl || null);
@@ -98,7 +116,7 @@ export const ProfilePage: React.FC = () => {
     },
     onError: (err: unknown) => {
       const normalized = normalizeError(err);
-      setErrorMessage(normalized.message || "Cập nhật ảnh đại diện thất bại");
+      setErrorMessage(language === "vi" ? normalized.message || "Cập nhật ảnh đại diện thất bại" : "Could not update the profile picture.");
       setSuccessMessage(null);
     },
   });
@@ -106,7 +124,7 @@ export const ProfilePage: React.FC = () => {
   const removeAvatarMutation = useMutation<User, unknown, void>({
     mutationFn: () => userApi.removeAvatar(),
     onSuccess: (updatedUser: User) => {
-      setSuccessMessage("Đã xóa ảnh đại diện!");
+      setSuccessMessage(text("Đã xóa ảnh đại diện!", "Profile picture removed."));
       setErrorMessage(null);
       setAvatarFile(null);
       setAvatarPreview(null);
@@ -115,7 +133,7 @@ export const ProfilePage: React.FC = () => {
     },
     onError: (err: unknown) => {
       const normalized = normalizeError(err);
-      setErrorMessage(normalized.message || "Không thể xóa ảnh đại diện");
+      setErrorMessage(language === "vi" ? normalized.message || "Không thể xóa ảnh đại diện" : "Could not remove the profile picture.");
       setSuccessMessage(null);
     },
   });
@@ -129,11 +147,11 @@ export const ProfilePage: React.FC = () => {
     setErrorMessage(null);
 
     if (!["image/jpeg", "image/png", "image/gif", "image/webp"].includes(file.type)) {
-      setErrorMessage("Chỉ hỗ trợ ảnh JPEG, PNG, GIF hoặc WebP");
+      setErrorMessage(text("Chỉ hỗ trợ ảnh JPEG, PNG, GIF hoặc WebP", "Only JPEG, PNG, GIF, or WebP images are supported."));
       return;
     }
     if (file.size > 2 * 1024 * 1024) {
-      setErrorMessage("Ảnh đại diện không được vượt quá 2 MB");
+      setErrorMessage(text("Ảnh đại diện không được vượt quá 2 MB", "Profile pictures must be 2 MB or smaller."));
       return;
     }
 
@@ -155,7 +173,7 @@ export const ProfilePage: React.FC = () => {
     mutationFn: (values: ProfileFormValues) =>
       userApi.updateProfile({ displayName: values.displayName }),
     onSuccess: (updatedUser: User) => {
-      setSuccessMessage("Cập nhật hồ sơ thành công!");
+      setSuccessMessage(text("Cập nhật hồ sơ thành công!", "Profile updated successfully."));
       setErrorMessage(null);
       setUser(updatedUser);
       queryClient.setQueryData(["currentUser"], updatedUser);
@@ -163,7 +181,7 @@ export const ProfilePage: React.FC = () => {
     },
     onError: (err: unknown) => {
       const normalized = normalizeError(err);
-      setErrorMessage(normalized.message || "Cập nhật hồ sơ thất bại");
+      setErrorMessage(language === "vi" ? normalized.message || "Cập nhật hồ sơ thất bại" : "Could not update your profile.");
       setSuccessMessage(null);
     },
   });
@@ -200,13 +218,13 @@ export const ProfilePage: React.FC = () => {
   const sendPasswordOtpMutation = useMutation({
     mutationFn: () => userApi.sendPasswordOtp(),
     onSuccess: (res) => {
-      setPasswordOtpInfo(res.message || "Mã OTP đã được gửi đến email của bạn");
+      setPasswordOtpInfo(language === "vi" ? res.message || "Mã OTP đã được gửi đến email của bạn" : "A verification code was sent to your email.");
       setPasswordError(null);
       setPasswordOtpCountdown(res.resendAfterSeconds || 60);
     },
     onError: (err: unknown) => {
       const normalized = normalizeError(err);
-      setPasswordError(normalized.message || "Không thể gửi mã OTP");
+      setPasswordError(language === "vi" ? normalized.message || "Không thể gửi mã OTP" : "Could not send the verification code.");
       setPasswordOtpInfo(null);
     },
   });
@@ -219,7 +237,7 @@ export const ProfilePage: React.FC = () => {
         otp: values.otp,
       }),
     onSuccess: () => {
-      setPasswordSuccess("Đặt lại mật khẩu thành công!");
+      setPasswordSuccess(text("Đặt lại mật khẩu thành công!", "Password changed successfully."));
       setPasswordError(null);
       setPasswordOtpInfo(null);
       setPasswordOtpCountdown(0);
@@ -227,7 +245,7 @@ export const ProfilePage: React.FC = () => {
     },
     onError: (err: unknown) => {
       const normalized = normalizeError(err);
-      setPasswordError(normalized.message || "Không thể đặt lại mật khẩu");
+      setPasswordError(language === "vi" ? normalized.message || "Không thể đặt lại mật khẩu" : "Could not change your password.");
       setPasswordSuccess(null);
     },
   });
@@ -255,8 +273,8 @@ export const ProfilePage: React.FC = () => {
     return (
       <div className="max-w-2xl mx-auto py-8">
         <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-md">
-          <h3 className="font-semibold text-lg mb-1">Không thể tải thông tin hồ sơ</h3>
-          <p className="text-sm">{normErr.message}</p>
+          <h3 className="font-semibold text-lg mb-1">{text("Không thể tải thông tin hồ sơ", "Could not load your profile")}</h3>
+          <p className="text-sm">{language === "vi" ? normErr.message : text("Đã có lỗi xảy ra", "Something went wrong")}</p>
         </div>
       </div>
     );
@@ -267,9 +285,9 @@ export const ProfilePage: React.FC = () => {
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
         {/* Header */}
         <div className="px-6 py-4 border-b border-gray-200 bg-gray-50/50">
-          <h1 className="text-xl font-bold text-gray-800">Hồ sơ cá nhân</h1>
+          <h1 className="text-xl font-bold text-gray-800">{text("Hồ sơ cá nhân", "Personal profile")}</h1>
           <p className="text-sm text-gray-500 mt-0.5">
-            Xem và cập nhật thông tin tài khoản của bạn
+            {text("Xem và cập nhật thông tin tài khoản của bạn", "View and update your account information")}
           </p>
         </div>
 
@@ -289,7 +307,7 @@ export const ProfilePage: React.FC = () => {
               {avatarPreview ? (
                 <img
                   src={avatarPreview}
-                  alt="Ảnh đại diện"
+                  alt={text("Ảnh đại diện", "Profile picture")}
                   className="h-full w-full object-cover"
                 />
               ) : (
@@ -298,13 +316,13 @@ export const ProfilePage: React.FC = () => {
             </div>
 
             <div className="flex-1 text-center sm:text-left">
-              <h2 className="text-sm font-semibold text-gray-900">Ảnh đại diện</h2>
+              <h2 className="text-sm font-semibold text-gray-900">{text("Ảnh đại diện", "Profile picture")}</h2>
               <p className="mt-1 text-xs text-gray-500">
-                JPEG, PNG, GIF hoặc WebP. Tối đa 2 MB.
+                {text("JPEG, PNG, GIF hoặc WebP. Tối đa 2 MB.", "JPEG, PNG, GIF, or WebP. Up to 2 MB.")}
               </p>
               <div className="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start">
                 <label className="cursor-pointer rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                  Chọn ảnh
+                  {text("Chọn ảnh", "Choose image")}
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/gif,image/webp"
@@ -321,7 +339,7 @@ export const ProfilePage: React.FC = () => {
                       disabled={avatarMutation.isPending}
                       className="rounded-md bg-blue-700 px-3 py-2 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-50"
                     >
-                      {avatarMutation.isPending ? "Đang tải..." : "Tải lên"}
+                      {avatarMutation.isPending ? text("Đang tải...", "Uploading...") : text("Tải lên", "Upload")}
                     </button>
                     <button
                       type="button"
@@ -329,7 +347,7 @@ export const ProfilePage: React.FC = () => {
                       disabled={avatarMutation.isPending}
                       className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                     >
-                      Hủy ảnh
+                      {text("Hủy ảnh", "Cancel selection")}
                     </button>
                   </>
                 )}
@@ -340,7 +358,7 @@ export const ProfilePage: React.FC = () => {
                     disabled={removeAvatarMutation.isPending || avatarMutation.isPending}
                     className="rounded-md px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
                   >
-                    {removeAvatarMutation.isPending ? "Đang xóa..." : "Xóa ảnh"}
+                    {removeAvatarMutation.isPending ? text("Đang xóa...", "Removing...") : text("Xóa ảnh", "Remove picture")}
                   </button>
                 )}
               </div>
@@ -363,7 +381,7 @@ export const ProfilePage: React.FC = () => {
                 htmlFor="email"
                 className="block text-sm font-medium text-gray-700 mb-1"
               >
-                Địa chỉ Email
+                {text("Địa chỉ Email", "Email address")}
               </label>
               <input
                 id="email"
@@ -373,7 +391,7 @@ export const ProfilePage: React.FC = () => {
                 className="w-full px-3.5 py-2 border border-gray-200 bg-gray-100 text-gray-500 rounded-md cursor-not-allowed text-sm"
               />
               <p className="mt-1 text-xs text-gray-500">
-                Email được dùng làm tên đăng nhập và không thể thay đổi
+                {text("Email được dùng làm tên đăng nhập và không thể thay đổi", "Your email is your username and cannot be changed")}
               </p>
             </div>
 
@@ -383,7 +401,7 @@ export const ProfilePage: React.FC = () => {
                 htmlFor="displayName"
                 className="block text-sm font-medium text-gray-700 mb-1"
               >
-                Tên hiển thị <span className="text-red-500">*</span>
+                {text("Tên hiển thị", "Display name")} <span className="text-red-500">*</span>
               </label>
               <input
                 id="displayName"
@@ -396,7 +414,7 @@ export const ProfilePage: React.FC = () => {
               />
               {errors.displayName && (
                 <p className="mt-1 text-sm text-red-600">
-                  {errors.displayName.message}
+                  {localizedValidationMessage(errors.displayName.message, language)}
                 </p>
               )}
             </div>
@@ -409,7 +427,7 @@ export const ProfilePage: React.FC = () => {
                 disabled={!isDirty || updateMutation.isPending}
                 className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition"
               >
-                Hủy bỏ
+                {text("Hủy bỏ", "Cancel")}
               </button>
 
               <button
@@ -423,7 +441,7 @@ export const ProfilePage: React.FC = () => {
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
                   </svg>
                 )}
-                {updateMutation.isPending ? "Đang lưu..." : "Lưu thay đổi"}
+                {updateMutation.isPending ? text("Đang lưu...", "Saving...") : text("Lưu thay đổi", "Save changes")}
               </button>
             </div>
           </form>
@@ -433,9 +451,9 @@ export const ProfilePage: React.FC = () => {
       {/* Đặt lại mật khẩu */}
       <div className="mt-6 bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
         <div className="px-6 py-4 border-b border-gray-200 bg-gray-50/50">
-          <h2 className="text-lg font-bold text-gray-800">Đặt lại mật khẩu</h2>
+          <h2 className="text-lg font-bold text-gray-800">{text("Đặt lại mật khẩu", "Change password")}</h2>
           <p className="text-sm text-gray-500 mt-0.5">
-            Cập nhật mật khẩu để bảo vệ tài khoản của bạn
+            {text("Cập nhật mật khẩu để bảo vệ tài khoản của bạn", "Update your password to protect your account")}
           </p>
         </div>
 
@@ -464,7 +482,7 @@ export const ProfilePage: React.FC = () => {
                 htmlFor="currentPassword"
                 className="block text-sm font-medium text-gray-700 mb-1"
               >
-                Mật khẩu hiện tại <span className="text-red-500">*</span>
+                {text("Mật khẩu hiện tại", "Current password")} <span className="text-red-500">*</span>
               </label>
               <input
                 id="currentPassword"
@@ -478,7 +496,7 @@ export const ProfilePage: React.FC = () => {
               />
               {passwordErrors.currentPassword && (
                 <p className="mt-1 text-sm text-red-600">
-                  {passwordErrors.currentPassword.message}
+                  {localizedValidationMessage(passwordErrors.currentPassword.message, language)}
                 </p>
               )}
             </div>
@@ -488,7 +506,7 @@ export const ProfilePage: React.FC = () => {
                 htmlFor="newPassword"
                 className="block text-sm font-medium text-gray-700 mb-1"
               >
-                Mật khẩu mới <span className="text-red-500">*</span>
+                {text("Mật khẩu mới", "New password")} <span className="text-red-500">*</span>
               </label>
               <input
                 id="newPassword"
@@ -502,7 +520,7 @@ export const ProfilePage: React.FC = () => {
               />
               {passwordErrors.newPassword && (
                 <p className="mt-1 text-sm text-red-600">
-                  {passwordErrors.newPassword.message}
+                  {localizedValidationMessage(passwordErrors.newPassword.message, language)}
                 </p>
               )}
             </div>
@@ -512,7 +530,7 @@ export const ProfilePage: React.FC = () => {
                 htmlFor="confirmPassword"
                 className="block text-sm font-medium text-gray-700 mb-1"
               >
-                Xác nhận mật khẩu mới <span className="text-red-500">*</span>
+                {text("Xác nhận mật khẩu mới", "Confirm new password")} <span className="text-red-500">*</span>
               </label>
               <input
                 id="confirmPassword"
@@ -526,7 +544,7 @@ export const ProfilePage: React.FC = () => {
               />
               {passwordErrors.confirmPassword && (
                 <p className="mt-1 text-sm text-red-600">
-                  {passwordErrors.confirmPassword.message}
+                  {localizedValidationMessage(passwordErrors.confirmPassword.message, language)}
                 </p>
               )}
             </div>
@@ -536,7 +554,7 @@ export const ProfilePage: React.FC = () => {
                 htmlFor="passwordOtp"
                 className="block text-sm font-medium text-gray-700 mb-1"
               >
-                Mã OTP xác thực email <span className="text-red-500">*</span>
+                {text("Mã OTP xác thực email", "Email verification code")} <span className="text-red-500">*</span>
               </label>
               <div className="flex gap-2">
                 <input
@@ -545,7 +563,7 @@ export const ProfilePage: React.FC = () => {
                   inputMode="numeric"
                   maxLength={6}
                   autoComplete="one-time-code"
-                  placeholder="Nhập 6 chữ số OTP"
+                  placeholder={text("Nhập 6 chữ số OTP", "Enter the 6-digit code")}
                   {...registerPassword("otp")}
                   className={`w-full px-3.5 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 ${
                     passwordErrors.otp ? "border-red-500" : "border-gray-300"
@@ -563,10 +581,10 @@ export const ProfilePage: React.FC = () => {
                   className="shrink-0 px-3.5 py-2 text-sm font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-md hover:bg-blue-100 disabled:opacity-50 disabled:cursor-not-allowed transition"
                 >
                   {sendPasswordOtpMutation.isPending
-                    ? "Đang gửi..."
+                    ? text("Đang gửi...", "Sending...")
                     : passwordOtpCountdown > 0
-                      ? `Gửi lại (${passwordOtpCountdown}s)`
-                      : "Gửi mã OTP"}
+                      ? `${text("Gửi lại", "Resend")} (${passwordOtpCountdown}s)`
+                      : text("Gửi mã OTP", "Send code")}
                 </button>
               </div>
               {passwordOtpInfo && (
@@ -574,7 +592,7 @@ export const ProfilePage: React.FC = () => {
               )}
               {passwordErrors.otp && (
                 <p className="mt-1 text-sm text-red-600">
-                  {passwordErrors.otp.message}
+                  {localizedValidationMessage(passwordErrors.otp.message, language)}
                 </p>
               )}
             </div>
@@ -591,7 +609,7 @@ export const ProfilePage: React.FC = () => {
                 disabled={changePasswordMutation.isPending}
                 className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition"
               >
-                Làm mới
+                {text("Làm mới", "Reset")}
               </button>
 
               <button
@@ -599,7 +617,7 @@ export const ProfilePage: React.FC = () => {
                 disabled={changePasswordMutation.isPending}
                 className="px-4 py-2 text-sm font-medium text-white bg-blue-700 rounded-md hover:bg-blue-800 disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center gap-2"
               >
-                {changePasswordMutation.isPending ? "Đang cập nhật..." : "Đặt lại mật khẩu"}
+                {changePasswordMutation.isPending ? text("Đang cập nhật...", "Updating...") : text("Đặt lại mật khẩu", "Change password")}
               </button>
             </div>
           </form>

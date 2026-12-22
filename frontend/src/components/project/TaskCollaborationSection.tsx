@@ -6,6 +6,7 @@ import { normalizeError } from "../../api/client";
 import { useAuthStore } from "../../store/auth";
 import { useUserNames } from "../../hooks/useUserNames";
 import type { TaskComment } from "../../types";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 interface TaskCollaborationSectionProps {
   taskId: string;
@@ -17,11 +18,11 @@ type CollabTab = "comments" | "attachments" | "activities";
 
 const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 
-const formatDateTime = (value: string): string => {
+const formatDateTime = (value: string, language: "vi" | "en"): string => {
   const normalized = value.endsWith("Z") ? value : `${value}Z`;
   const date = new Date(normalized);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString("vi-VN", {
+  return date.toLocaleString(language === "vi" ? "vi-VN" : "en-US", {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -68,6 +69,7 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
   projectId,
   canManageAllTasks,
 }) => {
+  const { language, text } = useLanguage();
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((s) => s.user);
   const [activeTab, setActiveTab] = useState<CollabTab>("comments");
@@ -150,7 +152,7 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
       invalidateAll();
     },
     onError: (err: unknown) => {
-      setCollabError(normalizeError(err).message || "Không thể gửi bình luận.");
+      setCollabError(language === "vi" ? normalizeError(err).message || "Không thể gửi bình luận." : "Could not post the comment.");
     },
   });
 
@@ -164,7 +166,7 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
       invalidateAll();
     },
     onError: (err: unknown) => {
-      setCollabError(normalizeError(err).message || "Không thể chỉnh sửa bình luận.");
+      setCollabError(language === "vi" ? normalizeError(err).message || "Không thể chỉnh sửa bình luận." : "Could not update the comment.");
     },
   });
 
@@ -175,7 +177,7 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
       invalidateAll();
     },
     onError: (err: unknown) => {
-      setCollabError(normalizeError(err).message || "Không thể xóa bình luận.");
+      setCollabError(language === "vi" ? normalizeError(err).message || "Không thể xóa bình luận." : "Could not delete the comment.");
     },
   });
 
@@ -186,7 +188,7 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
       invalidateAll();
     },
     onError: (err: unknown) => {
-      setCollabError(normalizeError(err).message || "Không thể tải lên tệp đính kèm.");
+      setCollabError(language === "vi" ? normalizeError(err).message || "Không thể tải lên tệp đính kèm." : "Could not upload the attachment.");
     },
   });
 
@@ -198,7 +200,7 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
       invalidateAll();
     },
     onError: (err: unknown) => {
-      setCollabError(normalizeError(err).message || "Không thể xóa tệp đính kèm.");
+      setCollabError(language === "vi" ? normalizeError(err).message || "Không thể xóa tệp đính kèm." : "Could not delete the attachment.");
     },
   });
 
@@ -224,7 +226,7 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
     if (!file) return;
     setCollabError(null);
     if (file.size > MAX_ATTACHMENT_BYTES) {
-      setCollabError("Kích thước tệp đính kèm tối đa 5 MB.");
+      setCollabError(text("Kích thước tệp đính kèm tối đa 5 MB.", "Attachments must be 5 MB or smaller."));
       return;
     }
     uploadAttachmentMutation.mutate(file);
@@ -247,9 +249,9 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
             <span className="font-semibold text-gray-900">
               {getName(comment.authorUserId)}
             </span>
-            <span>{formatDateTime(comment.createdAt)}</span>
+            <span>{formatDateTime(comment.createdAt, language)}</span>
             {comment.edited && (
-              <span className="italic text-gray-400">(đã chỉnh sửa)</span>
+              <span className="italic text-gray-400">({text("đã chỉnh sửa", "edited")})</span>
             )}
           </div>
           <div className="flex items-center gap-2">
@@ -262,7 +264,7 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
                 }}
                 className="text-blue-700 hover:underline font-medium"
               >
-                Trả lời
+                {text("Trả lời", "Reply")}
               </button>
             )}
             {isAuthor && !isEditing && (
@@ -274,7 +276,7 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
                 }}
                 className="text-gray-600 hover:text-gray-900 font-medium"
               >
-                Chỉnh sửa
+                {text("Chỉnh sửa", "Edit")}
               </button>
             )}
             {canDelete && (
@@ -284,7 +286,7 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
                 disabled={deleteCommentMutation.isPending}
                 className="text-red-600 hover:text-red-800 font-medium disabled:opacity-50"
               >
-                Xóa
+                {text("Xóa", "Delete")}
               </button>
             )}
           </div>
@@ -307,7 +309,7 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
                 }}
                 className="px-2.5 py-1 text-xs rounded border border-gray-300 text-gray-700 hover:bg-gray-50"
               >
-                Hủy
+                {text("Hủy", "Cancel")}
               </button>
               <button
                 type="button"
@@ -320,7 +322,7 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
                 }
                 className="px-2.5 py-1 text-xs rounded bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-50"
               >
-                Lưu
+                {text("Lưu", "Save")}
               </button>
             </div>
           </div>
@@ -336,7 +338,7 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
               rows={2}
               value={replyContent}
               onChange={(e) => setReplyContent(e.target.value)}
-              placeholder="Nhập nội dung trả lời..."
+              placeholder={text("Nhập nội dung trả lời...", "Write a reply...")}
               className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
             />
             <div className="flex justify-end gap-2">
@@ -348,7 +350,7 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
                 }}
                 className="px-2.5 py-1 text-xs rounded border border-gray-300 text-gray-700 hover:bg-gray-50"
               >
-                Hủy
+                {text("Hủy", "Cancel")}
               </button>
               <button
                 type="button"
@@ -362,7 +364,7 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
                 }
                 className="px-2.5 py-1 text-xs rounded bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-50"
               >
-                Gửi trả lời
+                {text("Gửi trả lời", "Send reply")}
               </button>
             </div>
           </div>
@@ -383,7 +385,7 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
               : "border-transparent text-gray-500 hover:text-gray-700"
           }`}
         >
-          Bình luận ({comments.length})
+          {text("Bình luận", "Comments")} ({comments.length})
         </button>
         <button
           type="button"
@@ -394,7 +396,7 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
               : "border-transparent text-gray-500 hover:text-gray-700"
           }`}
         >
-          Tệp đính kèm ({attachments.length})
+          {text("Tệp đính kèm", "Attachments")} ({attachments.length})
         </button>
         <button
           type="button"
@@ -405,7 +407,7 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
               : "border-transparent text-gray-500 hover:text-gray-700"
           }`}
         >
-          Hoạt động ({activities.length})
+          {text("Hoạt động", "Activity")} ({activities.length})
         </button>
       </div>
 
@@ -428,19 +430,19 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
                   setShowMentionPicker(true);
                 }
               }}
-              placeholder="Viết bình luận cho công việc này... (nhập @ để nhắc đến thành viên)"
+              placeholder={text("Viết bình luận cho công việc này... (nhập @ để nhắc đến thành viên)", "Write a comment... (type @ to mention a member)")}
               className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
             />
             {showMentionPicker && projectMembers.length > 0 && (
               <div className="rounded-md border border-gray-200 bg-white shadow-md p-1.5 max-h-40 overflow-y-auto">
                 <div className="flex items-center justify-between px-2 py-1 text-[11px] font-medium text-gray-500">
-                  <span>Chọn thành viên để nhắc đến</span>
+                  <span>{text("Chọn thành viên để nhắc đến", "Select a member to mention")}</span>
                   <button
                     type="button"
                     onClick={() => setShowMentionPicker(false)}
                     className="text-gray-400 hover:text-gray-600"
                   >
-                    Đóng
+                    {text("Đóng", "Close")}
                   </button>
                 </div>
                 {projectMembers
@@ -480,7 +482,7 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
                 onClick={() => setShowMentionPicker((prev) => !prev)}
                 className="text-xs font-medium text-gray-600 hover:text-blue-700"
               >
-                @ Nhắc đến thành viên
+                @ {text("Nhắc đến thành viên", "Mention a member")}
               </button>
               <button
                 type="button"
@@ -494,16 +496,16 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
                 }
                 className="rounded-md bg-blue-700 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-50"
               >
-                {createCommentMutation.isPending ? "Đang gửi..." : "Gửi bình luận"}
+                {createCommentMutation.isPending ? text("Đang gửi...", "Sending...") : text("Gửi bình luận", "Post comment")}
               </button>
             </div>
           </div>
 
           {isLoadingComments ? (
-            <p className="text-xs text-gray-500">Đang tải bình luận...</p>
+            <p className="text-xs text-gray-500">{text("Đang tải bình luận...", "Loading comments...")}</p>
           ) : topLevelComments.length === 0 ? (
             <p className="text-xs text-gray-500 italic">
-              Chưa có bình luận nào. Hãy bắt đầu trao đổi!
+              {text("Chưa có bình luận nào. Hãy bắt đầu trao đổi!", "No comments yet. Start the conversation!")}
             </p>
           ) : (
             <div className="space-y-3">
@@ -524,10 +526,10 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs text-gray-500">
-              Tải lên tệp tài liệu, hình ảnh (tối đa 5 MB).
+              {text("Tải lên tệp tài liệu, hình ảnh (tối đa 5 MB).", "Upload documents or images (up to 5 MB).")}
             </p>
             <label className="cursor-pointer rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
-              {uploadAttachmentMutation.isPending ? "Đang tải lên..." : "Tải lên tệp"}
+              {uploadAttachmentMutation.isPending ? text("Đang tải lên...", "Uploading...") : text("Tải lên tệp", "Upload file")}
               <input
                 type="file"
                 className="hidden"
@@ -538,10 +540,10 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
           </div>
 
           {isLoadingAttachments ? (
-            <p className="text-xs text-gray-500">Đang tải danh sách tệp...</p>
+            <p className="text-xs text-gray-500">{text("Đang tải danh sách tệp...", "Loading attachments...")}</p>
           ) : attachments.length === 0 ? (
             <p className="text-xs text-gray-500 italic">
-              Chưa có tệp đính kèm nào.
+              {text("Chưa có tệp đính kèm nào.", "No attachments yet.")}
             </p>
           ) : (
             <ul className="divide-y divide-gray-200 rounded-md border border-gray-200 bg-white">
@@ -559,7 +561,7 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
                       </p>
                       <p className="text-xs text-gray-500">
                         {formatFileSize(att.fileSize)} • {getName(att.uploadedBy)} •{" "}
-                        {formatDateTime(att.createdAt)}
+                        {formatDateTime(att.createdAt, language)}
                       </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0 text-xs">
@@ -570,7 +572,7 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
                         }
                         className="text-blue-700 hover:underline font-medium"
                       >
-                        Tải xuống
+                        {text("Tải xuống", "Download")}
                       </button>
                       {canDelete && (
                         <button
@@ -579,7 +581,7 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
                           disabled={deleteAttachmentMutation.isPending}
                           className="text-red-600 hover:text-red-800 font-medium disabled:opacity-50"
                         >
-                          Xóa
+                          {text("Xóa", "Delete")}
                         </button>
                       )}
                     </div>
@@ -594,10 +596,10 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
       {activeTab === "activities" && (
         <div className="space-y-3">
           {isLoadingActivities ? (
-            <p className="text-xs text-gray-500">Đang tải lịch sử hoạt động...</p>
+            <p className="text-xs text-gray-500">{text("Đang tải lịch sử hoạt động...", "Loading activity...")}</p>
           ) : activities.length === 0 ? (
             <p className="text-xs text-gray-500 italic">
-              Chưa có hoạt động nào được ghi nhận.
+              {text("Chưa có hoạt động nào được ghi nhận.", "No activity has been recorded yet.")}
             </p>
           ) : (
             <ul className="space-y-2">
@@ -615,7 +617,7 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
                       <span
                         className={`inline-flex items-center rounded-full border px-2 py-0.5 font-medium ${badge.className}`}
                       >
-                        {badge.label}
+                        {text(badge.label, ({ COMMENT_CREATED: "Comment", COMMENT_REPLIED: "Reply", COMMENT_UPDATED: "Edited", COMMENT_DELETED: "Comment deleted", ATTACHMENT_UPLOADED: "File attached", ATTACHMENT_DELETED: "File deleted" } as Record<string, string>)[act.actionType] || act.actionType)}
                       </span>
                       <span className="font-semibold text-gray-900">
                         {getName(act.actorUserId)}
@@ -623,7 +625,7 @@ export const TaskCollaborationSection: React.FC<TaskCollaborationSectionProps> =
                       <span className="text-gray-700">{act.summary}</span>
                     </div>
                     <span className="text-gray-500">
-                      {formatDateTime(act.createdAt)}
+                      {formatDateTime(act.createdAt, language)}
                     </span>
                   </li>
                 );

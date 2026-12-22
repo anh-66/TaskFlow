@@ -4,8 +4,10 @@ import { useQuery } from "@tanstack/react-query";
 import { organizationApi } from "../api/organization";
 import { CreateOrganizationModal } from "../components/organization/CreateOrganizationModal";
 import type { Organization } from "../types";
+import { useLanguage } from "../i18n/LanguageContext";
 
 export const OrganizationsPage: React.FC = () => {
+  const { language, text } = useLanguage();
   const navigate = useNavigate();
   const [page, setPage] = useState(0);
   const pageSize = 6;
@@ -35,20 +37,20 @@ export const OrganizationsPage: React.FC = () => {
       case "OWNER":
         return (
           <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-blue-100 text-blue-900 border border-blue-200">
-            Chủ sở hữu
+            {text("Chủ sở hữu", "Owner")}
           </span>
         );
       case "ADMIN":
         return (
           <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-blue-100 text-blue-800 border border-blue-200">
-            Quản trị viên
+            {text("Quản trị viên", "Administrator")}
           </span>
         );
       case "MEMBER":
       default:
         return (
           <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-800 border border-gray-200">
-            Thành viên
+            {text("Thành viên", "Member")}
           </span>
         );
     }
@@ -59,9 +61,9 @@ export const OrganizationsPage: React.FC = () => {
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 rounded-lg shadow-sm border border-gray-200">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Tổ chức của tôi</h1>
+          <h1 className="text-2xl font-bold text-gray-900">{text("Tổ chức của tôi", "My organizations")}</h1>
           <p className="text-sm text-gray-500 mt-1">
-            Quản lý các tổ chức và không gian làm việc mà bạn tham gia
+            {text("Quản lý các tổ chức và không gian làm việc mà bạn tham gia", "Manage the organizations and workspaces you belong to")}
           </p>
         </div>
         <button
@@ -72,7 +74,7 @@ export const OrganizationsPage: React.FC = () => {
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
           </svg>
-          Tạo tổ chức mới
+          {text("Tạo tổ chức mới", "Create organization")}
         </button>
       </div>
 
@@ -95,9 +97,11 @@ export const OrganizationsPage: React.FC = () => {
       {/* Error state */}
       {isError && (
         <div className="bg-red-50 border border-red-200 text-red-700 p-6 rounded-lg">
-          <h3 className="font-semibold text-lg mb-1">Không thể tải danh sách tổ chức</h3>
+          <h3 className="font-semibold text-lg mb-1">{text("Không thể tải danh sách tổ chức", "Could not load organizations")}</h3>
           <p className="text-sm">
-            {error instanceof Error ? error.message : "Đã có lỗi xảy ra"}
+            {language === "vi" && error instanceof Error
+              ? error.message
+              : text("Đã có lỗi xảy ra", "Something went wrong")}
           </p>
         </div>
       )}
@@ -116,10 +120,10 @@ export const OrganizationsPage: React.FC = () => {
             </svg>
           </div>
           <h3 className="text-lg font-bold text-gray-900 mb-2">
-            Bạn chưa tham gia tổ chức nào
+            {text("Bạn chưa tham gia tổ chức nào", "You have not joined any organizations yet")}
           </h3>
           <p className="text-sm text-gray-500 max-w-md mx-auto mb-6">
-            Tạo tổ chức đầu tiên để bắt đầu tạo dự án, phân công công việc và cộng tác cùng đồng nghiệp!
+            {text("Tạo tổ chức đầu tiên để bắt đầu tạo dự án, phân công công việc và cộng tác cùng đồng nghiệp!", "Create your first organization to start building projects, assigning work, and collaborating with your teammates!")}
           </p>
           <button
             type="button"
@@ -129,7 +133,7 @@ export const OrganizationsPage: React.FC = () => {
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
-            Tạo tổ chức đầu tiên
+            {text("Tạo tổ chức đầu tiên", "Create your first organization")}
           </button>
         </div>
       )}
@@ -152,16 +156,23 @@ export const OrganizationsPage: React.FC = () => {
                     {renderRoleBadge(org.myRole || org.role)}
                   </div>
                   <p className="text-sm text-gray-600 line-clamp-3 mb-4">
-                    {org.description || "Không có mô tả."}
+                    {(() => {
+                      const memberCount = org.description?.match(/^(\d+)\s+thành viên$/i);
+                      if (memberCount) {
+                        const count = Number(memberCount[1]);
+                        return `${count} ${count === 1 ? text("thành viên", "member") : text("thành viên", "members")}`;
+                      }
+                      return org.description || text("Không có mô tả.", "No description.");
+                    })()}
                   </p>
                 </div>
 
                 <div className="pt-4 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
                   <span className="truncate max-w-[150px]">
-                    {org.slug ? `@${org.slug}` : "Đang hoạt động"}
+                    {org.slug ? `@${org.slug}` : text("Đang hoạt động", "Active")}
                   </span>
                   <span className="font-medium text-blue-700 group-hover:underline flex items-center gap-1">
-                    Vào làm việc &rarr;
+                    {text("Vào làm việc", "Open workspace")} &rarr;
                   </span>
                 </div>
               </div>
@@ -172,8 +183,8 @@ export const OrganizationsPage: React.FC = () => {
           {totalPages > 1 && (
             <div className="flex items-center justify-between bg-white px-4 py-3 rounded-lg border border-gray-200">
               <div className="text-sm text-gray-600">
-                Hiển thị trang <span className="font-semibold">{page + 1}</span> /{" "}
-                <span className="font-semibold">{totalPages}</span> (Tổng số {totalElements} tổ chức)
+                {text("Hiển thị trang", "Showing page")} <span className="font-semibold">{page + 1}</span> /{" "}
+                <span className="font-semibold">{totalPages}</span> ({text("Tổng số", "Total")}{" "}{totalElements} {text("tổ chức", "organizations")})
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -182,7 +193,7 @@ export const OrganizationsPage: React.FC = () => {
                   disabled={page === 0}
                   className="px-3 py-1.5 border border-gray-300 rounded text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Trang trước
+                  {text("Trang trước", "Previous")}
                 </button>
                 <button
                   type="button"
@@ -190,7 +201,7 @@ export const OrganizationsPage: React.FC = () => {
                   disabled={page >= totalPages - 1}
                   className="px-3 py-1.5 border border-gray-300 rounded text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Trang sau
+                  {text("Trang sau", "Next")}
                 </button>
               </div>
             </div>

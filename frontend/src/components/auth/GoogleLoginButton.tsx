@@ -1,5 +1,6 @@
 import { useLocation } from "react-router-dom";
 import { authApi } from "../../api/auth";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 const GoogleIcon = () => (
   <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5">
@@ -12,6 +13,7 @@ const GoogleIcon = () => (
 
 export const GoogleLoginButton = () => {
   const location = useLocation();
+  const { text } = useLanguage();
 
   const beginGoogleLogin = () => {
     const from = (location.state as { from?: { pathname?: string; search?: string; hash?: string } } | null)
@@ -34,7 +36,7 @@ export const GoogleLoginButton = () => {
       className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-[11px] font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-blue-100"
     >
       <GoogleIcon />
-      Tiếp tục với Google
+      {text("Tiếp tục với Google", "Continue with Google")}
     </button>
   );
 };

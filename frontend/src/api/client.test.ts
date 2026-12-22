@@ -199,6 +199,36 @@ describe("apiClient interceptor", () => {
     // Không được gọi refresh vì là endpoint auth
     expect(instance.post).not.toHaveBeenCalled();
   });
+
+  test("không gọi refresh hoặc redirect về /login cho endpoint OTP công khai", async () => {
+    const instance = (await setupClient()) as AxiosMockInstance;
+    const clearSession = vi.fn();
+    mockAuthState({ clearSession });
+
+    const locSpy = { href: "/forgot-password" };
+    const origLoc = window.location;
+    Object.defineProperty(window, "location", {
+      value: locSpy,
+      configurable: true,
+      writable: true,
+    });
+
+    try {
+      await expect(responseRejected!(build401Error("/auth/register/otp"))).rejects.toBeDefined();
+      await expect(responseRejected!(build401Error("/auth/forgot-password/otp"))).rejects.toBeDefined();
+      await expect(responseRejected!(build401Error("/auth/forgot-password/reset"))).rejects.toBeDefined();
+
+      expect(instance.post).not.toHaveBeenCalled();
+      expect(clearSession).not.toHaveBeenCalled();
+      expect(locSpy.href).toBe("/forgot-password");
+    } finally {
+      Object.defineProperty(window, "location", {
+        value: origLoc,
+        configurable: true,
+        writable: true,
+      });
+    }
+  });
 });
 
 describe("normalizeError", () => {
